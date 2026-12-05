@@ -157,8 +157,11 @@ export class Api {
         if (String(user_id) === String(me.id)) return sendJson(res, 403, { error: 'You cannot change your own role' });
         if (owner && String(user_id) === String(owner)) return sendJson(res, 403, { error: 'The role of the person who set Pental Report up stays as it is.' });
         const level = ROLE_HIERARCHY[me.role] || 0;
-        if (!byOwner && t.data[0].role === 'admin') return sendJson(res, 403, { error: 'Only the person who set Pental Report up here can change another administrator\'s role.' });
-        if (!byOwner && (ROLE_HIERARCHY[t.data[0].role] || 0) >= level) return sendJson(res, 403, { error: 'Cannot modify users with equal or higher roles' });
+        // 2199, as the portal: any administrator changes another administrator's role, not only the
+        // person who set Pental Report up (whose own role stays, above). The database asks the same.
+        const adminOnAdmin = me.role === 'admin' && t.data[0].role === 'admin';
+        if (!byOwner && !adminOnAdmin && t.data[0].role === 'admin') return sendJson(res, 403, { error: 'Only an administrator can change another administrator\'s role.' });
+        if (!byOwner && !adminOnAdmin && (ROLE_HIERARCHY[t.data[0].role] || 0) >= level) return sendJson(res, 403, { error: 'Cannot modify users with equal or higher roles' });
         if ((ROLE_HIERARCHY[role] || 0) > level) return sendJson(res, 403, { error: 'Cannot assign a role higher than your own' });
         const u = await this.rest(c.token, 'PATCH', `profiles?id=eq.${user_id}&select=id`, { role }, 'return=representation');
         if (!u.ok || !Array.isArray(u.data) || !u.data.length) return sendJson(res, 400, { error: 'Failed to update role' });
@@ -172,7 +175,11 @@ export class Api {
         if (!t.ok || !Array.isArray(t.data) || !t.data.length) return sendJson(res, 404, { error: 'User not found' });
         const owner = await this.ownerId(c.token);
         const isOwner = !!owner && String(me.id) === String(owner);
-        if (!isOwner && (ROLE_HIERARCHY[t.data[0].role] || 0) >= (ROLE_HIERARCHY[me.role] || 0)) return sendJson(res, 403, { error: 'Cannot delete users with equal or higher roles' });
+        // 2199, as the portal: any administrator removes another administrator; never the person who
+        // set Pental Report up (below), never yourself. The database asks the same (rpc_admin_delete_profile).
+        const adminOnAdmin = me.role === 'admin' && t.data[0].role === 'admin';
+        if (String(user_id) === String(me.id)) return sendJson(res, 403, { error: 'You cannot remove yourself' });
+        if (!isOwner && !adminOnAdmin && (ROLE_HIERARCHY[t.data[0].role] || 0) >= (ROLE_HIERARCHY[me.role] || 0)) return sendJson(res, 403, { error: 'Cannot delete users with equal or higher roles' });
         if (owner && String(user_id) === String(owner)) return sendJson(res, 403, { error: 'The account that set Pental Report up here stays.' });
         const d = await this.rpc(c.token, 'rpc_admin_delete_profile', { p_profile_id: user_id, p_force: body.force === true });
         const out = (d.ok && d.data) || {};
@@ -180,7 +187,7 @@ export class Api {
           const why = out.reason;
           if (why === 'not_authorised') return sendJson(res, 403, { error: 'You need admin access and a recent MFA check to delete users.' });
           if (why === 'owner') return sendJson(res, 403, { error: 'The account that set Pental Report up here stays.' });
-          if (why === 'rank') return sendJson(res, 403, { reason: 'rank', error: 'Only the person who set Pental Report up here can remove another administrator.' });
+          if (why === 'rank') return sendJson(res, 403, { reason: 'rank', error: 'Cannot delete users with equal or higher roles' });
           if (why === 'not_found') return sendJson(res, 404, { error: 'User not found' });
           if (why === 'referenced') return sendJson(res, 409, { error: `Deleting this user will also remove records that cannot exist without them: ${(out.blocked_by || []).join(', ') || 'another record'}.`, can_force: true, blocked_by: out.blocked_by || [] });
           return sendJson(res, 500, { error: 'Delete failed and the account was not removed.' });

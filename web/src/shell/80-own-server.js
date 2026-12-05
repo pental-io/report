@@ -258,14 +258,12 @@ function _rpOwnerName() {
   var n = u && u.name ? String(u.name).trim().split(/\s+/)[0] : '';
   return n || '';
 }
-function _rpOwnerSays(what) {
+// (2199, as the portal: any administrator removes another, so the one refusal left to name them is
+// their own account's.)
+function _rpOwnerSays() {
   var n = _rpOwnerName();
-  if (what === 'stays') {
-    return n ? n + ' set Pental Report up here, so their account stays.'
-      : 'The account that set Pental Report up here stays.';
-  }
-  return n ? 'Only ' + n + ', who set Pental Report up here, can remove another administrator.'
-    : 'Only the person who set Pental Report up here can remove another administrator.';
+  return n ? n + ' set Pental Report up here, so their account stays.'
+    : 'The account that set Pental Report up here stays.';
 }
 
 // ── The backup carries the logos ─────────────────────────────────────────

@@ -19,7 +19,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 set -eu
 
-VERSION="0.1.52"
+VERSION="0.1.53"
 REPO="pental-io/report"
 IMAGE="ghcr.io/pental-io/report"
 
@@ -520,6 +520,14 @@ cd "$DIR"
 # ── Settings ───────────────────────────────────────────────────────────────
 STAGE=settings
 port_busy() {
+  # (2213) On a Mac, lsof sees only this user's own programs, so a port another
+  # user's or the system's holds looked free and Docker could not take it:
+  # netstat, which sees every program's, is asked too.
+  if [ "$OS" = Darwin ]; then
+    { command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; } && return 0
+    { command -v netstat >/dev/null 2>&1 && netstat -an -p tcp 2>/dev/null | grep -i listen | grep -Eq "[:.]$1 "; } && return 0
+    return 1
+  fi
   if command -v ss >/dev/null 2>&1; then ss -ltn 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]$1\$"
   elif command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   elif command -v netstat >/dev/null 2>&1; then netstat -an 2>/dev/null | grep -i listen | grep -Eq "[:.]$1 "
@@ -590,7 +598,9 @@ if [ "$MODE" = tailscale ] || [ "$(envget TAILSCALE)" = 1 ]; then
 fi
 
 # ── Start ──────────────────────────────────────────────────────────────────
-STAGE=start
+# (2213) Each step its own stage, so where an install stops here is told as
+# fetching, building, starting or answering, not as one.
+STAGE=start_fetch
 if [ -n "$DOMAIN" ]; then
   run_again "Fetching PostgreSQL and Caddy" $DOCKER compose pull --quiet db caddy || fail "PostgreSQL and Caddy could not be fetched." "Check this computer can reach Docker Hub, then try again."
 else
@@ -600,15 +610,48 @@ step "PostgreSQL${DOMAIN:+ and Caddy} fetched"
 if run_again "Fetching Pental Report $VERSION" $DOCKER pull --quiet "$IMAGE:$VERSION"; then
   step "Pental Report $VERSION fetched"
 else
+  STAGE=start_build
   run "Building Pental Report $VERSION from its source" $DOCKER compose build report || fail "Pental Report could not be built."
   step "Pental Report $VERSION built"
 fi
-run "Starting it" $DOCKER compose up -d --no-build --remove-orphans || fail "Pental Report could not be started."
+STAGE=start_up
+# What Docker said as it refused, this time: the log from where this try began.
+_said() { sed -n "$((_from + 1)),\$p" "$LOG" 2>/dev/null | grep -Ei 'error|denied|failed|not available|already|unhealthy|cannot'; }
+up_said() { _said | grep -Eiq "$1"; }
+_tries=0
+while :; do
+  _from=$(wc -l < "$LOG" 2>/dev/null | tr -d ' '); _from=${_from:-0}
+  run "Starting it" $DOCKER compose up -d --no-build --remove-orphans && break
+  _tries=$((_tries + 1))
+  if up_said 'port is already allocated|address already in use|ports are not available'; then
+    if [ -n "$DOMAIN" ] && _said | grep -Ei 'port is already allocated|address already in use|ports are not available' | grep -Eq '[:.](80|443)([^0-9]|$)'; then
+      fail "Port 80 or 443 is taken by another program on this computer." "Caddy needs both to serve $DOMAIN: stop that program, then run this again."
+    fi
+    # A new install moves to the next free port, its address with it; one being
+    # updated keeps the address its team uses, and says so.
+    { [ $UPDATE = 0 ] && [ $_tries -le 3 ]; } || fail "Port $PORT is taken by another program on this computer." "Stop that program, or set PORT in $DIR/.env to a free one, then run this again."
+    _was=$PORT; PORT=$((PORT + 1)); while port_busy $PORT; do PORT=$((PORT + 1)); done
+    envset PORT "$PORT"
+    [ "$(envget PUBLIC_URL)" != "http://localhost:$_was" ] || envset PUBLIC_URL "http://localhost:$PORT"
+    note "Port $_was is taken by another program, so it listens on $PORT"
+    continue
+  fi
+  if up_said 'mounts denied|is not shared from the host|not known to docker'; then
+    fail "Docker cannot reach $DIR." "Add that folder in Docker Desktop, Settings, Resources, File sharing," "or install it in your home folder (run this again with --dir \$HOME/pental-report)."
+  fi
+  { $DOCKER compose logs --no-color --tail 20 db; $DOCKER compose logs --no-color --tail 20 report; } >>"$LOG" 2>&1 || true
+  fail "Pental Report could not be started."
+done
+ADDR=$(envget PUBLIC_URL); ADDR=${ADDR:-http://localhost:$PORT}
 
+STAGE=start_wait
 answers() { $GET "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; }
 until_up() { _i=0; while [ $_i -lt 150 ]; do answers && return 0; sleep 2; _i=$((_i + 1)); done; return 1; }
-run "Waiting for it to answer" until_up \
-  || fail "Pental Report did not answer on port $PORT." "See what it is doing: cd $DIR && $DOCKER compose logs --tail 50 report"
+if ! run "Waiting for it to answer" until_up; then
+  # What it was doing, at the end of the log (fail shows its last lines): the database's, then its own.
+  { $DOCKER compose ps -a; $DOCKER compose logs --no-color --tail 20 db; $DOCKER compose logs --no-color --tail 30 report; } >>"$LOG" 2>&1 || true
+  fail "Pental Report did not answer on port $PORT." "See what it is doing: cd $DIR && $DOCKER compose logs --tail 50 report"
+fi
 step "Pental Report is running"
 
 # ── Your team, over Tailscale ──────────────────────────────────────────────

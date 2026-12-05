@@ -52,7 +52,7 @@ irm https://pental.io/report/install.ps1 | iex
 
 On Windows 10 version 22H2 or Windows 11 version 23H2 or later, 64-bit, with virtualisation turned on in the computer's firmware (the installer says so, and how, if it is off). Docker Desktop does not run on Windows Server: use a Linux server there.
 
-The installer checks Docker, downloads the latest release, makes your settings with new secrets, and starts Pental Report beside its own PostgreSQL. Then it opens your browser on the first-run page with the setup code already filled in: you name your firm and make the first administrator account, and you are in. Your logo, colours and theme are in Settings, Branding. It finishes like this:
+The installer checks Docker, downloads the latest release, makes your settings with new secrets, and starts Pental Report beside its own PostgreSQL (where another program has its port, a new install moves to the next free one, and where it cannot start it says why, with the last of what Docker said). Then it opens your browser on the first-run page with the setup code already filled in: you name your firm and make the first administrator account, and you are in. Your logo, colours and theme are in Settings, Branding. It finishes like this:
 
 ```text
   ╭────────────────────────────────────────────────────────────

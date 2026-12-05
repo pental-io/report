@@ -64,9 +64,20 @@ var VH_DATE_SOURCES = [
   { v: 'ended',     l: 'End date' },
   { v: 'delivered', l: 'Release date' },
   { v: 'updated',   l: 'Last updated' },
-  { v: 'retest',    l: 'Retest date (the day it is made)' },   // 2012; 0.1.45: as the portal's since v60.77, the day the report is made
+  { v: 'retest',    l: 'Retest date (the last finding retested)' },   // 2012; 0.1.53: as the portal's since 2128, the day the last finding was retested
   { v: 'none',      l: 'Leave blank' },
 ];
+// 0.1.53 (the portal's 2128): a row is printed once what it records has
+// happened. In the portal a row dated by the delivery waits for the report to
+// go to its client, and one dated or signed by QA for QA's approval; here
+// there is neither, so the release row (its Release date the day the report
+// was released, or with none the day it last changed) is printed as it always
+// was. Only the re-test row waits, for a retest summary, as in the portal.
+function _vhNeeds(r) {
+  var def = VH_ROW_DEFAULT_SRC[r && r.k] || { d: 'none', a: 'none' };
+  var ds = (r && r.ds) || def.d;
+  return ((r && r.k === 'retest') || ds === 'retest') ? ['retest'] : [];
+}
 // And who a row names: the portal's QA reviewer is not one, for the same reason.
 var VH_AUTHOR_SOURCES = [
   { v: 'lead',        l: 'Lead tester' },

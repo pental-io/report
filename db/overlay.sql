@@ -11,7 +11,9 @@
 -- .env (server/lib/setup.js), and never by an anonymous call: on Pental the
 -- provisioning service makes it in the same moment the database is set up,
 -- but Pental Report can sit set up and waiting for its first sign-in for days.
-REVOKE EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text) FROM PUBLIC, anon, authenticated;
+-- (2208 gave it a fourth argument, the other administrators Pental names at a
+-- firm's go-live: Pental Report names them nowhere.)
+REVOKE EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 0.1.52: A SECOND FACTOR WHERE THE FIRM ASKS FOR ONE

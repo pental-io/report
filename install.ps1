@@ -42,7 +42,7 @@ param(
   [switch]$Local,
   [switch]$Tailscale,
   [string]$Dir = '',
-  [string]$Version = '0.1.52',
+  [string]$Version = '0.1.53',
   [switch]$Yes,
   [switch]$NoOpen,
   [switch]$NoTelemetry,

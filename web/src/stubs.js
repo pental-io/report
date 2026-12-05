@@ -9,6 +9,7 @@
 var _DASH_GROUPS = [];
 var _DASH_WIDGETS = {};
 function _SCAN_FIELD_DEFS() { return []; }
+var _SCAN_GUIDE = '';
 var _SCAN_NOT_UPDATED = '';
 var _SCAN_PROVIDER_COLS = null;
 var _SCAN_SEV_ORDER = {};
@@ -17,6 +18,8 @@ function _aBillingHtml() { return ''; }
 function _aBillingRead() { return; }
 function _aBillingSaid() { return; }
 async function _aBillingSave() { return Promise.resolve(null); }
+async function _arDelMeetings() { return Promise.resolve(null); }
+async function _arDelProposals() { return Promise.resolve(null); }
 function _assInvoiceOf() { return; }
 function _assProposalOf() { return; }
 function _astFindingOwnersHtml() { return ''; }
@@ -30,17 +33,29 @@ function _clientDocDownloadHtml() { return ''; }
 function _clientDocPickerHtml() { return ''; }
 function _clientDocShows() { return false; }
 function _dashEdAvailableWidgets() { return; }
-function _dashEdDrag() { return; }
+function _dashEdFresh() { return {}; }
 function _dashEdLoadLayoutForRole() { return {}; }
 function _dashEdRoleName() { return; }
 function _dashEdRoleOn() { return false; }
 function _dashEdRoleWho() { return; }
+function _dashEdRoles() { return; }
 function _dashEdUndoPreview() { return false; }
 function _dashEdWaiting() { return; }
 function _dashWidgetOn() { return false; }
 function _docsBackWhenReady() { return; }
+function _docsButtonHtml() { return ''; }
 function _docsEngineBoot() { return; }
 function _docsEngineKick() { return; }
+function _docsFocusBack() { return; }
+function _docsFocusKey() { return {}; }
+function _docsMetaOf() { return; }
+function _docsOpen() { return; }
+function _docsRoleable() { return; }
+function _docsRowHtml() { return ''; }
+function _docsSecHtml() { return ''; }
+function _docsTitleOf() { return ''; }
+async function _docsZip() { return Promise.resolve(null); }
+function _docsZipItems() { return; }
 function _dsBackCheck() { return; }
 function _dsPaintLive() { return; }
 function _dsTabHtml() { return ''; }
@@ -66,6 +81,7 @@ function _kitMail() { return; }
 function _lbiCardHtml() { return ''; }
 function _lfPaintQa() { return; }
 function _lfQaBox() { return {}; }
+async function _loadCollectors() { return Promise.resolve(null); }
 function _loadSubscriptionData() { return Promise.resolve(null); }
 async function _loadXeroExtras() { return Promise.resolve(null); }
 function _mayDeliver() { return false; }
@@ -85,12 +101,21 @@ function _proposalFilename() { return; }
 function _pstCfg() { return {}; }
 function _pstClientCardHtml() { return ''; }
 function _pstMay() { return false; }
+function _qaActs() { return; }
+function _qaActsFor() { return; }
+function _qaAppendixAt() { return; }
+function _qaApprovedAt() { return ''; }
 function _qaCanReview() { return false; }
 function _qaChangeReads() { return; }
 var _qaChangesCache = {};
 function _qaClSettingsHtml() { return; }
+function _qaClean() { return {}; }
 function _qaClear() { return true; }
 function _qaDisplayEl() { return; }
+function _qaDone() { return; }
+function _qaEdHtml() { return ''; }
+function _qaEdOpen() { return; }
+function _qaEdSummary() { return ''; }
 function _qaEditBody() { return; }
 function _qaFigPair() { return []; }
 async function _qaGoTo() { return Promise.resolve(null); }
@@ -98,7 +123,13 @@ function _qaIsPendingSuggestion() { return; }
 async function _qaListOp() { return Promise.resolve(null); }
 function _qaMarkupFor() { return null; }
 function _qaMarkupToast() { return; }
+function _qaNamedIds() { return []; }
 function _qaOpenComments() { return; }
+function _qaOwnCfg() { return; }
+function _qaOwnOk() { return; }
+function _qaPageName() { return; }
+function _qaPagesOk() { return; }
+function _qaPassedOrOut() { return; }
 function _qaPlaceOf() { return {}; }
 function _qaPutPlace() { return false; }
 function _qaReadyToDeliver() { return; }
@@ -108,16 +139,26 @@ function _qaResumeFailureModal() { return; }
 var _qaResumeFor = null;
 var _qaResumeKind = null;
 function _qaReviewCopyAction() { return null; }
+function _qaReviewer() { return; }
+function _qaReviewerId() { return ''; }
+function _qaReviewerVals() { return {}; }
+function _qaRoleCfg() { return; }
+function _qaRows() { return; }
 function _qaSelClear() { return; }
+var _qaStick = {};
+function _qaStickOn() { return false; }
 function _qaStickSync() { return; }
 function _qaStoredHtml() { return; }
 function _qaTargetOf() { return {}; }
 function _qaTypedOpen() { return; }
+function _qaUrlOk() { return ''; }
 function _qaWhere() { return; }
 function _qaWriteMarkup() { return; }
 function _renderAttestationTemplateFields() { return; }
 function _renderInvoiceTemplateFields() { return; }
 function _renderProposalTemplateFields() { return; }
+function _rqHeadHtml() { return ''; }
+function _rqSummaryNoteHtml() { return ''; }
 function _scanApplyFieldMap() { return; }
 async function _scanCap() { return Promise.resolve(null); }
 function _scanCapNow() { return; }
@@ -147,6 +188,7 @@ function _ssCadenceFor() { return; }
 function _ssCfg() { return {}; }
 function _ssClientScopeCard() { return ''; }
 async function _ssDownloadScanReport() { return Promise.resolve(null); }
+async function _ssFetchRun() { return Promise.resolve(null); }
 async function _ssLinkToKb() { return Promise.resolve(null); }
 function _ssMoney() { return ''; }
 function _ssOpenRun() { return; }
@@ -170,8 +212,8 @@ async function _trialExpiredAddPayment() { return; }
 function _xeroBadgeHtml() { return ''; }
 function _xeroNote() { return ''; }
 function _xeroWhyWords() { return ''; }
-function archiveInvoice() { return; }
-function archiveProposal() { return; }
+function archiveInvoice() { return Promise.resolve(null); }
+function archiveProposal() { return Promise.resolve(null); }
 function assetsEnabled() { return; }
 function canSeeProposals() { return; }
 function clearLoaSignature() { return; }
@@ -222,6 +264,8 @@ async function renderApplyConfirmation() { return ''; }
 function renderAssets() { return ''; }
 function renderClientFindings() { return ''; }
 function renderClientUserModal() { return ''; }
+function renderCollectorMenuModal() { return; }
+function renderCollectorSetupModal() { return ''; }
 function renderCollectorTokenModal() { return; }
 function renderContactsPage() { return ''; }
 function renderContractorsPage() { return ''; }

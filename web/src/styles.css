@@ -124,7 +124,7 @@
 [data-theme="light"] .alert[style*="border-color:var(--purple)"]{background:rgba(124,58,237,0.08)}
 [data-theme="light"] .alert[style*="border-color:var(--blue)"]{background:rgba(59,130,246,0.08)}
 [data-theme="light"] .alert[style*="border-color:var(--green)"]{background:rgba(34,197,94,0.08)}
-[data-theme="light"] .card[style*="border-color:var(--notification-color"] th{background:rgba(var(--notification-color-rgb,249,115,22),0.08)}
+[data-theme="light"] .card[style*="border-color:var(--notification-color"] th:not(.rich-editor *,.rich-content *){background:rgba(var(--notification-color-rgb,249,115,22),0.08)}
 [data-theme="light"] .card[style*="border-color:var(--blue)"] th{background:rgba(59,130,246,0.1)}
 [data-theme="light"] .card[style*="border-color:var(--green)"] th{background:rgba(34,197,94,0.1)}
 [data-theme="light"] .card[style*="border-color:var(--purple)"] th{background:rgba(124,58,237,0.1)}
@@ -162,7 +162,8 @@
 .card[style*="border-color:var(--green)"]{background:rgba(34,197,94,0.06)}
 .card[style*="border-color:var(--yellow)"]{background:rgba(234,179,8,0.06)}
 .card[style*="border-color:var(--accent)"]{background:rgba(var(--accent-rgb),0.05)}
-.card[style*="border-color:var(--notification-color"] th{background:rgba(var(--notification-color-rgb,249,115,22),0.08)}
+/* 2109: not a table somebody wrote (a retest's results in its highlighted card): its heading row is a written table's, as everywhere else. */
+.card[style*="border-color:var(--notification-color"] th:not(.rich-editor *,.rich-content *){background:rgba(var(--notification-color-rgb,249,115,22),0.08)}
 .card[style*="border-color:var(--purple)"] th{background:rgba(124,58,237,0.08)}
 .card[style*="border-color:var(--blue)"] th{background:rgba(59,130,246,0.08)}
 .card[style*="border-color:var(--green)"] th{background:rgba(34,197,94,0.08)}
@@ -1072,6 +1073,21 @@ mark.qa-sugg.active{box-shadow:inset 0 -1.15em 0 rgba(var(--notification-color-r
    empty line somebody cannot delete, which is the complaint 1435 and 1455 were
    both about. */
 .rich-content p:last-child,.rich-editor p:last-child,[data-qa-field] p:last-child{margin-bottom:0}
+/* 2117: WHAT A SHOWN TEXT STARTS AND ENDS WITH ADDS NO SPACE OF ITS OWN.
+   [stated] Arian, of the gaps between the phases' parts of an executive
+   summary: "WHY IS THERE INCONSISTENT SPACING?" The place a text is shown in
+   sets the space around it. Only a last paragraph gave its space up
+   (p:last-child above), so a text that ended in a list, a quote, a heading or
+   a table stood further from what came next than one that ended in a
+   paragraph, and one that began with a heading further from its label.
+   `rc-text` is the block renderHtmlContent draws a text in; a block with
+   nothing in it at either end is let go before it is drawn (_endsTrimNode),
+   or it would be the first or the last child here and the words would not. */
+.rc-text>:first-child{margin-top:0!important}
+.rc-text>:last-child{margin-bottom:0!important}
+/* A list's last item the same: its own space under it stood out below the list once the list's was let go. Anywhere else it is inside the list's own space under it, so nothing else moves. */
+.rc-text li:last-child{margin-bottom:0}
+.exec-summary>:last-child{margin-bottom:0}
 /* 1698: and the rest of what a field can hold is drawn in the QA review as it
    is on the finding page. The review had the paragraph and list rules only,
    so a heading came out at twice the text size and a quote, a rule and a
@@ -2004,6 +2020,19 @@ input.mod-sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .co-field-note{display:inline-flex;align-items:center;gap:0.3rem;margin-left:0.5rem;
   font-size:0.65rem;color:var(--blue);letter-spacing:0.03em;text-transform:none}
 .co-field-slot:empty,.co-peer-slot:empty{display:none}
+/* 2127: IN A ROW OF A LIST, WHO IS HERE TAKES NO ROOM. [stated] Arian, 26
+   November 2026: "some flickering still when someone else uses it with me as
+   well". The chips stood in the line after the name: one come or gone made
+   the name's cell wider or a line taller, the table's columns were shared out
+   again, and the whole list moved under whoever was reading it. In a table's
+   cell and a card's title they now stand at the end of the name on a point of
+   no size, over whatever room is beside it, as initials alone (the names, and
+   what each is doing, are in the tip; a record's own page and dialog say
+   "is here" in words). Nothing in the list moves when somebody comes or goes. */
+td > .co-peer-slot,.mob-card-title > .co-peer-slot{position:relative;display:inline-block;width:0;height:0;vertical-align:middle}
+td > .co-peer-slot > .co-peers,.mob-card-title > .co-peer-slot > .co-peers{position:absolute;left:0.3rem;top:0;transform:translateY(-50%);margin:0;padding:1px;gap:0.15rem;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--border);white-space:nowrap}
+td > .co-peer-slot .co-peer,.mob-card-title > .co-peer-slot .co-peer{width:1.25rem;height:1.25rem;font-size:0.55rem}
+td > .co-peer-slot .co-peers-label,.mob-card-title > .co-peer-slot .co-peers-label{display:none}
 
 .co-conflict{border:1px solid var(--border);border-left:2px solid var(--amber);border-radius:8px;padding:0.9rem 1rem;background:var(--card)}
 .co-conflict-head{display:flex;align-items:center;gap:0.45rem;font-size:0.9rem;margin-bottom:0.35rem}
@@ -2395,10 +2424,12 @@ tr:hover .rb-loop-row,.rb-loop-row.on{opacity:1}
    circular — 100% of nothing — which is the narrow strip. Both need stretching
    explicitly. */
 .rb-real{align-self:stretch;width:100%}
-.rb-docx-frame{display:block;width:100%;border:0;background:#f3f4f6;min-height:400px}
-/* 1262: an empty preview frame is a grey slab the width of the screen. It is
-   folded away until the layout has put pages in it. */
-.rb-docx-frame.rb-not-ready{min-height:0;height:0;opacity:0;pointer-events:none}
+/* 2212: the builder's preview is the pages the PDF engine lays out, drawn one
+   under another at the panel's width and never wider than the page; folded
+   away until its first page is drawn (1262). */
+.rb-pdf-pages{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;padding:12px 0 24px}
+.rb-pdf-pages.rb-not-ready{display:none}
+.rb-pdf-page{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,0.35)}
 /* 1116: a blank line, drawn as the gap it is rather than as the word
    "(empty)". Faint on purpose: it is real, and it is not content. */
 .rb-gap{font-size:0.62rem;font-weight:600;letter-spacing:0.04em;color:var(--gray);
@@ -2927,6 +2958,40 @@ body.rb-barred{min-height:calc(100vh - var(--rb-bar,3rem))}
   background:var(--bg);border:1px solid var(--accent);border-radius:8px;padding:0.7rem 0.8rem;line-height:1.6}
 .token-cmd{font-family:var(--font-mono);font-size:0.72rem;word-break:break-all;background:var(--bg);
   border:1px solid var(--border);border-radius:8px;padding:0.7rem 0.8rem;line-height:1.7;color:var(--gray)}
+/* 2204: the firm's collectors (Settings, Scans: the board) and their guided setup (three steps) */
+.col-row{display:flex;align-items:center;gap:0.75rem;padding:0.65rem 0;border-top:1px solid var(--border)}
+.col-row:first-child{border-top:0}
+.col-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:var(--gray)}
+.col-dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,0.18)}
+.col-dot.quiet{background:var(--amber)}
+.col-dot.wait{background:transparent;border:2px solid var(--gray)}
+.col-dot.off{background:transparent;border:2px solid var(--border)}
+.col-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.1rem}
+.col-main strong{overflow-wrap:anywhere}
+.col-acts{display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end}
+.col-steps{list-style:none;display:flex;gap:0.5rem;margin:0 0 1rem;padding:0;counter-reset:colstep}
+.col-steps li{flex:1 1 0;counter-increment:colstep;font-size:0.78rem;color:var(--gray);padding:0.45rem 0.1rem;border-bottom:2px solid var(--border)}
+.col-steps li::before{content:counter(colstep) ". "}
+.col-steps li.on{color:var(--text);border-bottom-color:var(--accent);font-weight:700}
+.col-steps li.done{color:var(--text);border-bottom-color:rgba(var(--accent-rgb),0.45)}
+.col-tabs{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.col-tabs button{background:transparent;border:0;color:var(--gray);font:inherit;font-size:0.8rem;padding:0.4rem 0.8rem;cursor:pointer}
+.col-tabs button.on{background:var(--hover);color:var(--text);font-weight:700}
+.col-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.col-line{white-space:pre-wrap}
+.col-wait{display:flex;align-items:center;gap:0.5rem;margin-top:0.9rem;font-size:0.85rem;color:var(--gray)}
+.col-wait.ok{color:var(--green)}
+.col-wait svg{width:15px;height:15px}
+.col-spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--accent);animation:spin 0.9s linear infinite;flex:0 0 14px}
+.col-scan{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.55rem 0;border-top:1px solid var(--border)}
+.col-scan>span:first-child{display:flex;flex-direction:column;gap:0.1rem;min-width:0}
+.col-add{display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-top:0.8rem}
+.col-kinds{display:flex;flex-direction:column;gap:0.35rem;padding:0.6rem 0;border-top:1px solid var(--border)}
+.col-kinds>span{display:flex;gap:1rem;flex-wrap:wrap}
+.col-menu{display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem}
+.sp-limit{margin:0.55rem 0 0;padding:0.55rem 0.75rem;border-left:3px solid var(--amber);background:rgba(245,158,11,0.07);border-radius:0 6px 6px 0;line-height:1.6;color:var(--text)}
+@media (prefers-reduced-motion:reduce){.col-spin{animation:none}}
+@media (max-width:640px){.col-steps{flex-direction:column;gap:0.25rem}.col-row{flex-wrap:wrap}.col-acts{flex-basis:100%;justify-content:flex-start;padding-left:calc(9px + 0.75rem)}}
 /* 1977: why the API card offers nothing to make, in its own words. */
 .api-p{font-size:0.85rem;color:var(--gray);line-height:1.6;margin:0 0 0.85rem}
 .api-hint{display:block;font-size:0.8rem;color:var(--gray);line-height:1.5}
@@ -2960,6 +3025,9 @@ body.rb-barred{min-height:calc(100vh - var(--rb-bar,3rem))}
   .ss-row-main{order:1;flex:1 1 100%}
   .ss-row-mid{order:2;flex:1 1 100%}
   .ss-row-acts{order:3;flex:1 1 100%}
+  /* 2089: a row's archive box stays beside its name. */
+  .ss-row > .ar-card-cb{order:0;align-self:flex-start}
+  .ss-row > .ar-card-cb + .ss-row-main{flex-basis:calc(100% - 2.4rem)}
 }
 
 /* Severity at a glance. Proportional rather than a count list, because the
@@ -3538,6 +3606,8 @@ hr.page-break { display: none; }
 .sg-row .g-na{color:var(--gray)}
 .sg-row .g-mid{justify-content:center}
 .sg-row .g-tok{display:flex;justify-content:flex-end;align-items:center;min-width:0}
+/* A long placeholder (a section of the firm's own, {custom_summary_testing_perspective}) wraps in its column rather than running out of it. */
+.sg-row .g-tok > code{white-space:normal!important;overflow-wrap:anywhere;min-width:0;max-width:100%}
 .sg-row .g-x{display:flex;justify-content:center;align-items:center}
 .sg-arr{display:flex;gap:2px}
 .sg-arr.sg-stack{flex-direction:column;gap:1px;align-items:center}
@@ -3600,7 +3670,12 @@ hr.page-break { display: none; }
    The field stands where the select was and wears its classes, so a
    .form-select field looks like the rest of the form; these are its own parts
    and the look it falls back on when the select carried no class. */
-select.msel-native{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;
+/* 2141: the select itself is kept, out of sight, at the corner of the box it
+   is placed in. Left where it stood in the form, it stood outside whatever
+   scrolled the form (a dialog's body is not what a placed element is placed
+   in: the dialog is), so a select far down a long form reached below the
+   dialog and gave the dialog a scroll of its own beside its body's. */
+select.msel-native{position:absolute!important;top:0!important;left:0!important;width:1px!important;height:1px!important;min-height:0!important;
   padding:0!important;margin:0!important;border:0!important;opacity:0!important;pointer-events:none!important;
   clip-path:inset(50%)!important;overflow:hidden!important}
 :where(.msel){width:auto;padding:0.55rem 0.75rem;border:1px solid var(--border);border-radius:6px;
@@ -3842,6 +3917,18 @@ select.msel-native{position:absolute!important;width:1px!important;height:1px!im
 .lc-chip{display:inline-flex;align-items:center;gap:0.35rem;padding:0.3rem 0.65rem;border-radius:999px;border:1px solid var(--border);
   font-size:0.72rem;font-weight:600;color:var(--gray);white-space:nowrap}
 .lc-chip svg{width:12px;height:12px;flex-shrink:0}
+/* 2212: an official retest's own QA round: its state on the engagement, its
+   rows in the queue, and its review (the retest summary, then each retested
+   finding with its retest's results). */
+.rq-chip{display:inline-flex;align-items:center;gap:0.4rem;padding:0.25rem 0.6rem;border-radius:999px;border:1px solid var(--border);font-size:0.75rem;font-weight:600;color:var(--gray);white-space:nowrap}
+.rq-chip svg{width:12px;height:12px;flex-shrink:0}
+.rq-chip .badge{margin:0}
+.rq-pill{color:var(--text)}
+.rq-note{margin:0 0 0.7rem;font-size:0.8rem}
+.rq-sec-t{display:flex;align-items:center;gap:0.5rem;margin:1.25rem 0 0.6rem;font-size:0.95rem;font-weight:700;color:var(--text)}
+.rq-sec-t svg{width:16px;height:16px;flex-shrink:0}
+.rq-fhead{display:flex;align-items:center;flex-wrap:wrap;gap:0.5rem;justify-content:flex-start}
+.rq-ftitle{font-weight:700;color:var(--text);min-width:0;overflow-wrap:anywhere;margin-right:auto}
 .lc-fixed{display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;padding:0.6rem 0.8rem;border:1px solid var(--border);border-radius:6px;
   font-weight:600;color:var(--text)}
 .lc-fixed svg{width:14px;height:14px;flex-shrink:0}
@@ -4016,6 +4103,43 @@ select.msel-native{position:absolute!important;width:1px!important;height:1px!im
    phone); above the phone's bottom navigation, as the QA selection bar is. */
 .f-bulkbar{position:fixed;bottom:20px;left:8px;right:8px;margin:0 auto;width:fit-content;max-width:calc(100vw - 16px);box-sizing:border-box;z-index:9999;flex-wrap:wrap;justify-content:center;align-items:center;gap:0.45rem 0.6rem;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:0.55rem 0.9rem;box-shadow:0 8px 30px rgba(0,0,0,0.45)}
 @media (max-width:900px){.f-bulkbar{bottom:calc(66px + env(safe-area-inset-bottom,0px))}}
+/* 2089: ARCHIVING, ON EVERY LIST THAT HAS AN ARCHIVE. The tabs are the review
+   page's (`.qa-tab`), with a quiet count; the row's box is the findings tables'
+   (a checkbox alone in its cell, centred by the rules above); the bar is the
+   findings bar. A phone's card has its box at its top left. */
+.ar-tabs{display:flex;flex-wrap:wrap;gap:0.15rem;margin:0 0 1rem;border-bottom:1px solid var(--border)}
+.ar-tab{display:inline-flex;align-items:center;gap:0.45rem;padding:0.6rem 0.9rem;margin-bottom:-1px;background:none;border:none;
+  border-bottom:2px solid transparent;border-radius:6px 6px 0 0;color:var(--gray);font-family:var(--font-body);font-size:0.9rem;
+  font-weight:600;cursor:pointer;transition:color 0.12s ease,background 0.12s ease,border-color 0.12s ease}
+.ar-tab:hover{color:var(--text);background:var(--hover)}
+.ar-tab.active{color:var(--text);border-bottom-color:var(--accent)}
+.ar-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ar-n{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;padding:0 0.4rem;border-radius:999px;
+  font-size:0.7rem;font-weight:700;color:var(--gray);background:var(--hover);border:1px solid var(--border);box-sizing:border-box}
+.ar-tab.active .ar-n{color:var(--text)}
+table.dt th.ar-cb,table.dt td.ar-cb{width:32px;min-width:32px;max-width:32px;text-align:center;padding-left:0.4rem;padding-right:0.4rem}
+/* A tight table's box column is padded as its other cells are, and gives way
+   with them (2061), so the sizer's sums hold for it too: 16px and the padding. */
+table.dt.dt-tight th.ar-cb,table.dt.dt-tight td.ar-cb{width:calc(16px + 2 * var(--dt-pad,0.4rem));min-width:calc(16px + 2 * var(--dt-pad,0.4rem));
+  max-width:calc(16px + 2 * var(--dt-pad,0.4rem));padding-left:var(--dt-pad,0.4rem);padding-right:var(--dt-pad,0.4rem)}
+.ar-sel,.ar-all{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+.ar-card-cb{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-4px 0.15rem -4px -4px;flex-shrink:0;vertical-align:middle}
+.ar-card-lead{display:flex;align-items:flex-start;gap:0.2rem;min-width:0;flex:1}
+.ar-bar .ar-count{font-size:0.82rem;font-weight:700;color:var(--text);white-space:nowrap}
+.ar-bar .btn{white-space:nowrap}
+.ar-toast{gap:0.75rem}
+.ar-undo{margin-left:0.25rem;padding:0.3rem 0.75rem;border-radius:6px;border:1px solid rgba(255,255,255,0.55);background:rgba(255,255,255,0.16);
+  color:#fff;font:inherit;font-size:0.8rem;font-weight:700;cursor:pointer;flex-shrink:0}
+.ar-undo:hover{background:rgba(255,255,255,0.28)}
+.ar-undo:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* 2210: an empty list says how many of its kind are in the archive, and
+   opens them: a quiet line in the list's own grey, its button a link. */
+.ar-empty-n{white-space:nowrap}
+.ar-empty-go{background:none;border:none;padding:0;margin:0;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;text-decoration:underline;
+  text-underline-offset:2px;white-space:nowrap}
+.ar-empty-go:hover{text-decoration-thickness:2px}
+.ar-empty-go:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){.ar-tab{transition:none}}
 /* On a phone the review bar wraps to four rows, too much of the screen to
    keep, so it scrolls with the page there as it always has. */
 @media (max-width:760px){.qa-bar{position:static}.qa-selbar{justify-content:flex-start;padding:0.4rem 0.5rem}.qa-selbar-sep{display:none}
@@ -4625,6 +4749,20 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
 .dw-age-n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .dw-note{margin:0.1rem 1rem 0.85rem;font-size:0.76rem;color:var(--gray);line-height:1.45}
 .dw-note.bad{color:var(--red-text);font-weight:600}
+/* 2210: Money This Month: invoiced and paid, this month beside last; outstanding and overdue now. */
+.dw-money{width:100%;border-collapse:collapse;font-size:0.8rem;margin:0.35rem 0 0.2rem}
+.dw-money th,.dw-money td{padding:0.5rem 0.75rem;text-align:left;vertical-align:top}
+.dw-money thead th{font-size:0.7rem;font-weight:600;color:var(--gray);padding-bottom:0.25rem}
+.dw-money tbody th{font-weight:600;color:var(--gray);width:5.2rem}
+.dw-money tbody tr+tr th,.dw-money tbody tr+tr td{border-top:1px solid var(--border)}
+/* The body face: the display face's figures are too wide for two months side by
+   side on a card a third of the row, and a sum is never broken inside itself. */
+.dw-money td{font-size:1.12rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+.dw-money td.dw-money-none{color:var(--gray);font-weight:600}
+.dw-money-n{display:block;font-family:inherit;font-size:0.7rem;font-weight:400;color:var(--gray);margin-top:1px}
+.dw-money-now{display:flex;flex-wrap:wrap;gap:0.35rem 1.2rem;padding:0.6rem 0.75rem 0.85rem;border-top:1px solid var(--border);font-size:0.78rem;color:var(--gray)}
+.dw-money-now b{color:var(--text);font-variant-numeric:tabular-nums}
+.dw-money-late,.dw-money-late b{color:var(--red-text)}
 .dw-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:0.3rem 0.6rem;padding:0.75rem 1rem 0.25rem}
 .dw-big b{font-family:var(--font-display);font-size:1.9rem;line-height:1;color:var(--green)}
 .dw-big span{font-size:0.78rem;color:var(--gray)}
@@ -4643,6 +4781,16 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
 .dw-action:hover,.dw-action:focus-visible{border-color:var(--accent);outline:none;transform:translateY(-1px)}
 .dw-action-ic{width:28px;height:28px;border-radius:8px;background:rgba(var(--accent-rgb),0.12);color:var(--accent);display:flex;align-items:center;justify-content:center}
 .dw-action-ic svg{width:15px;height:15px}
+/* 2198: the engagement or client a quick action is for. */
+.dwp-q{margin-bottom:0.6rem}
+.dwp-list{display:flex;flex-direction:column;gap:0.35rem;max-height:min(55vh,420px);overflow:auto}
+.dwp-row{display:flex;flex-direction:column;align-items:flex-start;gap:0.15rem;width:100%;padding:0.6rem 0.8rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color 0.15s,background 0.15s}
+.dwp-row:hover,.dwp-row:focus-visible{border-color:var(--accent);background:rgba(var(--accent-rgb),0.06);outline:none}
+.dwp-n{font-size:0.86rem;font-weight:600}
+.dwp-s{font-size:0.74rem;color:var(--gray)}
+.dwp-none{padding:0.9rem 0.2rem;font-size:0.82rem;color:var(--gray)}
+/* 2198b: a group archived in one press, beside Select. */
+.ar-tabs-row .ar-quick{flex-shrink:0;margin:0 0 0.3rem;border-radius:6px;color:var(--gray)}
 @media (max-width:600px){.dw-row{padding:0.6rem 0.8rem}.dw-age{grid-template-columns:6.6rem 1fr 1.8rem}}
 @media (prefers-reduced-motion:reduce){.dw-bar>i,.dw-action{transition:none}}
 .dw-stack>i.sev-critical,.dw-legend i.sev-critical,.dw-sevrow-l i.sev-critical,.dw-sevn.sev-critical{background:var(--sev-critical)}
@@ -4873,6 +5021,14 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
 .sm-style{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0.45rem;margin:0.1rem 0 0.45rem 46px}
 .sm-style .sm-type{flex:0 0 150px;width:150px;height:30px;font-size:0.78rem;padding:0.1rem 0.3rem}
 .sm-style .sm-optwrap{flex:1 1 18rem;min-width:0}
+/* 2135: one of Pental's own sections has no style to choose; the line says what it is. */
+.sm-style.sm-preset{display:block}
+.sm-preset-says{display:block;max-width:64rem;font-size:0.76rem;line-height:1.45;color:var(--gray)}
+.sm-preset-says b{font-weight:600;color:var(--text)}
+/* 2135: the report's own words on a card, where nothing is written for the engagement. */
+.ps-report-own{opacity:0.82}
+.ps-says{margin:0.55rem 0 0;font-size:0.76rem}
+.ps-hint{margin:0 0 0.75rem}
 .cff-optwrap .fs-opted{margin-top:0.1rem}
 /* A section of a plain style, on the engagement. */
 .cs-val{display:flex;flex-wrap:wrap;align-items:center;gap:0.4rem;font-size:0.92rem}
@@ -5373,6 +5529,11 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
   .m-foot-l{flex:1 1 100%}
   .m-foot-l:not(:has(> .btn)):has(> .m-saved:empty){display:none}
   .modal-footer .m-foot-l .btn{flex:0 0 auto}
+  /* 2201: what a draft still needs has a line of its own under Delete and
+     Client Visible (2069 put the switch there), wrapped, where beside them it
+     was squeezed to nothing and cut (1887). */
+  .m-foot-l{flex-wrap:wrap;row-gap:0.45rem}
+  .m-foot-l > .m-saved:has(.m-saved-why){flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.m-saved[data-k="saving"] .m-saved-dot{animation:none}}
 /* 1884: A ROW OF FIELDS LINES UP. A heading with a button beside it (Classify,
@@ -5465,7 +5626,8 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
   background:transparent;color:var(--gray);font-size:1.25rem;line-height:1;cursor:pointer;transition:background-color 0.12s,color 0.12s}
 .aix-x:hover{background:var(--hover);color:var(--text)}
 .aix-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.aix-ta{display:block;width:100%;box-sizing:border-box;min-height:4.75rem;max-height:11rem;resize:none;overflow-y:auto;margin:0;padding:0.6rem 0.7rem;
+/* 2099: instructions may run to 20,000 characters, so the box grows to more of the window before it scrolls (it stopped at 11rem). */
+.aix-ta{display:block;width:100%;box-sizing:border-box;min-height:4.75rem;max-height:min(42vh,22rem);resize:none;overflow-y:auto;margin:0;padding:0.6rem 0.7rem;
   border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:0.88rem;font-weight:500;line-height:1.45;
   transition:border-color 0.12s,box-shadow 0.12s}
 /* 1929: grown to its words by the browser where it can, so no script changes its height as somebody types; a copy out of sight measures it where it cannot (_aixFit). */
@@ -5617,6 +5779,82 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 /* 2058: a list's document, its caret only as wide as its count and arrow (so a list of documents keeps its room) */
 .dl-compact .dl-count{margin-right:0.1rem;min-width:0.95rem;padding:0 0.22rem}
 .dl-compact>button,.dl-cell{gap:0.3rem}
+/* 2137: A DOCUMENT'S DOCUMENTS, IN A DIALOG. [stated] Arian: "is there a modern effective way to show
+   the most recent uploaded report so they download the right one", and "basically how you proposed but
+   in a modal". As proposed to him: the latest first, marked Latest, with the one Download that matters;
+   under it Earlier versions and Additional documents, each a name, when it was added and its size, and a
+   quiet Download; Download all at the foot. */
+.dcs-modal{max-width:600px}
+.dcs-head{display:flex;flex-direction:column;gap:0.15rem;min-width:0}
+.dcs-head h3{margin:0}
+.dcs-sub{font-size:0.78rem;font-weight:500;color:var(--gray);overflow-wrap:anywhere}
+.dcs-body{display:flex;flex-direction:column;gap:0.35rem}
+.dcs-sec{margin:0.6rem 0 0}
+.dcs-h{margin:0 0 0.15rem;font-size:0.72rem;font-weight:700;color:var(--gray)}
+.dcs-list{display:flex;flex-direction:column}
+.dcs-row{display:flex;align-items:center;gap:0.6rem;min-width:0;padding:0.55rem 0}
+.dcs-row + .dcs-row{border-top:1px solid var(--border)}
+.dcs-row.has-grip{padding-left:0}
+.dcs-tx{display:flex;flex-direction:column;gap:0.12rem;flex:1 1 auto;min-width:0}
+.dcs-name{font-size:0.86rem;font-weight:600;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
+.dcs-latest .dcs-name{font-size:0.92rem;font-weight:700}
+.dcs-meta{font-size:0.72rem;line-height:1.35;color:var(--gray)}
+.dcs-chip{display:inline-block;margin-left:0.2rem;padding:0.08rem 0.42rem;border-radius:999px;vertical-align:middle;
+  font-size:0.64rem;font-weight:700;line-height:1.4;background:rgba(34,197,94,0.14);color:var(--green)}
+.dcs-acts{display:flex;align-items:center;gap:0.2rem;flex:0 0 auto}
+.dcs-go{font-size:0.76rem;padding:0.38rem 0.8rem;white-space:nowrap}
+.dcs-dl{padding:0.3rem 0.5rem}
+.dcs-dl svg{width:14px;height:14px}
+.dcs-make{font-size:0.7rem;padding:0.24rem 0.55rem;white-space:nowrap}
+.dcs-row>.afm-grip{width:1.15rem;align-self:stretch;margin:0.15rem 0}
+.dcs-foot{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+.dcs-foot .dcs-close{margin-left:auto}
+.dcs-add{cursor:pointer}
+/* And in the row of PDFs, an earlier version made the latest, beside where it is listed. */
+.afm-make{font-size:0.66rem;font-weight:600;line-height:1.4;padding:0.08rem 0.42rem}
+/* The firm's button, how many documents it opens. */
+.dcs-count{margin:0 0 0 0.3rem}
+@media (max-width:600px){.dcs-row{flex-wrap:wrap}.dcs-latest .dcs-acts{flex:1 1 100%}.dcs-latest .dcs-go{flex:1 1 auto;justify-content:center}.dcs-acts{margin-left:auto}}
+@media (pointer:coarse){.dcs-row>.afm-grip{width:2rem}}
+/* Where a PDF added goes, asked: two choices, the first chosen, as proposed. */
+.dcs-ask{max-width:460px;text-align:left}
+.dcs-ask .confirm-message{margin-bottom:0.8rem}
+.dcs-ask-opts{display:flex;flex-direction:column;gap:0.4rem}
+.dcs-ask-opt{display:flex;align-items:flex-start;gap:0.6rem;padding:0.6rem 0.7rem;border:1px solid var(--border);border-radius:8px;
+  cursor:pointer;font-size:0.84rem;color:var(--text);transition:border-color 0.12s,background-color 0.12s}
+.dcs-ask-opt:has(input:checked){border-color:color-mix(in srgb,var(--accent) 70%,var(--border));background:rgba(var(--accent-rgb),0.08)}
+.dcs-ask-opt input{flex:0 0 auto;margin:0.2rem 0 0;accent-color:var(--accent)}
+.dcs-ask-opt strong{display:block;font-weight:700}
+.dcs-ask-opt span span{display:block;margin-top:0.15rem;font-size:0.74rem;line-height:1.4;color:var(--gray)}
+.dcs-ask-opt:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.dcs-ask-opt{transition:none}}
+/* 2104: the firm's rules for testers and reviewers (Settings, Assessments). */
+.team-rule{border:0;margin:0 0 0.9rem;padding:0;min-width:0}
+.team-rule legend{font-size:0.8rem;font-weight:600;color:var(--text);margin-bottom:0.35rem;padding:0}
+.team-opt{display:flex;align-items:flex-start;gap:0.5rem;font-size:0.82rem;color:var(--text);padding:0.2rem 0;cursor:pointer;line-height:1.4}
+.team-opt input{margin-top:0.18rem;flex-shrink:0}
+.team-check{margin-top:0.25rem}
+/* and on the engagement: who works on it, beside its lead */
+.team-chip{white-space:normal}
+.team-btn{font-size:0.65rem;padding:0.1rem 0.35rem;vertical-align:middle}
+.team-h{font-size:0.82rem;font-weight:700;margin:0.25rem 0 0.5rem}
+.team-h:not(:first-child){margin-top:1.1rem}
+.pf-picks-many .pf-pick-tick{border-radius:5px}
+/* 2133: an engagement's own Document Controls, edited. */
+.dctl-erows{display:flex;flex-direction:column;gap:0.6rem;margin:0.75rem 0}
+.dctl-erow{border:1px solid var(--border);border-radius:8px;padding:0.6rem 0.75rem;background:var(--bg)}
+.dctl-ehead{display:flex;align-items:center;gap:0.6rem;margin-bottom:0.45rem;min-width:0}
+.dctl-ev{font-weight:700;font-size:0.8rem;color:var(--text);flex-shrink:0}
+.dctl-el{font-size:0.8rem;color:var(--text);flex:1;min-width:0;overflow-wrap:anywhere}
+.dctl-reset{margin-left:auto;font-size:0.72rem;padding:0.1rem 0.45rem}
+.dctl-reset[hidden]{display:none}
+.dctl-efields{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr);gap:0.5rem}
+.dctl-efields-own{grid-template-columns:minmax(0,5rem) minmax(0,1fr) minmax(0,9rem) minmax(0,1fr) auto;align-items:end}
+.dctl-f{display:flex;flex-direction:column;gap:0.2rem;min-width:0;font-size:0.7rem;color:var(--gray)}
+.dctl-f .form-input{font-size:0.8rem;min-width:0;width:100%}
+.dctl-f textarea.form-input{resize:vertical;min-height:2.1rem;line-height:1.35}
+.dctl-x{align-self:end;margin-bottom:0.1rem}
+@media (max-width:640px){.dctl-efields,.dctl-efields-own{grid-template-columns:minmax(0,1fr)}.dctl-x{justify-self:end}}
 .afm-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion:reduce){.afm-grip,.afm-ghost,.afm-slot-on{transition:none}.afm-menu,.afm-moved{animation:none}}
 /* 1936: THE WORDING OF EMAIL FROM PENTAL'S SERVERS IS PENTAL'S. [stated] Arian: "if pentals email
@@ -5703,7 +5941,7 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
    that ends short it grew to the foot of the row and stood mostly empty. The card above it grows in its place, and
    Active Sessions keeps the height of what it holds at the foot of its column. */
 .dash-stack > #dashSessionsCard:last-child{flex:0 0 auto}
-.dash-stack > :nth-last-child(2):has(+ #dashSessionsCard:last-child){flex:1 1 auto}
+.dash-stacks:not(.dash-lvl) > .dash-stack > :nth-last-child(2):has(+ #dashSessionsCard:last-child){flex:1 1 auto}
 @media (max-width:1280px) and (min-width:961px){.dash-row.grid-3:not(.dash-stacks) > :last-child:nth-child(odd){grid-column:1 / -1}
   .dash-row.grid-3.dash-stacks > .dash-stack:last-child:nth-child(odd){grid-column:1 / -1}}
 .dash-row > .card:has(> .card-body > .radar-fit),.dash-stack > .card:has(> .card-body > .radar-fit){display:flex;flex-direction:column}
@@ -5890,6 +6128,16 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 .rt-swatch{display:inline-block;width:0.8rem;height:0.8rem;border-radius:3px;margin-right:0.45rem;vertical-align:-1px}
 .rt-colour{display:flex;align-items:center;gap:0.5rem}
 .rt-colour input[type=color]{width:2.2rem;height:1.8rem;padding:0;border:1px solid var(--border);border-radius:4px;background:none;cursor:pointer}
+/* 2212: a colour box with its hex beside it, kept in step (a report's Severity
+   tab, and the colours read from an uploaded Word file) */
+.sev-hex{flex:0 0 auto;width:5.8rem;height:1.8rem;font-size:0.74rem;padding:0 0.35rem;text-transform:uppercase}
+.rtm-sev{margin-top:0.95rem}
+.rtm-sev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:0.45rem}
+.rtm-sev-l{display:flex;flex-direction:column;gap:0.3rem;padding:0.45rem 0.55rem;border:1px solid var(--border);border-radius:7px;background:var(--card)}
+.rtm-sev-w{display:flex;align-items:center;font-size:0.82rem;font-weight:600;color:var(--text)}
+.rtm-sev-c{display:flex;align-items:center;gap:0.4rem}
+.rtm-sev-c input[type=color]{width:2.2rem;height:1.8rem;padding:0;border:1px solid var(--border);border-radius:4px;background:none;cursor:pointer}
+.rtm-sev-from{font-size:0.7rem;color:var(--gray);display:flex;flex-wrap:wrap;align-items:center;gap:0.3rem}
 .rt-usual{font-size:0.75rem;color:var(--gray)}
 .rt-add{display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;margin-top:0.6rem}
 .rt-add .form-input,.rt-add .form-select{flex:1 1 12rem;min-width:0;width:auto}
@@ -5902,9 +6150,27 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 /* 2007: where a report's lists and its Word file disagree, and the way to match. */
 .rt-fit{display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;margin:0 0 0.6rem;padding:0.5rem 0.7rem;border:1px solid rgba(var(--accent-rgb),0.35);border-radius:6px;background:rgba(var(--accent-rgb),0.06);font-size:0.8rem;color:var(--text)}
 .rt-grid .rt-ir-na{font-size:0.74rem;white-space:normal;line-height:1.25}
+/* 2212: and the placeholder to paste into it, copied by its button; a
+   placeholder on a settings row copies itself when pressed. */
+.rt-grid .rt-ir-na.rt-ir-ph{flex-direction:column;align-items:flex-start;gap:0.25rem}
+.rt-ph-copy{font-size:0.7rem;padding:0.1rem 0.45rem;min-height:0;height:auto;line-height:1.35;white-space:nowrap}
+.rt-ph-copy.is-copied,.tok-copy.is-copied code{border-color:var(--green)!important;color:var(--text)!important}
+.tok-copy{display:inline-flex;min-width:0;max-width:100%;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:inherit;cursor:pointer;border-radius:4px}
+.tok-copy:hover code{color:var(--text)!important;border-color:var(--accent)!important}
+.tok-copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sg-row .g-tok > .tok-copy > code{white-space:normal!important;overflow-wrap:anywhere;min-width:0;max-width:100%}
 /* 2007: the reports over a shared list, each opening its own list there. */
 .rt-strip{margin:0 0 0.85rem;padding:0.6rem 0.7rem;border:1px solid var(--border);border-radius:8px;background:var(--card)}
 .rt-strip-t{margin:0 0 0.45rem;font-size:0.8rem;color:var(--gray)}
+/* 2116: what each switch of Settings, Assessment Sections does, beside its name. */
+.sm-help{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0.4rem 0.9rem;margin:0 0 0.85rem;padding:0.6rem 0.75rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);font-size:0.8rem;line-height:1.5;color:var(--gray)}
+.sm-help dt{margin:0;font-weight:700;color:var(--text);white-space:nowrap}
+.sm-help dd{margin:0;min-width:0}
+.sm-help dd b{color:var(--text);font-weight:600}
+@media (max-width:640px){
+  .sm-help{grid-template-columns:minmax(0,1fr);gap:0.1rem 0}
+  .sm-help dd{margin-bottom:0.5rem}
+}
 .rt-strip-btns{display:flex;flex-wrap:wrap;gap:0.35rem}
 .rt-strip-btn[aria-expanded="true"]{border-color:rgba(var(--accent-rgb),0.55)}
 .rt-strip-ed{margin-top:0.6rem;border:1px solid rgba(var(--accent-rgb),0.45);border-radius:8px;overflow:hidden;background:var(--card)}
@@ -6008,6 +6274,56 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 .rp-add-drop{display:none}
 .rp-add.is-over .rp-add-drop{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;border-radius:10px;background:rgba(var(--accent-rgb),0.1);color:var(--accent);font-weight:700;font-size:0.9rem;pointer-events:none}
 .rp-db{font-size:0.8rem;margin:0}
+/* 2201: Pental's own report templates, one for each kind of work; the kinds a template starts; a template made from an uploaded Word file, proposed; one imported. */
+.rtk{margin:0.85rem 0 0.75rem;padding:0.8rem 0.85rem 0.85rem;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.rtk-head strong{display:block;font-size:0.9rem;color:var(--text)}
+.rtk-head small{display:block;font-size:0.77rem;line-height:1.5;color:var(--gray);margin-top:0.1rem;max-width:90ch}
+.rtk-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:0.55rem;margin-top:0.65rem}
+.rtk-card{display:flex;flex-direction:column;gap:0.3rem;padding:0.7rem 0.75rem;border:1px solid var(--border);border-radius:8px;background:var(--card)}
+.rtk-card.is-added{border-color:rgba(var(--accent-rgb),0.35)}
+.rtk-name{font-weight:650;font-size:0.86rem;color:var(--text);line-height:1.3}
+.rtk-about{font-size:0.76rem;line-height:1.5;color:var(--gray);flex:1 1 auto}
+.rtk-foot{display:flex;align-items:center;gap:0.4rem;margin-top:0.2rem;min-height:1.9rem}
+.rtk-added{display:inline-flex;align-items:center;gap:0.3rem;font-size:0.76rem;color:var(--text)}
+.rtk-added svg{width:14px;height:14px;color:var(--accent)}
+.rtk-kinds{display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem 0.6rem;margin:0 0 0.75rem;padding:0 0 0.7rem;border-bottom:1px dashed var(--border)}
+.rtk-kinds-t{font-size:0.78rem;color:var(--gray)}
+.rtk-kinds-list{display:flex;flex-wrap:wrap;gap:0.35rem}
+.rtk-kind{display:inline-flex;align-items:center;gap:0.35rem;padding:0.2rem 0.55rem;border:1px solid var(--border);border-radius:999px;font-size:0.78rem;color:var(--text);cursor:pointer;background:var(--card)}
+.rtk-kind.is-on{border-color:rgba(var(--accent-rgb),0.55);background:rgba(var(--accent-rgb),0.07)}
+.rtk-kind input{margin:0}
+.rtk-kind small{font-size:0.7rem;color:var(--gray)}
+.rtk-kind:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.rtm-lede,.rti-lede{font-size:0.84rem;line-height:1.55;color:var(--text);margin:0 0 0.8rem;max-width:90ch}
+.rtm-note{font-size:0.82rem;line-height:1.55;color:var(--text);margin:0 0 0.85rem;padding:0.6rem 0.75rem;border:1px solid rgba(var(--accent-rgb),0.35);border-left-width:3px;border-radius:6px;background:rgba(var(--accent-rgb),0.06);max-width:96ch}
+.rtm-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 0.9rem}
+.rtm-top .hint{margin:0.3rem 0 0;font-size:0.74rem}
+.rtm-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.9rem;margin-top:0.3rem}
+.rtm-h{font-size:0.82rem;font-weight:650;color:var(--text);margin:0 0 0.4rem}
+.rtm-hint{margin:-0.15rem 0 0.4rem;font-size:0.74rem}
+.rtm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0.3rem}
+.rtm-row{display:flex;align-items:center;gap:0.45rem;padding:0.3rem 0.4rem;border:1px solid var(--border);border-radius:7px;background:var(--card)}
+.rtm-row.is-off{background:var(--bg)}
+.rtm-row.is-off .rtm-label{color:var(--gray)}
+.rtm-on input{margin:0}
+.rtm-main{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0.1rem 0.4rem}
+.rtm-label{flex:1 1 9rem;min-width:0;font-size:0.82rem;padding:0.25rem 0.45rem}
+.rtm-new{font-size:0.68rem;font-weight:650;color:var(--accent);border:1px solid rgba(var(--accent-rgb),0.45);border-radius:999px;padding:0 0.4rem}
+.rtm-from{flex-basis:100%;font-size:0.7rem;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtm-req{display:inline-flex;align-items:center;gap:0.25rem;font-size:0.74rem;color:var(--text);white-space:nowrap}
+.rtm-req input{margin:0}
+.rtm-mv{display:inline-flex;gap:0.1rem}
+.rtm-mv .btn{padding:0.15rem 0.3rem;min-width:0}
+.rtm-mv svg{width:13px;height:13px}
+.rti-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0.35rem 0.9rem;margin:0.4rem 0 0;font-size:0.82rem}
+.rti-list dt{color:var(--gray)}
+.rti-list dd{margin:0;color:var(--text)}
+.rti-sub{color:var(--gray);font-size:0.76rem}
+@media (max-width:760px){
+  .rtm-top,.rtm-cols{grid-template-columns:minmax(0,1fr)}
+  .rti-list{grid-template-columns:minmax(0,1fr)}
+  .rti-list dt{margin-top:0.3rem}
+}
 .rp-base .rt-editor{border-top:1px solid var(--border)}
 /* 2009: a field's or section's AI prompt in a report's own list (every report's, said so), and the card's tools (what its Document tab held). */
 .rt-grid .rt-frow > .rt-pwrap{grid-column:1/-1;margin:0.15rem 0 0 calc(56px + 0.5rem)}
@@ -6223,8 +6539,52 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 .tb-sep{width:1px;height:18px;background:var(--border);margin:0 3px}
 .rich-editor td.tb-sel,.rich-editor th.tb-sel{background:rgba(var(--accent-rgb),0.16)!important;outline:1px solid rgba(var(--accent-rgb),0.55);outline-offset:-1px}
 .rich-editor.tb-edge td,.rich-editor.tb-edge th{cursor:col-resize}
+/* 2131: A RIGHT CLICK ON A TABLE IN AN EDITOR. [stated] Arian, 26 November 2026: "right clicking
+   them doesnt work to do stuff". A menu at the pointer with cut, copy and paste and all the bar
+   offers, in words (_tbMenuOpen). Above the bar and a dialog; the caret stays in the editor, so an
+   entry is marked by the pointer or the arrow keys (`is-on`), not by the focus. While cells are
+   chosen the caret is kept in the first of them (_tbPark) and not drawn. */
+.tb-menu{position:fixed;z-index:10060;min-width:15.5rem;max-width:min(22rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;padding:0.3rem;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,0.5),0 2px 8px rgba(0,0,0,0.3)}
+[data-theme="light"] .tb-menu{box-shadow:0 14px 34px rgba(0,0,0,0.16),0 2px 8px rgba(0,0,0,0.08)}
+.tb-mi{display:flex;align-items:center;gap:0.6rem;width:100%;margin:0;padding:0.36rem 0.6rem;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:0.82rem;font-weight:500;line-height:1.25;text-align:left;cursor:pointer}
+.tb-mi svg{flex:0 0 auto;color:var(--gray)}
+.tb-mi > span{flex:1 1 auto;min-width:0}
+.tb-mi.is-on:not(:disabled){background:var(--hover)}
+.tb-mi.is-on:not(:disabled) svg{color:var(--text)}
+.tb-mi:disabled{opacity:0.38;cursor:default}
+.tb-mi-danger:not(:disabled),.tb-mi-danger:not(:disabled) svg{color:var(--red-text)}
+.tb-mk{flex:0 0 auto;margin-left:1rem;font:inherit;font-size:0.72rem;color:var(--gray)}
+.tb-msep{height:1px;margin:0.3rem 0.35rem;background:var(--border)}
+.tb-mfoot{padding:0.35rem 0.6rem 0.25rem;font-size:0.7rem;line-height:1.3;color:var(--gray)}
+.rich-editor:has(.tb-sel){caret-color:transparent}
 html.tb-sizing,html.tb-sizing *{cursor:col-resize!important;user-select:none!important}
 .rich-editor table:has(> colgroup > col[style*="%"]),.rich-content table:has(> colgroup > col[style*="%"]),[data-qa-field] table:has(> colgroup > col[style*="%"]){table-layout:fixed}
+/* 2103: A WRITTEN TABLE IS AS WIDE AS THE PLACE IT IS SHOWN IN. [stated] Arian,
+   25 November 2026, of an appendix's table drawn at half its card's width:
+   "also tables should be made to fit the width for a cleaner look". A written
+   table has no width of its own to set (the editor keeps its columns' shares
+   and nothing else), so one that was narrow had brought a width with it: a
+   table pasted from a spreadsheet, from Word or from a tool's page, or one a
+   block of some width was wrapped round. What is stored is put right where it
+   is read and where it comes in (app.js, _tblFit); this holds wherever one is
+   drawn before that, an editor's own box among them. `!important` on purpose:
+   a width written on the table itself outranks every other rule here. */
+.rich-content table,.rich-editor table,[data-qa-field] table:not(.editor-toolbar *),.crb-rich table,.sync-preview table,.fsi-ai-prev table{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important}
+.rich-content :is(div,figure,blockquote,li):has(> table),.rich-editor :is(div,figure,blockquote,li):has(> table),[data-qa-field] :is(div,figure,blockquote,li):has(> table){width:auto!important;max-width:100%!important}
+/* 2109: A CARD IS NOT A SIDEWAYS SCROLL AREA FOR A TABLE SOMEBODY WROTE. [stated]
+   Arian, 25 November 2026, with a picture of a finding's Retest In Progress
+   card, a table in its editor: "also a weird glitch on the header here". A
+   card with a table in it scrolls sideways when the table runs out of room
+   (1168, for the portal's own tables), and that took in a table somebody
+   wrote, which never runs out of room: it is as wide as its place and wraps
+   (2103). So the retest's card alone on the page was a scroll area, of the
+   kind 2078 took out of editors, and it stopped being one each time its
+   editor was written in (its toolbar held in view), then became one again.
+   In his picture its right edge is drawn without its orange border. A card
+   whose tables are all written ones is a card like the rest. (`clip` on this
+   axis: beside the toolbar's rule both axes clip, so the toolbar still keeps
+   to the page; otherwise it is the card's own `hidden`.) */
+.card:has(.rich-content table,.rich-editor table):not(:has(table:not(.rich-content table,.rich-editor table))){overflow-x:clip}
 /* 2069: an engagement delivered a year ago or more, read whole as it is opened (_workWaitPage) */
 .work-wait{display:flex;flex-direction:column;align-items:center;gap:0.75rem}
 .work-wait-spin{display:inline-block;width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite}
@@ -6236,6 +6596,11 @@ html.tb-sizing,html.tb-sizing *{cursor:col-resize!important;user-select:none!imp
 .fd-switch input:disabled+.tpl-toggle-track{opacity:0.55;cursor:not-allowed}
 /* 2075: the one Draft switch (_draftSwitchHtml): never greyed out; with a required field empty, amber, and how many to fill beside it */
 .fd-draft-cell{display:inline-flex;align-items:center;gap:0.3rem;white-space:nowrap}
+/* 2143: in a table's cell it is a box of its own, not a box in a line of text.
+   In the line it sat on the text's baseline, two and a half pixels above the
+   middle of its row and of the Client Visible switch beside it (1685, 1686:
+   "checkboxes are not aligned with the header"). */
+table.dt td > .fd-draft-cell{display:flex}
 .fd-draft-miss input:checked+.tpl-toggle-track{background:var(--amber)}
 .fd-fill-chip{display:inline-flex;align-items:center;font:inherit;font-size:0.68rem;font-weight:700;line-height:1.5;padding:0.05rem 0.5rem;border-radius:999px;cursor:pointer;white-space:nowrap;
   border:1px solid color-mix(in srgb,var(--amber) 55%,transparent);background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--amber);transition:background 0.15s,border-color 0.15s}
@@ -6298,10 +6663,9 @@ a.apx-link:hover{border-bottom-color:var(--accent)}
 .apx-chip{font:inherit;font-size:0.72rem;font-weight:600;padding:0.12rem 0.55rem;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
 .apx-chip:hover{border-color:rgba(var(--accent-rgb),0.6)}
 .apx-chip-more{cursor:default;color:var(--gray)}
-.apx-body{max-height:62vh;overflow:auto;padding-right:0.25rem}
-.apx-body table{width:100%;border-collapse:collapse;margin:0.25rem 0 1rem;font-size:0.85rem}
-.apx-body th,.apx-body td{border:1px solid var(--border);padding:0.45rem 0.6rem;text-align:left;vertical-align:top}
-.apx-body th{background:rgba(var(--accent-rgb),0.08);font-weight:700}
+/* 2096: an appendix opened over the page draws its tables as a finding's are drawn (.rich-content's: the heading row, the cells, their borders), as the engagement's Appendices and the QA review's already do. It had rules of its own: a heading row tinted with the firm's accent, cells closer set and held to their tops. */
+.apx-body{padding-right:0.25rem}
+.apx-body>.apx-item:first-child>table:first-child,.apx-body>.apx-item:first-child>:first-child{margin-top:0.25rem}
 .apx-fig{margin:1rem 0;text-align:center}.apx-fig img{max-width:100%;border:1px solid var(--border);border-radius:6px}
 .apx-fig figcaption{font-size:0.8rem;color:var(--gray);margin-top:0.4rem}
 /* 2072: Group again, beside a grouped scan finding's table */
@@ -6332,11 +6696,21 @@ a.apx-link:hover{border-bottom-color:var(--accent)}
 .phs-noai a{color:var(--accent);cursor:pointer;font-weight:600;margin-left:0.4rem}
 .phs-parts{display:flex;flex-direction:column;gap:1rem;margin-top:1rem}
 .phs-parts:first-child{margin-top:0}
-.phs-part{padding-left:0.85rem;border-left:2px solid rgba(var(--accent-rgb),0.45)}
+/* 2100: each phase's part of a summary is its name over its words, with no line of the firm's accent down its side ([stated] Arian, of that line: "also what is this line"; it marked the part and meant nothing else). */
+.phs-part{padding-left:0;border-left:0}
 .phs-part-h{font-size:0.88rem;font-weight:700;color:var(--text);margin-bottom:0.35rem}
 .phs-part .exec-summary p:last-child{margin-bottom:0}
 .phs-empty{font-size:0.84rem;margin:0}
 .phs-parts + .exec-summary,.phs-parts + .phs-empty{margin-top:1rem}
+/* 2125: a part's own Draft and Client Visible, beside its name; dimmed while the whole's says otherwise. */
+.phs-sw-h{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+.part-sw{display:inline-flex;align-items:center;gap:0.5rem;margin-left:auto;font-weight:400;flex-shrink:0}
+.phs-with-head .part-sw + .btn{margin-left:0}
+.tpl-toggle.part-held .tpl-toggle-track{opacity:0.5}
+.phs-parts + .phs-own{margin-top:1rem}
+/* 2125: each phase's scope's switches at the end of its row; on a phone, a line of their own under it. */
+.sc-sw-tr{display:none}
+@media (max-width:720px){table.dt th.sc-sw-c,table.dt td.sc-sw-c{display:none}table.dt tr.sc-sw-tr{display:table-row}table.dt tr.sc-sw-tr > td{padding:0 0.75rem 0.6rem;border-top:0}table.dt tr:has(+ tr.sc-sw-tr){border-bottom:0!important}table.dt tr.sc-sw-tr{border-bottom:1px solid var(--border)}.sc-sw-tr .part-sw{margin-left:0;flex-wrap:wrap}}
 .phs-with{margin:1rem 1.25rem;padding:0.75rem 0.85rem;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
 @media (max-width:640px){.phs-with{margin:0.75rem}}
 .phs-with-head{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem}
@@ -6423,10 +6797,17 @@ a.apx-link:hover{border-bottom-color:var(--accent)}
 .apx-part .apx-card-head{padding:0.65rem 0.85rem 0.6rem}
 .apx-part .apx-num{min-width:2.5rem;height:1.85rem;font-size:0.76rem}
 .apx-part .apx-card-title{font-size:0.92rem}
-.apx-grp-head{background:color-mix(in srgb,var(--card) 88%,var(--accent) 12%)}
+/* 2087: a finding's several has the heading every other appendix has (.apx-card-head,.apx-grp-head above), not one tinted with the firm's accent: what it is, "4 parts" says. */
+/* 2111: an appendix moved by hand (_apxOrderMove): its two arrows stand before its other buttons, a little apart; one that has nowhere to go is faint.
+   Over the list, where the order is somebody's, a line says so, with the way back to the findings' own (_apxOrderAuto). */
+.apx-mv:disabled{opacity:0.28;cursor:default}
+.apx-mv + .apx-act:not(.apx-mv){margin-left:0.4rem}
+.apx-order-bar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:0.3rem 0.65rem;margin:0 0 0.6rem;font-size:0.78rem;color:var(--gray)}
+.apx-order-auto{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}
+.apx-order-auto:hover{text-decoration:underline}
+.apx-order-auto:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 @media (max-width:640px){.apx-card-head,.apx-grp-head{flex-wrap:wrap}.apx-card-acts{margin-left:auto}.apx-prev{padding:0.25rem 0.75rem 0.5rem}.apx-grp-parts{padding:0.6rem}}
-/* the appendix opened over the page: the dialog scrolls, not the appendix inside it */
-.apx-body{max-height:none;overflow:visible}
+/* the appendix opened over the page: the dialog scrolls, not the appendix inside it (2096: it is held to no height of its own any more) */
 /* To appendix: what stays here and where it goes */
 .apx-pop{width:350px;max-width:calc(100vw - 24px)}
 .apx-pop-lbl2{margin-top:0.75rem}
@@ -6511,3 +6892,519 @@ a.apx-link.apx-link-off::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmln
 @supports (field-sizing:content) {
   .finding-modal-body textarea,.fd-card textarea,.fd-facts-edit textarea,.qa-editor-slot textarea{field-sizing:content;min-height:5.5em;overflow-y:hidden;resize:vertical}
 }
+/* 2086: a discount Pental admin has given the firm, under its plan on Settings, Subscription: what it pays with it, and for how long. Its words in the firm's own text colour, so they read on any surface the firm sets (its muted grey is about 3.5:1); the green is the box's. */
+.sub-discount{margin:-0.5rem 0 1.25rem;padding:0.6rem 0.8rem;border-radius:8px;font-size:0.85rem;line-height:1.55;color:var(--text);background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.32)}
+.sub-discount b{font-weight:700;color:var(--text)}
+[data-theme="light"] .sub-discount{background:rgba(21,128,61,0.07);border-color:rgba(21,128,61,0.32)}
+
+/* 2110: a scope printed in an appendix. The Scope card's button (lit while a
+   scope is in one), the line that says where the report lists it, a phase's
+   own in its row; a phase's line count in the popover; the note over it in
+   the QA review. */
+.scope-apx-btn.scope-apx-on{color:var(--accent)}
+.scope-apx-note{display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem 0.6rem;margin:0 0 0.65rem;padding:0.45rem 0.65rem;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:0.8rem;line-height:1.45;color:var(--gray)}
+.scope-apx-note>span{flex:1 1 12rem;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.scope-apx-note .btn{flex:none}
+.scope-apx-note-row{margin:0.4rem 0 0;padding:0;border:0;background:none;font-size:0.76rem}
+.apx-pop-note-top{margin:0 0 0.7rem}
+.apx-pop-sub{display:block;font-size:0.74rem;color:var(--gray);font-weight:400}
+.apx-pop-acts-gap{margin-top:0.85rem}
+.apx-qa-scope{display:flex;align-items:flex-start;gap:0.45rem;margin:0 0 0.6rem;font-size:0.8rem;line-height:1.45;color:var(--gray)}
+.apx-qa-scope>svg{width:14px;height:14px;flex:none;margin-top:0.15rem;color:var(--accent)}
+
+/* 2126, 2125: To appendix, the paperclip beside an area's Edit on every area
+   that has Draft and Client Visible (the Scope card's since 2110): in the
+   firm's accent while the area is in an appendix. */
+.apx-clip.is-on{color:var(--accent)}
+/* v61.62 (2125): a part's paperclip while its whole summary is in an appendix:
+   the part goes with it, so it is held, and says why in its title. */
+.apx-clip.part-held{opacity:0.45;cursor:default}
+/* v61.62: the Severity Summary's line over its boxes: its name and its Draft. */
+.sev-sum-head{display:flex;align-items:center;gap:0.5rem;margin:0 0 0.4rem}
+.sev-sum-t{font-size:0.78rem;font-weight:600;color:var(--gray)}
+.sev-sum-sw{margin-left:auto;display:inline-flex;align-items:center}
+
+/* 2133: Document Controls, the engagement's own card. */
+.dctl-ver{font-size:0.75rem;color:var(--gray);font-weight:600}
+.dctl-wrap{overflow-x:auto}
+.dctl-table{width:100%}
+.dctl-table td{vertical-align:top}
+/* 2144: DOCUMENT CONTROLS USES THE WIDTH OF ITS CARD. [stated] Arian, 27
+   November 2026, with a picture of it on a wide screen: "also why is this so
+   squished should be more efficient with space". A table whose main column is
+   its last gives that column every spare pixel (the sizer's rule for the scope
+   table, 1436), so Version, Date and Author stood at the width of their
+   longest entry, bunched at the left of a card two and a half thousand pixels
+   wide, with the authors one to a line. Its columns are spread now as every
+   other table's are (`dt-spread`, _dtAllot: the first at the left edge, the
+   last at the right, the same room in every gap), and several authors stand
+   on one line, each name whole. */
+.dctl-name{white-space:nowrap}
+/* 2098: a summary with a part for each phase: the parts beside one part's editor (_sumxHtml). */
+.sumx{display:grid;grid-template-columns:minmax(190px,240px) minmax(0,1fr);gap:1.25rem;align-items:start}
+.sumx-side{position:sticky;top:0;align-self:start}
+.sumx-parts{display:flex;flex-direction:column;gap:0.4rem}
+.sumx-part{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:0.6rem;row-gap:0.1rem;align-items:center;width:100%;text-align:left;padding:0.6rem 0.75rem;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.sumx-part:hover{border-color:var(--gray)}
+.sumx-part.on{border-color:var(--accent);background:rgba(var(--accent-rgb),0.08);color:var(--white)}
+.sumx-part:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sumx-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--gray);box-sizing:border-box}
+.sumx-part.has .sumx-dot{background:var(--green);border-color:var(--green)}
+.sumx-pn{font-weight:600;font-size:0.86rem;color:inherit;overflow-wrap:anywhere}
+.sumx-ps{grid-column:2;font-size:0.74rem;color:var(--gray)}
+.sumx-where{margin:0.85rem 0 0;padding-top:0.85rem;border-top:1px solid var(--border);font-size:0.74rem;line-height:1.5}
+.sumx-top{display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem 1rem;flex-wrap:wrap;margin-bottom:0.6rem}
+.sumx-hn{font-weight:700;color:var(--white)}
+.sumx-hd{font-size:0.76rem;color:var(--gray)}
+.sumx-acts{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+.sumx-gen[hidden],.sumx-run[hidden],.sumx-pane[hidden],.sumx-preview[hidden],.sumx-next[hidden]{display:none}
+.sumx-foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:0.6rem}
+.sumx-link{background:none;border:0;padding:0.2rem 0;color:var(--gray);font:inherit;font-size:0.8rem;cursor:pointer}
+.sumx-link:hover{color:var(--white)}
+.sumx-pv-btn{margin-left:auto;font-weight:600;color:var(--text)}
+.sumx-pv-on .sumx-pane,.sumx-pv-on .sumx-top{display:none}
+.sumx-preview{border:1px solid var(--border);border-radius:8px;padding:1rem 1.25rem;background:var(--bg)}
+.sumx-pv-t{font-weight:700;font-size:1.05rem;color:var(--white);margin-bottom:0.6rem}
+.sumx-pv-doc{color:var(--white);font-size:0.9rem;line-height:1.6}
+.sumx-pv-doc p{margin:0 0 0.6rem}
+.sumx-pv-doc h2{font-size:1rem;margin:0.9rem 0 0.4rem}
+.sumx-pv-doc img{max-width:100%;height:auto}
+.sumx-pv-note{color:var(--gray);font-size:0.8rem}
+@media (max-width:700px){
+  .sumx{grid-template-columns:minmax(0,1fr);gap:0.75rem}
+  .sumx-side{display:contents}
+  .sumx-parts{order:0;flex-direction:row;overflow-x:auto;gap:0.4rem;padding-bottom:0.2rem}
+  .sumx-part{width:auto;flex:0 0 auto;padding:0.4rem 0.75rem;border-radius:999px}
+  .sumx-ps{display:none}
+  .sumx-main{order:1;min-width:0}
+  .sumx-where{order:2;margin:0;padding-top:0;border-top:0}
+}
+/* 2154: A SPREAD TABLE STANDS IN FROM THE CARD'S EDGES AS ITS HEADING DOES.
+   [stated] Arian, 29 November 2026, of Document Controls on a wide screen,
+   its first and last columns at the card's very edges: "like now but more
+   margins on the edges", then "no i meant like a tiny bit to look nicer it was
+   like all the way at the edge before". Its first and last cells are padded as
+   the card's heading is (1.25rem), so the words line up under the title and
+   the controls beside it; the rest is spread between the columns as before
+   (_dtAllot measures the padding with the cells), and the rows' lines still
+   run the card's width. Not when the table is short of room (dt-tight). */
+table.dt.dt-spread:not(.dt-tight) > * > tr > :first-child{padding-left:1.25rem}
+table.dt.dt-spread:not(.dt-tight) > * > tr > :last-child{padding-right:1.25rem}
+
+/* 2138: the day a finding was retested, beside its results. */
+.rt-head{display:flex;align-items:baseline;gap:0.75rem;flex-wrap:wrap;margin-right:auto;min-width:0}.rt-head .card-title{margin-right:0}
+.rt-when{font-size:0.75rem;color:var(--gray);font-weight:600;white-space:nowrap}.rt-prev .rt-when{margin-left:0.75rem}
+
+/* 2090: a document's preview, for the firm: the same run as its download,
+   drawn here (pages on a dark ground, as a document viewer shows them).
+   Over a dialog (100) and a download's menu (200). */
+.pv-over{position:fixed;inset:0;z-index:350;display:flex;align-items:stretch;justify-content:center;padding:clamp(0px,2.2vw,28px);background:rgba(0,0,0,0.8)}
+.pv-box{display:flex;flex-direction:column;width:min(1000px,100%);max-height:100%;min-height:0;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,0.5)}
+.pv-head{display:flex;align-items:center;gap:0.75rem;padding:0.75rem 0.9rem 0.75rem 1.1rem;border-bottom:1px solid var(--border);flex:0 0 auto}
+.pv-tx{flex:1;min-width:0}
+.pv-title{font-weight:700;font-size:0.95rem;color:var(--white);overflow-wrap:anywhere;line-height:1.3}
+.pv-sub{margin-top:0.1rem;font-size:0.75rem;color:var(--gray)}
+.pv-body{flex:1 1 auto;min-height:0;overflow:auto;padding:18px;background:#3a3d42;outline:none}
+.pv-body:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+.pv-doc{display:flex;flex-direction:column;align-items:center;gap:16px}
+.pv-doc+.pv-doc{margin-top:28px}
+.pv-doc-name{align-self:stretch;color:#f4f4f5;font-weight:700;font-size:0.85rem}
+.pv-page{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,0.4)}
+.pv-wait,.pv-note{color:#e4e4e7;text-align:center;padding:2.5rem 1rem;font-size:0.88rem;line-height:1.5;max-width:34rem}
+.pv-doc .pv-docx-wrapper{background:transparent!important;padding:0!important;display:flex;flex-direction:column;align-items:center}
+.pv-doc section.pv-docx{margin:0 0 16px!important;box-shadow:0 2px 14px rgba(0,0,0,0.4)!important}
+.pv-btn svg{width:14px;height:14px}
+.dl-row.pv-tpl{padding-right:0}
+.pv-row{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:2.2rem;background:transparent;border:none;color:var(--gray);cursor:pointer;font-family:inherit}
+.pv-row:hover,.pv-row:focus-visible{color:var(--text);background:var(--bg)}
+.dcs-pv{padding:0.3rem 0.5rem}
+@media (max-width:640px){.pv-over{padding:0}.pv-box{border-radius:0;border:0}.pv-body{padding:10px}}
+
+/* 2093: the scan report, on each scan's own page: under Documents' rows, not on their branch. */
+.sm-scan-doc{margin:0 0 6px;padding:2px 0 0}
+.sm-scan-doc .sm-docs-note{margin-left:calc(44px + 1rem + 0.5rem + 1px)}
+/* 2093: the reports over a shared list, as buttons, each with the way it opens. */
+.rt-strip-car{display:inline-flex;align-items:center;margin-left:0.3rem;color:var(--gray);transition:transform 0.15s ease}
+.rt-strip-car svg{width:12px;height:12px}
+.rt-strip-btn[aria-expanded="true"]{background:rgba(var(--accent-rgb),0.08)}
+.rt-strip-btn[aria-expanded="true"] .rt-strip-car{transform:rotate(90deg)}
+/* 2093: whether long evidence goes to an appendix by itself; its numbers kept, greyed, while it does not. */
+.ff-apx-auto{display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;cursor:pointer;margin:0.15rem 0 0.1rem}
+.ff-apx-lims.is-off .ff-apx-lim{opacity:0.55}
+/* 2093: a place a link from another card went to, marked for a moment. */
+.set-here{outline:2px solid rgba(var(--accent-rgb),0.6);outline-offset:6px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){.rt-strip-car{transition:none}}
+
+/* 2092: SHARING. The dialog: what it is, its link, and who to send it to. */
+.shr-modal{max-width:560px;width:100%}
+.shr-body{display:flex;flex-direction:column;gap:0.5rem}
+.shr-what{display:flex;flex-direction:column;gap:0.15rem;padding:0.6rem 0.75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);margin-bottom:0.35rem}
+.shr-kind{font-size:0.72rem;font-weight:600;color:var(--gray)}
+.shr-name{font-size:0.95rem;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.shr-body .form-label{margin:0}
+.shr-link{display:flex;gap:0.5rem;align-items:stretch}
+.shr-link .form-input{flex:1 1 auto;min-width:0;font-size:0.82rem}
+.shr-link .btn{flex:0 0 auto;white-space:nowrap}
+.shr-btn svg,.shr-copy svg,.shr-go svg{width:14px;height:14px;vertical-align:-2px}
+.shr-safe{margin:0 0 0.35rem}
+.shr-send{border-top:1px solid var(--border);padding-top:0.85rem;margin-top:0.3rem;display:flex;flex-direction:column;gap:0.5rem}
+.shr-send-t{font-size:0.9rem;font-weight:700;color:var(--text)}
+.shr-send .hint{margin:0}
+.shr-people{display:flex;flex-direction:column;gap:0.6rem}
+.shr-group-t{font-size:0.75rem;font-weight:600;color:var(--gray);margin:0 0 0.3rem}
+.shr-person{display:flex;align-items:center;gap:0.6rem;padding:0.4rem 0.55rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;margin-bottom:4px;background:var(--card)}
+.shr-person.is-on{border-color:rgba(var(--accent-rgb),0.6);background:rgba(var(--accent-rgb),0.06)}
+.shr-person input{flex:0 0 auto;margin:0}
+.shr-av{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:700;background:rgba(var(--accent-rgb),0.14);color:var(--text)}
+.shr-pn{display:flex;flex-direction:column;min-width:0}
+.shr-pname{font-size:0.85rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shr-pmail{font-size:0.72rem;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shr-none{font-size:0.82rem;color:var(--gray);margin:0}
+.shr-foot{display:flex;justify-content:flex-end}
+/* A window's Share, before its close. */
+.modal-header .shr-mh{margin-left:auto;margin-right:0.4rem}
+/* 2092: Shared with you, the header's tray, beside the page's search. */
+.header > h2{margin-right:auto}
+.shr-inbox{position:relative;margin-left:0.6rem;flex:0 0 auto}
+.shr-inbox-btn{position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer}
+.shr-inbox-btn svg{width:18px;height:18px}
+.shr-inbox-btn:hover,.shr-inbox-btn[aria-expanded="true"]{border-color:rgba(var(--accent-rgb),0.55)}
+.shr-count{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:0.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
+.shr-tray{position:absolute;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,0.35);z-index:300}
+.shr-tray-head{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.65rem 0.85rem;border-bottom:1px solid var(--border)}
+.shr-tray-t{font-size:0.9rem;font-weight:700;color:var(--text)}
+.shr-empty{margin:0;padding:1rem 0.95rem;font-size:0.82rem;color:var(--gray);line-height:1.5}
+.shr-list{list-style:none;margin:0;padding:0.35rem}
+.shr-item{display:flex;align-items:flex-start;gap:0.2rem;border-radius:8px}
+.shr-item:hover{background:var(--hover)}
+.shr-open{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.15rem;text-align:left;background:none;border:0;padding:0.55rem 0.6rem;color:var(--text);cursor:pointer;font:inherit;border-radius:8px}
+.shr-from{font-size:0.82rem;font-weight:600;display:flex;align-items:center;gap:0.4rem}
+.shr-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+.shr-line{font-size:0.82rem;color:var(--text);overflow-wrap:anywhere}
+.shr-note{font-size:0.78rem;color:var(--gray);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.shr-when{font-size:0.7rem;color:var(--gray)}
+.shr-x{flex:0 0 auto;margin:0.45rem 0.35rem 0 0;width:26px;height:26px;border:0;background:none;color:var(--gray);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.shr-x svg{width:14px;height:14px}
+.shr-x:hover{background:var(--hover);color:var(--text)}
+@media (max-width:640px){
+  .shr-tray{position:fixed;left:16px;right:16px;top:60px;width:auto}
+  .shr-link{flex-direction:column}
+}
+
+/* 2097: ONE SCROLL A VIEW. [stated] Arian, 25 November 2026, 11:49: "also never
+   do multiple scrollviews like a main scrollview then another one inside
+   another". A dialog whose body was held to part of the screen (70, 75 or 80
+   hundredths of it, inside a box held to 90) scrolled twice on any screen
+   under about 750 pixels tall, its body and its box. Its body is the one
+   scroll now (`modal-body-one`), as the finding dialog's has been since 1852:
+   the box a column that holds to the screen, its title and its buttons where
+   they are, the body what room is left. */
+.modal-content:has(> .modal-body-one),.modal:has(> .modal-body-one){display:flex;flex-direction:column}
+.modal-content:has(> .modal-body-one) > :not(.modal-body-one),.modal:has(> .modal-body-one) > :not(.modal-body-one){flex-shrink:0}
+.modal-body-one{overflow-y:auto}
+.modal-content > .modal-body-one,.modal > .modal-body-one{flex:1 1 auto;min-height:0}
+/* 2097: and what scrolled inside a dialog's body or a page holds all it has, the body or the page scrolling it with
+   the rest: a long credential or note, what a scanner's or an inventory's file holds before it is imported, what
+   changes with another report, a template's placeholders brought across, a field held while another person writes
+   it, the firm's keys' recent activity, a table in the template builder, a proposal being signed, and the report
+   design's preview where it is under the settings rather than beside them (beside them it is held on the screen,
+   as the sidebar is, and scrolls there). */
+.cred-val--long pre,.scan-imp-issues,.rt-diff,.ftv-map,.co-held-words,.e2e-events,.rb-tbl,.proposal-doc{max-height:none}
+@media (max-width:980px){.ds-preview{max-height:none}}
+
+/* 2097b: THE REPORT BUILDER IS ONE SCROLL. [stated] Arian, 29 November 2026, 10:08, of
+   two ways (the builder fitting the screen, its document and its list each scrolling
+   in their own column; or the document as long as it is, the page scrolling it, the
+   tabs and the list of fields held at the top of the screen): "Yes do all of your
+   recommended", the second. The document and the preview of the report are as long
+   as they are, and the page scrolls them (each kept a sideways scroll of its own, for
+   what is wider than it, and nothing else). The strip of tabs over the document, the
+   preview's bar and the list of fields are held at the top of the window as the page
+   scrolls, under the AI build's bar while it shows; the header scrolls away, as it
+   does on the QA review. `.main`, `.content` and the preview's frame clip sideways
+   without becoming scroll containers here, so what is held holds to the window (1252,
+   1800). A heading the strip or the keyboard goes to lands under the strip. The list
+   of fields, held beside the document as the sidebar is, is the height of the window
+   and scrolls there; on a narrow screen it is under the document, as long as it is. */
+.rb-doc,.rb-prev-stage{max-height:none;overflow-x:auto;overflow-y:hidden}
+.rb-doc [id^="rbBlk"],.rb-doc [id^="rbH"]{scroll-margin-top:3.25rem}
+.app.rb-pushed .rb-doc [id^="rbBlk"],body.rb-barred .rb-doc [id^="rbBlk"],
+.app.rb-pushed .rb-doc [id^="rbH"],body.rb-barred .rb-doc [id^="rbH"]{scroll-margin-top:calc(var(--rb-bar,3rem) + 3.25rem)}
+@supports selector(:has(a)) and (overflow-x:clip) {
+  .main:has(.rb-body),.content:has(.rb-body){overflow-x:clip}
+  .main:has(.rb-body) > .header{position:relative}
+  .rb-prev{overflow:clip}
+  .rb-docwrap > .rb-jump,.rb-prev > .rb-prev-bar{position:sticky;top:0;z-index:3}
+  .app.rb-pushed .rb-jump,body.rb-barred .rb-jump,.app.rb-pushed .rb-prev-bar,body.rb-barred .rb-prev-bar{top:var(--rb-bar,3rem)}
+  @media (min-width:961px){
+    .rb-pal{max-height:calc(100vh - 2rem)}
+    .app.rb-pushed .rb-side,body.rb-barred .rb-side{top:calc(var(--rb-bar,3rem) + 1rem)}
+    .app.rb-pushed .rb-pal,body.rb-barred .rb-pal{max-height:calc(100vh - var(--rb-bar,3rem) - 2rem)}
+  }
+}
+@media (max-width:960px){.rb-side{position:static}.rb-pal{max-height:none;overflow:visible}}
+
+/* 2089c: THE ARCHIVE'S BOXES BEHIND SELECT. [stated] Arian, 29 November 2026, 10:31, to the
+   choice put to him (keep the box column, which at 1280 put the Assessments list's three
+   sections up to 26px out of line, or show the boxes only after a Select button,
+   recommended): "yes do that". Select, at the end of a list's Active and Archived tabs,
+   puts a box on each row and in each table's heading; Done takes them away again, and
+   what was ticked with them. */
+.ar-tabs-row{display:flex;align-items:flex-end;gap:0.5rem;margin:0 0 1rem;border-bottom:1px solid var(--border)}
+.ar-tabs-row > .ar-tabs{flex:1;min-width:0;margin:0;border-bottom:none}
+.ar-pick{flex-shrink:0;margin:0 0 0.3rem}
+.ar-pick[aria-pressed="true"]{color:var(--text);border-color:var(--border)}
+
+/* 2156 (WITH 2105): THE DASHBOARDS. [stated] Arian, 29 November 2026: "it needs to be effective and efficient, modern
+   and beautiful" (12:00), "i liked the numbers for the client and the radar chart, i meant the other aREAS TO be
+   more effective" (12:18), and to the client's put to him: "yes" (12:26). Needs You: a row each, an icon, what is
+   waiting and its detail, and the one button; Your Account: a line each; the lists of engagements: a row each, the
+   reference over the name, a line under it, the status at its end. Two columns whose first leads with a list are
+   1.65 to 1, each card as tall as it is (app.js _renderLayoutRows); from 2200 px three, 1.45 to 1 to 1. */
+.dash-stacks.dash-wl{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+.dash-stacks.dash-wl3{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1280px){.dash-stacks.dash-wl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.dash-stacks.dash-wl > .dash-stack > :last-child,.dash-stacks.dash-wl3 > .dash-stack > :last-child{flex:0 0 auto}
+.dash-stack > .dw-acct:last-child{flex:0 0 auto}
+.dash-stacks.dash-measure > .dash-stack > *{flex:0 0 auto!important}
+.dash-stacks:not(.dash-wl):not(.dash-wl3):not(.dash-lvl) > .dash-stack > :nth-last-child(2):has(+ .dw-acct:last-child){flex:1 1 auto}
+/* 2156, 2182: a run of columns side by side ends level (_dashBalance): in each column one card takes up what is left (dash-grow), its chart where it has one, drawn as big as that allows, else its last card, or the one above Your Account. */
+.dash-stacks.dash-lvl > .dash-stack > :not(.dash-grow){flex:0 0 auto}
+.dash-stacks.dash-lvl > .dash-stack > .dash-grow{flex:1 1 auto}
+/* 2189: a list's rows past its own number, shown only where its card takes up what is left of a column beside a taller one, as many as fit (_dwFill); what said how many more there are goes when none is left. */
+[data-dw-x]:not(.dw-x-on),.dw-x-gone{display:none!important}
+/* 2195: the arrow in a dashboard card's corner that opens what it is about, beside what stays there (a count in the notification colour). */
+.dw-go{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;flex:0 0 auto;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--gray);cursor:pointer;transition:color 0.15s,border-color 0.15s,background 0.15s}
+.dw-go svg{width:16px;height:16px}
+.dw-go:hover{color:var(--text);border-color:var(--primary);background:rgba(var(--accent-rgb,220,38,38),0.08)}
+.dw-go:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* 2195: the arrow last in the heading, in the corner, with a count that stays just before it (a heading's count has order 99);
+   no taller in the heading's line than its title (17 px), its 28 px reaching into the heading's 16 px padding, so a heading is as tall with it as without. */
+.card-header .dw-go{order:100;margin:-5.5px 0}
+/* 2156: a count of what waits on somebody, as the sidebar's notification badge: the firm's notification colour, filled; Needs You's icons in it too, a late one red. */
+.badge.badge-notif{background:var(--notification-color,#f97316);color:#fff;border-color:transparent;border-radius:8px}
+.dw-needs .dw-need-ic{background:rgba(var(--notification-color-rgb,249,115,22),0.14);color:var(--notification-color,#f97316)}
+/* 2178: a section a sidebar badge counts, in the notification colour as the assessments' revision card has it (947): edged, its heading tinted, its count a filled badge. */
+.nt-card{border-color:rgba(var(--notification-color-rgb,249,115,22),0.5)}
+.nt-card > .card-header{background:rgba(var(--notification-color-rgb,249,115,22),0.08)}
+[data-theme="light"] .nt-card{background:rgba(var(--notification-color-rgb,249,115,22),0.08);border-color:rgba(var(--notification-color-rgb,249,115,22),0.5)}
+.badge.badge-notif{white-space:nowrap}
+/* 2178: who has it, as a person: their picture, or their initials; yours filled in the brand colour and saying You. */
+.oc{display:inline-flex;align-items:center;gap:0.5rem;font-size:0.8rem;font-weight:600;color:var(--text);white-space:nowrap;vertical-align:middle;max-width:100%;min-width:0}
+.oc-av{width:24px;height:24px;flex:0 0 24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:0.6rem;font-weight:700;letter-spacing:0.02em;background:rgba(var(--accent-rgb),0.14);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),0.35);background-size:cover;background-position:center;background-repeat:no-repeat}
+.oc-av.has-photo{background-color:var(--hover);box-shadow:inset 0 0 0 1px var(--border)}
+.oc.me .oc-av:not(.has-photo){background-color:var(--accent);color:#fff;box-shadow:none}
+.oc.me .oc-n{color:var(--accent)}
+.oc-n{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.oc-row{display:inline-flex;align-items:center;gap:0.25rem;max-width:100%}
+.oc-x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--gray);cursor:pointer;padding:0}
+.oc-x:hover{background:var(--hover);color:var(--text)}
+.oc-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.oc-x svg{width:12px;height:12px}
+.oc-take svg{width:13px;height:13px}
+
+.dw-need{display:flex;align-items:center;gap:0.9rem;padding:0.8rem 1.15rem;border-top:1px solid var(--border)}
+.card-header + .dw-need{border-top:0}
+.dw-need-ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 34px;background:rgba(var(--accent-rgb),0.12);color:var(--accent)}
+.dw-need-ic svg{width:16px;height:16px}
+.dw-need.bad .dw-need-ic{background:rgba(var(--red-rgb),0.14);color:var(--red-text)}
+.dw-need-what{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.2rem}
+.dw-need-what strong{font-size:0.9rem;font-weight:600;overflow-wrap:anywhere}
+.dw-need-what span{font-size:0.78rem;color:var(--gray);overflow-wrap:anywhere}
+.dw-need > .btn{flex-shrink:0}
+.dw-need-more{padding:0.55rem 1.15rem 0.75rem;border-top:1px solid var(--border);font-size:0.78rem;color:var(--gray)}
+/* 2203: THE DASHBOARD'S ONE BANNER, in place of Needs You and the banners one by one: a row for each thing waiting on somebody, an action in the notification (badge) colour, good news (Ready for Delivery, a report ready) in the accent colour. */
+.dash-notes{border:1px solid rgba(var(--notification-color-rgb,249,115,22),0.45);border-radius:10px;overflow:hidden;margin-bottom:1rem;background:rgba(var(--notification-color-rgb,249,115,22),0.05)}
+.dash-note{display:flex;align-items:center;gap:0.85rem;padding:0.7rem 1.1rem 0.7rem 0.95rem;border-top:1px solid var(--border);border-left:3px solid var(--notification-color,#f97316)}
+.dash-note:first-child{border-top:0}
+.dash-note[hidden]{display:none}
+.dash-note-ic{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:0 0 32px;background:rgba(var(--notification-color-rgb,249,115,22),0.14);color:var(--notification-color,#f97316)}
+.dash-note-ic svg{width:16px;height:16px}
+.dash-note-what{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.15rem}
+.dash-note-what strong{font-size:0.88rem;font-weight:700;color:var(--notification-color,#f97316);overflow-wrap:anywhere}
+.dash-note-what span{font-size:0.8rem;color:var(--text);opacity:0.85;overflow-wrap:anywhere}
+.dash-note-acts{display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;flex:0 1 auto}
+.btn.btn-notif{background:var(--notification-color,#f97316);border-color:transparent;color:#fff}
+.btn.btn-notif:hover{filter:brightness(1.08)}
+.btn.btn-notif:focus-visible{outline:2px solid var(--notification-color,#f97316);outline-offset:2px}
+.dash-notes-more{display:block;width:100%;padding:0.5rem 1.1rem;border:0;border-top:1px solid var(--border);background:transparent;color:var(--gray);font:inherit;font-size:0.8rem;text-align:left;cursor:pointer}
+.dash-notes-more:hover{color:var(--text);background:var(--hover)}
+.dash-notes-more:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-theme="light"] .dash-notes{background:rgba(var(--notification-color-rgb,249,115,22),0.07)}
+[data-theme="light"] .dash-note-what strong{color:color-mix(in srgb,var(--notification-color,#f97316) 72%,#000)}
+@media (max-width:640px){.dash-note{flex-wrap:wrap}.dash-note-acts{flex-basis:100%;justify-content:flex-start;padding-left:calc(32px + 0.85rem)}}
+.dw-st{display:inline-flex;flex-direction:column;align-items:flex-start;gap:0.3rem}
+.dw-open-age{white-space:nowrap;color:var(--gray);font-size:0.8rem}
+.dw-open-age.old{color:var(--red-text)}
+@media (max-width:640px){.dw-open table th:nth-child(4),.dw-open table td:nth-child(4){display:none}}
+.dw-arows{display:flex;flex-direction:column}
+.dw-arow{display:flex;align-items:center;gap:0.8rem;padding:0.8rem 1.15rem;border-top:1px solid var(--border)}
+.dw-arow:first-child{border-top:0}
+.dw-arow[role="button"]{cursor:pointer}
+.dw-arow[role="button"]:hover,.dw-arow[role="button"]:focus-visible{background:rgba(var(--accent-rgb),0.05);outline:none}
+.dw-amain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.15rem}
+.dw-amain .refcode{font-size:0.72rem}
+.dw-amain strong{font-size:0.9rem;overflow-wrap:anywhere}
+.dw-asub{font-size:0.76rem;color:var(--gray);overflow-wrap:anywhere}
+.dw-aend{display:flex;align-items:center;gap:0.5rem;flex-shrink:0}
+.dw-acct .card-header .btn{margin:-0.25rem 0}
+.dw-acct-lines{padding:0.35rem 1.15rem 0.75rem}
+.dw-acct-line{display:flex;justify-content:space-between;gap:1rem;padding:0.5rem 0;font-size:0.85rem;border-top:1px solid var(--border)}
+.dw-acct-line:first-child{border-top:0}
+.dw-acct-line span:first-child{color:var(--gray)}
+.dw-on{color:var(--green);font-weight:600}
+.dw-off{color:var(--amber-text,var(--amber));font-weight:600}
+.dw-acct-h{font-size:0.95rem;margin:1.25rem 0 0.6rem}
+.dw-acct-sess{border:1px solid var(--border);border-radius:8px;padding:0.75rem}
+/* 2211 (858b): THE DASHBOARD'S LAYOUT AS A BOARD YOU ARRANGE. Each role's rows, each card as wide as the
+   dashboard draws it at this width (a card alone across, two in halves, three in thirds; under 1280 px three go
+   two and the third across, under 960 px one to a line, as .dash-row does), moved by dragging or from its menu. */
+.dbe .card-body{padding-top:0.35rem}
+.dbe-tabs{display:flex;flex-wrap:wrap;gap:0.15rem;margin:0 0 0.9rem;border-bottom:1px solid var(--border)}
+.dbe-tab{display:inline-flex;flex-direction:column;align-items:flex-start;gap:0.05rem;padding:0.5rem 0.95rem 0.45rem;margin-bottom:-1px;
+  background:none;border:none;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;color:var(--gray);font-family:var(--font-body);
+  cursor:pointer;transition:color 0.12s ease,background 0.12s ease,border-color 0.12s ease;text-align:left}
+.dbe-tab:hover{color:var(--text);background:var(--hover)}
+.dbe-tab.is-on{color:var(--text);border-bottom-color:var(--accent)}
+.dbe-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dbe-tab-name{font-size:0.92rem;font-weight:700;line-height:1.2}
+.dbe-tab-state{font-size:0.7rem;font-weight:600;line-height:1.2;color:var(--gray)}
+.dbe-intro{margin-bottom:0.8rem}
+.dbe-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem;margin:0 0 0.85rem}
+.dbe-bar .btn svg,.dbe-none .btn svg,.dbe-add-head .btn svg{width:14px;height:14px;vertical-align:-2px;margin-right:0.15rem}
+.dbe-state{margin-left:auto;font-size:0.8rem;font-weight:600;color:var(--gray)}
+.dbe-state.is-dirty{color:var(--yellow)}
+.dbe-board{position:relative;padding:0.4rem 0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.dbe-row{display:grid;grid-template-columns:repeat(var(--dbe-n,1),minmax(0,1fr));gap:10px}
+@media (max-width:1280px){.dbe-row[style*="--dbe-n:3"]{grid-template-columns:1fr 1fr}.dbe-row[style*="--dbe-n:3"] > .dbe-card:last-child:nth-child(odd){grid-column:1 / -1}}
+@media (max-width:960px){.dbe-row{grid-template-columns:1fr !important}.dbe-row > .dbe-card{grid-column:auto !important}}
+.dbe-gap{position:relative;height:12px}
+.dbe-gap.is-target::after{content:"";position:absolute;left:0;right:0;top:4px;height:4px;border-radius:2px;background:var(--accent)}
+.dbe-board.is-dragging .dbe-gap{height:18px}
+.dbe-card{position:relative;display:flex;flex-direction:column;gap:0.3rem;min-width:0;min-height:6.4rem;padding:0.65rem 0.7rem 0.6rem 0.85rem;
+  background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:grab;user-select:none;
+  transition:border-color 0.15s ease,box-shadow 0.2s ease,opacity 0.15s ease}
+.dbe-card:hover{border-color:rgba(var(--accent-rgb),0.55)}
+.dbe-card:active{cursor:grabbing}
+.dbe-card.is-dragging{opacity:0.4}
+.dbe-card.is-target{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.dbe-card.is-flash{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.28)}
+.dbe-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:0.4rem}
+.dbe-card-name{font-size:0.95rem;font-weight:700;line-height:1.25;color:var(--text);overflow-wrap:anywhere;padding-top:0.15rem}
+.dbe-card-menu{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-0.15rem -0.25rem 0 0;padding:0;
+  border:1px solid transparent;border-radius:6px;background:none;color:var(--gray);cursor:pointer}
+.dbe-card-menu svg{width:16px;height:16px}
+.dbe-card-menu:hover,.dbe-card-menu.is-open{background:var(--hover);color:var(--text);border-color:var(--border)}
+.dbe-card-menu:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* 2211: a card's line said whole, nothing cut (1686, check_views) */
+.dbe-card-desc{margin:0;font-size:0.78rem;line-height:1.4;color:var(--gray)}
+.dbe-card-size{margin-top:auto;font-size:0.7rem;font-weight:600;color:var(--gray);opacity:0.85}
+.dbe-dropbar{position:absolute;width:4px;border-radius:2px;background:var(--accent);pointer-events:none;z-index:2}
+.dbe-row-empty{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;min-height:3rem;padding:0.4rem 0.6rem 0.4rem 0.85rem;
+  border:1px dashed var(--border);border-radius:8px;font-size:0.82rem;color:var(--gray)}
+.dbe-row-empty.is-target,.dbe-none.is-target{border-color:var(--accent);background:rgba(var(--accent-rgb),0.06)}
+.dbe-none{display:flex;flex-direction:column;align-items:center;gap:0.6rem;padding:1.6rem 1rem;margin:0.5rem 0;border:1px dashed var(--border);border-radius:8px;color:var(--gray)}
+.dbe-none p{margin:0;font-size:0.88rem}
+.dbe-foot{margin:0.7rem 0 0;font-size:0.76rem;color:var(--gray)}
+.dbe-add{margin:0 0 0.85rem;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+.dbe-add-head{display:flex;align-items:center;gap:0.5rem;padding:0.6rem 0.7rem;border-bottom:1px solid var(--border)}
+.dbe-add-search{flex:1 1 auto;display:flex;align-items:center;gap:0.45rem;min-width:0;padding:0 0.6rem;height:2.1rem;border:1px solid var(--border);
+  border-radius:7px;background:var(--bg);color:var(--gray)}
+.dbe-add-search:focus-within{border-color:var(--accent)}
+.dbe-add-search svg{width:15px;height:15px;flex:0 0 auto}
+.dbe-add-search input{flex:1 1 auto;min-width:0;height:100%;border:0;background:none;color:var(--text);font-family:var(--font-body);font-size:0.9rem;outline:none}
+.dbe-add-list{padding:0.35rem 0.7rem 0.75rem}
+.dbe-add-group{margin-top:0.55rem}
+.dbe-add-gname{margin:0 0 0.4rem;font-size:0.78rem;font-weight:700;color:var(--gray)}
+.dbe-add-group{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:0.45rem}
+.dbe-add-group > .dbe-add-gname{grid-column:1 / -1;margin:0.2rem 0 0}
+.dbe-add-item{display:flex;align-items:flex-start;gap:0.6rem;width:100%;margin:0;padding:0.55rem 0.6rem 0.55rem 0.75rem;text-align:left;
+  background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--font-body);cursor:pointer;
+  transition:border-color 0.12s ease,background 0.12s ease}
+.dbe-add-item:hover,.dbe-add-item:focus-visible{border-color:var(--accent);background:rgba(var(--accent-rgb),0.05);outline:none}
+.dbe-add-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:0.2rem}
+.dbe-add-name{font-size:0.9rem;font-weight:700;line-height:1.25}
+.dbe-add-desc{font-size:0.76rem;line-height:1.4;color:var(--gray)}
+.dbe-add-plus{flex:0 0 auto;display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--border);color:var(--gray)}
+.dbe-add-plus svg{width:14px;height:14px}
+.dbe-add-item:hover .dbe-add-plus,.dbe-add-item:focus-visible .dbe-add-plus{color:var(--accent);border-color:var(--accent)}
+.dbe-add-none{margin:0.6rem 0 0.2rem;font-size:0.85rem;color:var(--gray)}
+.dbe-new{display:inline-block;margin-left:0.3rem;padding:1px 7px;border-radius:999px;font-size:0.66rem;font-weight:700;vertical-align:1px;
+  background:rgba(var(--accent-rgb),0.16);color:var(--accent)}
+[data-theme="light"] .dbe-new{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.dbe-card,.dbe-tab,.dbe-add-item{transition:none}}
+/* 2211 (#890): QUICK ACTIONS, CHOSEN: a role's on the board, a person's own in a dialog over their dashboard. */
+a.dw-action{text-decoration:none}
+.dw-qa-edit{margin:-0.3rem -0.4rem -0.3rem auto;padding:0.3rem 0.55rem;font-size:0.78rem}
+.dw-qa-edit svg{width:13px;height:13px}
+.dbe-card-qa{font-size:0.74rem;font-weight:600;color:var(--text)}
+.qae-panel .dbe-add-head{flex-wrap:wrap}
+.qae-h{flex:1 1 auto;margin:0;font-size:0.95rem;font-weight:700}
+.qae-panel .qae-body{padding:0.6rem 0.75rem 0.8rem}
+.qae-note{margin:0.6rem 0.75rem 0;font-size:0.8rem;color:var(--yellow)}
+.qae-intro{margin:0 0 0.6rem;font-size:0.84rem;color:var(--gray);line-height:1.5}
+.qae-list{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.qae-row{display:flex;align-items:center;gap:0.5rem;padding:0.4rem 0.45rem 0.4rem 0.7rem;border-top:1px solid var(--border);background:var(--card)}
+.qae-row:first-child{border-top:0}
+.qae-row.is-off .qae-text,.qae-row.is-off .qae-ic{opacity:0.5}
+.qae-show{flex:1 1 auto;display:flex;align-items:center;gap:0.6rem;min-width:0;cursor:pointer}
+.qae-show input{width:16px;height:16px;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
+.qae-ic{width:26px;height:26px;flex:0 0 auto;border-radius:7px;background:rgba(var(--accent-rgb),0.12);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.qae-ic svg{width:14px;height:14px}
+.qae-text{display:flex;flex-direction:column;min-width:0}
+.qae-name{font-size:0.88rem;font-weight:600;overflow-wrap:anywhere}
+.qae-where{font-size:0.74rem;color:var(--gray);overflow-wrap:anywhere}
+.qae-acts{display:flex;gap:0.2rem;flex:0 0 auto}
+.qae-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--gray);cursor:pointer}
+.qae-btn svg{width:15px;height:15px}
+.qae-btn:hover:not(:disabled){background:var(--hover);color:var(--text);border-color:var(--border)}
+.qae-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.qae-btn:disabled{opacity:0.3;cursor:default}
+.qae-add{margin-top:0.9rem;padding:0.75rem;border:1px dashed var(--border);border-radius:8px}
+.qae-add-h{margin:0 0 0.55rem;font-size:0.84rem;font-weight:700}
+.qae-add-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.6rem}
+.qae-f{display:flex;flex-direction:column;gap:0.25rem;flex:1 1 11rem;min-width:0;font-size:0.76rem;color:var(--gray)}
+.qae-f input[type="text"],.qae-f input[type="url"],.qae-f select{height:2.1rem;padding:0 0.55rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);
+  color:var(--text);font-family:var(--font-body);font-size:0.88rem}
+.qae-f input:focus,.qae-f select:focus{outline:none;border-color:var(--accent)}
+.qae-kinds{display:flex;flex-wrap:wrap;gap:0.75rem;min-height:2.1rem;align-items:center;font-size:0.85rem;color:var(--text)}
+.qae-kinds label{display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer}
+.qae-kinds input{accent-color:var(--accent)}
+.qae-add-go{flex:0 0 auto}
+.qae-add-go svg{width:14px;height:14px}
+.qae-err{margin:0.55rem 0 0;font-size:0.8rem;color:var(--red-text)}
+.qae-foot{display:flex;align-items:center;gap:0.5rem}
+.qae-foot-gap{flex:1 1 auto}
+/* 2211 (858c): A LAYOUT PREVIEWED AS A REAL PERSON OF THE ROLE: their dashboard drawn by the portal in a frame over
+   the editor, at a desktop's (the window), a tablet's or a phone's width, looked at and not pressed. */
+.dpv-pick{width:min(23rem,calc(100vw - 24px));padding:0.35rem}
+.dpv-pick-h{padding:0.4rem 0.55rem 0.45rem;font-size:0.84rem;font-weight:700;color:var(--text)}
+.dpv-pick-none{margin:0 0.55rem 0.5rem;font-size:0.82rem;line-height:1.5;color:var(--gray)}
+.dpv-pick-q{margin:0 0.3rem 0.35rem;height:2rem}
+.dpv-pick-list{display:flex;flex-direction:column}
+.dpv-pick-p{flex-direction:column;align-items:flex-start;gap:0.05rem}
+.dpv-pick-p[hidden]{display:none}
+.dpv-pick-n{font-weight:600}
+.dpv-pick-e{font-size:0.74rem;color:var(--gray)}
+.dpv{position:fixed;inset:0;z-index:10070;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg) 88%,black)}
+.dpv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem 1rem;padding:0.7rem 1rem;background:var(--card);border-bottom:1px solid var(--border)}
+.dpv-who{display:flex;flex-direction:column;gap:0.1rem;flex:1 1 18rem;min-width:0}
+.dpv-title{margin:0;font-size:1.02rem;font-weight:700;color:var(--text);overflow-wrap:anywhere}
+.dpv-sub{font-size:0.78rem;color:var(--gray);line-height:1.4}
+.dpv-person select{height:2.1rem;max-width:16rem;padding:0 0.5rem;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:0.88rem}
+.dpv-widths{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.dpv-w{padding:0.42rem 0.85rem;background:none;border:0;border-left:1px solid var(--border);color:var(--gray);font-family:var(--font-body);font-size:0.86rem;font-weight:600;cursor:pointer}
+.dpv-w:first-child{border-left:0}
+.dpv-w:hover{color:var(--text);background:var(--hover)}
+.dpv-w.is-on{background:rgba(var(--accent-rgb),0.16);color:var(--text)}
+.dpv-w:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dpv-stage{position:relative;flex:1 1 auto;min-height:0;overflow:auto;display:flex;justify-content:center;align-items:flex-start}
+.dpv-frame-wrap{position:relative;flex:0 0 auto}
+.dpv-frame-wrap.is-tablet,.dpv-frame-wrap.is-phone{margin:12px 0}
+.dpv-frame{display:block;border:0;background:var(--bg);opacity:0;transition:opacity 0.2s ease}
+.dpv-frame.is-shown{opacity:1}
+.dpv-frame-wrap.is-tablet .dpv-frame,.dpv-frame-wrap.is-phone .dpv-frame{border:1px solid var(--border);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,0.45)}
+.dpv-frame:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dpv-loading{position:absolute;top:2.5rem;left:0;right:0;text-align:center;font-size:0.9rem;color:var(--gray);pointer-events:none}
+@media (max-width:640px){.dpv-bar{padding:0.6rem 0.75rem}.dpv-widths{order:3}}
+@media (prefers-reduced-motion:reduce){.dpv-frame{transition:none}}

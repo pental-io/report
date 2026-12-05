@@ -131,7 +131,10 @@ BEGIN
         SELECT c.oid, n.nspname, c.relname
           FROM pg_catalog.pg_class c
           JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-         WHERE c.relkind IN ('r', 'p') AND c.relpersistence <> 't'
+         -- 2115: and the client's two views, which are let go just below
+         -- (a view's lock is its tables' too, asked for the same way).
+         WHERE (c.relkind IN ('r', 'p') OR (c.relkind = 'v' AND n.nspname = 'public' AND c.relname IN ('assessments_client', 'findings_client')))
+           AND c.relpersistence <> 't'
            AND (n.nspname = 'public' OR (n.nspname = 'storage' AND c.relname = 'objects'))
            AND pg_catalog.has_table_privilege(c.oid, 'UPDATE, DELETE, TRUNCATE')
            AND NOT (n.nspname = 'public' AND c.relname = '_pental_transfer')
@@ -156,6 +159,15 @@ BEGIN
     END;
   END LOOP;
 END $locks_first$;
+-- 2115: a client's people read an engagement and a finding through two views
+-- (assessments_client, findings_client), made from those tables as this file
+-- leaves them (_client_views_make, after 2069's block and again at the end).
+-- They are let go here first, so anything below that alters or drops a column
+-- of either table is free to: a view holds every column it was made with.
+-- Their locks were asked for with the tables' above, and the file runs as one
+-- transaction, so nobody reads without them.
+DROP VIEW IF EXISTS public.assessments_client;
+DROP VIEW IF EXISTS public.findings_client;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'auth' AND table_name = 'config') THEN
     UPDATE auth.config SET enable_signup = false WHERE id = 1; RAISE NOTICE 'GoTrace signup disabled';
@@ -630,6 +642,11 @@ ALTER TABLE public.assessment_files ADD COLUMN IF NOT EXISTS doc_type text;
 -- under `afile_update`, as a rename is. No index: a list is an engagement's
 -- handful of files, read with the rest of them.
 ALTER TABLE public.assessment_files ADD COLUMN IF NOT EXISTS sort_order integer;
+-- 2137: a document's place on its card: 'version' (under Earlier versions) or
+-- 'additional' (an additional document that goes with it). NULL is an
+-- additional document, as every file was before there were places (v61.66,
+-- `_docRoleOf`). Written by the portal under `afile_update`, as a rename is.
+ALTER TABLE public.assessment_files ADD COLUMN IF NOT EXISTS doc_role text;
 -- A SCAN RESULT IS NOT AN ENGAGEMENT FINDING (590). [stated] Arian: "for the
 -- vulnerability scans, its still using finding fields, it should use its own
 -- fields... it should be like permitting all of the different ones as there is
@@ -671,6 +688,24 @@ ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS e2e_refs jsonb;
 ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS e2e_refs jsonb;
 ALTER TABLE public.qa_comments ADD COLUMN IF NOT EXISTS e2e_refs jsonb;
 ALTER TABLE public.assessment_comments ADD COLUMN IF NOT EXISTS e2e_refs jsonb;
+-- 2089: ARCHIVED, ON EVERY LIST THAT HAS AN ARCHIVE. When a client, a meeting,
+-- a piece of feedback or a library entry was put away (null while it is not):
+-- off its list's Active tab, out of the pickers that start new work, and passed
+-- over by what this database does on its own (a meeting's end, a client's
+-- scheduled scans, the library's matches for a scanner's issues). Nothing is
+-- deleted, and restoring it puts it back as it was. The engagements, proposals,
+-- invoices and findings have had theirs since 2026-03; a scan run's is with its
+-- table, and a contact request's archive is its status (cancelled).
+-- A finding's `retest_archived_at` is its RETEST REQUEST put away on the
+-- Retests page, not the finding: it counts while it is later than the request
+-- (`retest_requested_at`), so a finding asked for again is listed again.
+ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE public.meetings ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE public.kb_entries ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS retest_archived_at timestamptz;
+-- 2178: who has a retest asked for (Retests, Assign to Me): nobody's until somebody takes it.
+ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS retest_assignee uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
 CREATE TABLE IF NOT EXISTS public.login_codes (id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, email text NOT NULL, code text NOT NULL, expires_at timestamptz NOT NULL, used boolean DEFAULT false, created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS public._credentials_key (id integer NOT NULL DEFAULT 1 CHECK (id = 1) PRIMARY KEY, encryption_key text NOT NULL, created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS public._encryption_keys (key_name text NOT NULL PRIMARY KEY, key_value text NOT NULL, created_at timestamptz DEFAULT now());
@@ -1126,6 +1161,39 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS contractor_team_id uuid REF
 ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS contractor_team_id uuid REFERENCES public.contractor_teams(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS profiles_contractor_team_idx ON public.profiles (contractor_team_id) WHERE contractor_team_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS assessments_contractor_team_idx ON public.assessments (contractor_team_id) WHERE contractor_team_id IS NOT NULL;
+-- 2211: A PERSON'S OWN QUICK ACTIONS. [stated] Arian, 5 December 2026: each
+-- person changes their own from the dashboard's Quick Actions card, and Reset
+-- puts their role's back. Which show, their order, and links of their own, as
+-- the portal writes them ({ order, hidden, links }); NULL follows the role's
+-- (settings.dashboard_layouts). A person writes their own row (profiles_update),
+-- and _protect_profile_columns leaves this column to them; it is read with the
+-- row's other columns (the grant further down is made from the table's columns
+-- as they stand). An object, and small: nobody keeps anything else in it.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS dashboard_quick_actions jsonb;
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_dashboard_quick_actions_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_dashboard_quick_actions_check
+  CHECK (dashboard_quick_actions IS NULL OR (jsonb_typeof(dashboard_quick_actions) = 'object' AND octet_length(dashboard_quick_actions::text) <= 16384));
+-- 2212: AN OFFICIAL RETEST'S OWN QA ROUND. [stated] Arian, 4 December 2026:
+-- "there should be a way to also put a retest in qa as well fully"; asked, an
+-- official retest (one with a retest summary, retested after the report has
+-- gone to the client) is submitted for QA once its results and summary are
+-- in, reviewed as a report is, sent back or approved, and Deliver retest
+-- gives the client the updated report. A retest in the assessment window is
+-- the report's, in its own QA. Its state (NULL while none is in QA), its
+-- reviewer, when it went to QA, and each retest delivered ({ at, by,
+-- findings }, oldest first). Its steps are held to the firm's reviewers by
+-- _tg_team_qa, as a report's are; who reviews it is the firm's, and is not
+-- given to the client (_client_views_make).
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS retest_qa_status text;
+ALTER TABLE public.assessments DROP CONSTRAINT IF EXISTS assessments_retest_qa_status_check;
+ALTER TABLE public.assessments ADD CONSTRAINT assessments_retest_qa_status_check
+  CHECK (retest_qa_status IS NULL OR retest_qa_status = ANY (ARRAY['pending', 'in_review', 'revision', 'approved']));
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS retest_qa_assignee uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS retest_submitted_at timestamptz;
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS retest_deliveries jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.assessments DROP CONSTRAINT IF EXISTS assessments_retest_deliveries_check;
+ALTER TABLE public.assessments ADD CONSTRAINT assessments_retest_deliveries_check
+  CHECK (jsonb_typeof(retest_deliveries) = 'array');
 -- Whether a firm's contractors may use its finding library, read only (on
 -- unless the firm turns it off in Settings, Contractors).
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS contractors_library boolean NOT NULL DEFAULT true;
@@ -1895,64 +1963,307 @@ CREATE POLICY avatars_auth_delete ON storage.objects FOR DELETE TO authenticated
 -- the report is delivered and signed off; otherwise the engagement's own choice,
 -- then the firm's default, then the section's own. The keys are the portal's
 -- (`exec_summary`, `appendices`, `summary_<id>` for a custom section).
+-- 2115: THE RULE ITSELF, asked of what a row holds and of the firm's settings
+-- as they are handed to it. It reads no table, so the client's view of an
+-- engagement (assessments_client, after 2069's block) asks it of every row it
+-- gives, and _client_sees_section asks it of one: one rule, wherever a
+-- client's sight of a section is decided. `p_out`: the report is delivered and
+-- signed off; `p_vis`: the engagement's own choices; `p_cfg`: the firm's
+-- sections (settings.summary_fields).
+-- 2116: [stated] Arian, 25 November 2026: "BY DEFAULT THEY SHOULD ALL BE
+-- VISIBLE BTW UNLESS TURNED OFF TO BE MADE VISIBLE MANUALLY"; asked which,
+-- "All except Notes". A section with no tick saved for it in Settings starts
+-- shown to the client, a firm's own section included; the team's own working
+-- areas (the notes, the scans, the timeline, the credentials) start hidden, as
+-- before. A tick a firm has saved stands as it is ("Leave saved ticks").
+CREATE OR REPLACE FUNCTION public._client_vis_of(p_text text) RETURNS jsonb
+  LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $cvisof$
+DECLARE v jsonb;
+BEGIN
+  BEGIN v := COALESCE(NULLIF(p_text, ''), '{}')::jsonb;
+  EXCEPTION WHEN OTHERS THEN v := '{}'::jsonb; END;
+  IF jsonb_typeof(v) IS DISTINCT FROM 'object' THEN v := '{}'::jsonb; END IF;
+  RETURN v;
+END $cvisof$;
+-- A stored choice read as the portal reads it (`!!value`).
+CREATE OR REPLACE FUNCTION public._client_truthy(v jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $ctruthy$
+  SELECT CASE jsonb_typeof(v) WHEN 'boolean' THEN (v #>> '{}')::boolean WHEN 'number' THEN (v #>> '{}')::numeric <> 0
+              WHEN 'string' THEN (v #>> '{}') <> '' WHEN 'null' THEN false ELSE v IS NOT NULL END;
+$ctruthy$;
+CREATE OR REPLACE FUNCTION public._client_section_rule(p_key text, p_out boolean, p_vis jsonb, p_cfg jsonb) RETURNS boolean
+  LANGUAGE plpgsql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $csrule$
+DECLARE
+  v_custom jsonb;
+  v_def boolean;
+BEGIN
+  IF p_key IS NULL THEN RETURN false; END IF;
+  IF jsonb_typeof(p_vis) IS DISTINCT FROM 'object' THEN p_vis := '{}'::jsonb; END IF;
+  IF jsonb_typeof(p_cfg) IS DISTINCT FROM 'object' THEN p_cfg := '{}'::jsonb; END IF;
+  -- The firm's default: a custom section's own, a built-in one set in Settings,
+  -- else the section's own.
+  -- 1786: a custom section is asked for as the engagement names it,
+  -- `summary_<id>`, and found by its own id, as `_smClientDefault` finds it.
+  SELECT c INTO v_custom
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_cfg->'custom') = 'array' THEN p_cfg->'custom' ELSE '[]'::jsonb END) c
+   WHERE c->>'id' = p_key
+      OR (left(p_key, 8) = 'summary_' AND c->>'id' = substr(p_key, 9))
+   ORDER BY (c->>'id' = p_key) DESC
+   LIMIT 1;
+  -- (A tick a build before 1841 saved as 1 or 0 is the tick it was meant as,
+  -- the portal's _smTickOf: read as none saved, a firm's 0 would be shown.)
+  IF v_custom IS NOT NULL THEN
+    v_def := CASE WHEN jsonb_typeof(v_custom->'client_default') = 'boolean' THEN (v_custom->>'client_default')::boolean
+                  WHEN jsonb_typeof(v_custom->'client_default') = 'number' AND (v_custom->>'client_default') IN ('0', '1') THEN (v_custom->>'client_default') = '1'
+                  ELSE true END;   -- 2116
+  ELSIF jsonb_typeof(p_cfg->'fields'->p_key->'client_default') = 'boolean' THEN
+    v_def := (p_cfg->'fields'->p_key->>'client_default')::boolean;
+  ELSIF jsonb_typeof(p_cfg->'fields'->p_key->'client_default') = 'number' AND (p_cfg->'fields'->p_key->>'client_default') IN ('0', '1') THEN
+    v_def := (p_cfg->'fields'->p_key->>'client_default') = '1';
+  ELSE
+    -- 2116: every section but the team's own working areas, and a firm's own
+    -- section that is in its settings no longer (its words are kept, and no
+    -- page draws them).
+    v_def := p_key NOT IN ('notes', 'scan_import', 'timeline', 'credentials') AND left(p_key, 8) <> 'summary_';
+  END IF;
+  -- The engagement's own choice.
+  IF p_key IN ('notes', 'scan_import', 'timeline', 'credentials') THEN
+    IF p_vis ? p_key THEN RETURN public._client_truthy(p_vis->p_key); END IF;
+    RETURN v_def;
+  END IF;
+  IF COALESCE(p_out, false) THEN RETURN true; END IF;
+  IF p_vis ? p_key THEN RETURN public._client_truthy(p_vis->p_key); END IF;
+  RETURN v_def;
+END $csrule$;
+REVOKE ALL ON FUNCTION public._client_vis_of(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_truthy(jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_section_rule(text, boolean, jsonb, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._client_vis_of(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_truthy(jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_section_rule(text, boolean, jsonb, jsonb) TO authenticated, service_role;
+
+-- 2125: EACH PART OF A SUMMARY, AND EACH PHASE'S SCOPE, HAS ITS OWN CLIENT
+-- VISIBLE. [stated] Arian, 26 November 2026, 11:34: "the exec summary
+-- individual phases areas and overall summary need their own client visible
+-- and draft"; of the scope, each phase's own; and, shown the two ways it could
+-- look, 28 November: a switch for the whole, and each part its own beneath it.
+-- A part is given to a client while its section is (_client_section_rule) and
+-- its own switch is on: the engagement's own words of a summary (`es_own`,
+-- `rs_own`), each phase's part under the key it is kept under in
+-- `summary_sections` (`es:<phase>`, `rs:<phase>`; the portal writes a choice
+-- under each key a phase's part can be kept under), and each phase's scope by
+-- the phase's id (`sc:<phase id>`). A part with no choice of its own is on, so
+-- it goes with its section as before; a delivered report signed off shows
+-- every part, as it shows every section.
+CREATE OR REPLACE FUNCTION public._client_part_rule(p_key text, p_out boolean, p_vis jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $cpart$
+  SELECT CASE WHEN COALESCE(p_out, false) THEN true
+              WHEN p_key IS NULL OR jsonb_typeof(p_vis) IS DISTINCT FROM 'object' THEN true
+              WHEN p_vis ? p_key THEN COALESCE(public._client_truthy(p_vis -> p_key), false)
+              ELSE true END;
+$cpart$;
+-- The phases with each phase's scope its own switch keeps back taken out (its
+-- kind, days and dates are the schedule's, as _client_mask_phases leaves them).
+CREATE OR REPLACE FUNCTION public._client_mask_phase_scopes(p jsonb, p_out boolean, p_vis jsonb) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $cmpsc$
+  SELECT CASE WHEN jsonb_typeof(p) = 'array' AND NOT COALESCE(p_out, false) AND jsonb_typeof(p_vis) = 'object'
+              THEN COALESCE((SELECT jsonb_agg(CASE WHEN jsonb_typeof(e.x) = 'object' AND COALESCE(e.x ->> 'phase_id', '') <> ''
+                                                        AND NOT public._client_part_rule('sc:' || (e.x ->> 'phase_id'), p_out, p_vis)
+                                                   THEN e.x - 'scope' ELSE e.x END ORDER BY e.n)
+                               FROM jsonb_array_elements(p) WITH ORDINALITY AS e(x, n)), '[]'::jsonb)
+              ELSE p END;
+$cmpsc$;
+-- Whether a phase's own switch keeps its scope back. The engagement's own
+-- scope words (`assessments.scope`), which may name the same hosts, are kept
+-- back with it.
+CREATE OR REPLACE FUNCTION public._client_phase_scope_kept(p jsonb, p_out boolean, p_vis jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $cpsck$
+  SELECT CASE WHEN jsonb_typeof(p) IS DISTINCT FROM 'array' OR COALESCE(p_out, false) OR jsonb_typeof(p_vis) IS DISTINCT FROM 'object' THEN false
+              ELSE EXISTS (SELECT 1 FROM jsonb_array_elements(p) AS e(x)
+                            WHERE jsonb_typeof(e.x) = 'object' AND COALESCE(e.x ->> 'phase_id', '') <> ''
+                              AND NOT public._client_part_rule('sc:' || (e.x ->> 'phase_id'), p_out, p_vis)) END;
+$cpsck$;
+REVOKE ALL ON FUNCTION public._client_part_rule(text, boolean, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_mask_phase_scopes(jsonb, boolean, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_phase_scope_kept(jsonb, boolean, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._client_part_rule(text, boolean, jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_mask_phase_scopes(jsonb, boolean, jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_phase_scope_kept(jsonb, boolean, jsonb) TO authenticated, service_role;
+
+-- 2115: WHAT A CLIENT IS GIVEN OF THE PARTS OF AN ENGAGEMENT THAT HOLD SEVERAL
+-- THINGS. Each works on what it is handed and reads no table.
+--
+-- The phases without their scopes (each phase's kind, days and dates are the
+-- schedule's; its scope is the Scope section's).
+CREATE OR REPLACE FUNCTION public._client_mask_phases(p jsonb) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $cmph$
+  SELECT CASE WHEN jsonb_typeof(p) = 'array'
+              THEN COALESCE((SELECT jsonb_agg(CASE WHEN jsonb_typeof(e.x) = 'object' THEN e.x - 'scope' ELSE e.x END ORDER BY e.n)
+                               FROM jsonb_array_elements(p) WITH ORDINALITY AS e(x, n)), '[]'::jsonb)
+              ELSE p END;
+$cmph$;
+-- The engagement's own sections (`summary_sections`: a firm's own section
+-- under its id, a phase's executive summary under `es:` and its retest summary
+-- under `rs:`): each given while its section is shown. One seal over all of it
+-- (encryption on, as a page from before this update wrote it) cannot be looked
+-- into, so it is given only where nothing in it is kept back, and otherwise
+-- not at all until one of the firm's browsers has sealed it by section.
+CREATE OR REPLACE FUNCTION public._client_mask_sections(p_ss jsonb, p_out boolean, p_vis jsonb, p_cfg jsonb) RETURNS jsonb
+  LANGUAGE plpgsql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $cmss$
+DECLARE
+  v_es boolean; v_rs boolean; v_custom jsonb; v_out jsonb := '{}'::jsonb; r record; v_ok boolean;
+BEGIN
+  IF p_ss IS NULL OR jsonb_typeof(p_ss) = 'null' THEN RETURN p_ss; END IF;
+  IF jsonb_typeof(p_ss) NOT IN ('object', 'string') THEN RETURN '[]'::jsonb; END IF;
+  v_custom := CASE WHEN jsonb_typeof(p_cfg->'custom') = 'array' THEN p_cfg->'custom' ELSE '[]'::jsonb END;
+  v_es := public._client_section_rule('exec_summary', p_out, p_vis, p_cfg);
+  v_rs := public._client_section_rule('retest_summary', p_out, p_vis, p_cfg);
+  IF jsonb_typeof(p_ss) = 'string' THEN
+    IF btrim(p_ss #>> '{}') = '' THEN RETURN p_ss; END IF;
+    IF v_es AND v_rs AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_custom) c
+                                      WHERE NOT public._client_section_rule('summary_' || COALESCE(c->>'id', ''), p_out, p_vis, p_cfg))
+       -- 2125: nor a phase's part of either summary kept back by its own switch.
+       AND NOT EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(p_vis) = 'object' THEN p_vis ELSE '{}'::jsonb END) AS pk
+                        WHERE left(pk, 3) IN ('es:', 'rs:') AND NOT public._client_part_rule(pk, p_out, p_vis)) THEN
+      RETURN p_ss;
+    END IF;
+    RETURN '{}'::jsonb;
+  END IF;
+  FOR r IN SELECT e.key, e.value FROM jsonb_each(p_ss) e LOOP
+    -- 2125: a phase's part while its summary is shown and its own switch is on.
+    v_ok := CASE WHEN left(r.key, 3) = 'es:' THEN v_es AND public._client_part_rule(r.key, p_out, p_vis)
+                 WHEN left(r.key, 3) = 'rs:' THEN v_rs AND public._client_part_rule(r.key, p_out, p_vis)
+                 WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(v_custom) c WHERE c->>'id' = r.key)
+                   THEN public._client_section_rule('summary_' || r.key, p_out, p_vis, p_cfg)
+                 ELSE false END;
+    IF v_ok THEN v_out := v_out || jsonb_build_object(r.key, r.value); END IF;
+  END LOOP;
+  RETURN v_out;
+END $cmss$;
+-- The appendices a client is shown, of an engagement whose Appendices they
+-- are shown at all. One is kept back while only findings hidden from them link
+-- to it (the portal's `_apxPlanOf`: `by` names the findings that link to it,
+-- kept with it for this), and a scope's own while they are not shown the scope
+-- (it holds no words: its content is read from the scope). `p_shown`: the
+-- findings of this engagement the client is shown; `p_any_hidden`: whether one
+-- of them is not; `p_scope`: whether they are shown the scope. An appendix
+-- sealed on its own (encryption on) is a seal, and what the database has to
+-- know of it is kept in the clear beside the list, under the last characters
+-- of its seal (`e2e_refs.apx`: its id, `by`, `s` for a scope's own, `r` for
+-- the files it names). One seal over the whole list, or an appendix whose seal
+-- nothing is known of, is given only where no finding is hidden.
+CREATE OR REPLACE FUNCTION public._client_mask_appendices(p_apx jsonb, p_refs jsonb, p_shown text[], p_any_hidden boolean, p_scope boolean) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $cmapx$
+  SELECT CASE jsonb_typeof(p_apx)
+    WHEN 'array' THEN COALESCE((
+      SELECT jsonb_agg(e.x ORDER BY e.n)
+        FROM jsonb_array_elements(p_apx) WITH ORDINALITY AS e(x, n)
+        CROSS JOIN LATERAL (SELECT CASE jsonb_typeof(e.x)
+                                     WHEN 'object' THEN e.x
+                                     WHEN 'string' THEN p_refs -> 'apx' -> right(e.x #>> '{}', 24) END AS r) k
+        CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(k.r -> 'by') = 'array' THEN k.r -> 'by' ELSE '[]'::jsonb END AS by,
+                                   CASE jsonb_typeof(e.x)
+                                     WHEN 'object' THEN jsonb_typeof(e.x -> 'src') = 'object' AND COALESCE(e.x -> 'src' ->> 'scope', '') NOT IN ('', 'false', '0', 'null')
+                                     ELSE COALESCE(k.r ? 's', false) END AS sc) d
+       WHERE CASE
+               WHEN jsonb_typeof(e.x) NOT IN ('object', 'string') THEN false
+               WHEN jsonb_typeof(k.r) IS DISTINCT FROM 'object' THEN NOT COALESCE(p_any_hidden, true)
+               WHEN d.sc AND NOT COALESCE(p_scope, false) THEN false
+               WHEN jsonb_array_length(d.by) > 0
+                    AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(d.by) b WHERE b = ANY (COALESCE(p_shown, '{}'::text[]))) THEN false
+               ELSE true END), '[]'::jsonb)
+    WHEN 'string' THEN CASE WHEN btrim(p_apx #>> '{}') = '' OR NOT COALESCE(p_any_hidden, true) THEN p_apx ELSE '[]'::jsonb END
+    ELSE p_apx END;
+$cmapx$;
+REVOKE ALL ON FUNCTION public._client_mask_phases(jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_mask_sections(jsonb, boolean, jsonb, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_mask_appendices(jsonb, jsonb, text[], boolean, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._client_mask_phases(jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_mask_sections(jsonb, boolean, jsonb, jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_mask_appendices(jsonb, jsonb, text[], boolean, boolean) TO authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public._client_sees_section(p_assessment uuid, p_key text) RETURNS boolean
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = public, pg_catalog, pg_temp AS $csec$
 DECLARE
   v_a record;
-  v_vis jsonb;
   v_cfg jsonb;
   v_qa boolean;
-  v_custom jsonb;
-  v_def boolean;
-  v_val jsonb;
 BEGIN
   SELECT status, delivered_at, qa_status, client_section_visibility INTO v_a
     FROM public.assessments WHERE id = p_assessment;
   IF NOT FOUND OR p_key IS NULL THEN RETURN false; END IF;
-  BEGIN v_vis := COALESCE(NULLIF(v_a.client_section_visibility, ''), '{}')::jsonb;
-  EXCEPTION WHEN OTHERS THEN v_vis := '{}'::jsonb; END;
-  IF jsonb_typeof(v_vis) IS DISTINCT FROM 'object' THEN v_vis := '{}'::jsonb; END IF;
   SELECT summary_fields, qa_enabled INTO v_cfg, v_qa FROM public.settings LIMIT 1;
-  IF jsonb_typeof(v_cfg) IS DISTINCT FROM 'object' THEN v_cfg := '{}'::jsonb; END IF;
-  -- The firm's default: a custom section's own, a built-in one set in Settings,
-  -- else the section's own (the four text sections the portal shows by default).
-  -- 1786: a custom section is asked for as the engagement names it,
-  -- `summary_<id>`, and found by its own id, as `_smClientDefault` finds it.
-  SELECT c INTO v_custom
-    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v_cfg->'custom') = 'array' THEN v_cfg->'custom' ELSE '[]'::jsonb END) c
-   WHERE c->>'id' = p_key
-      OR (left(p_key, 8) = 'summary_' AND c->>'id' = substr(p_key, 9))
-   ORDER BY (c->>'id' = p_key) DESC
-   LIMIT 1;
-  IF v_custom IS NOT NULL THEN
-    v_def := CASE WHEN jsonb_typeof(v_custom->'client_default') = 'boolean' THEN (v_custom->>'client_default')::boolean ELSE false END;
-  ELSIF jsonb_typeof(v_cfg->'fields'->p_key->'client_default') = 'boolean' THEN
-    v_def := (v_cfg->'fields'->p_key->>'client_default')::boolean;
-  ELSE
-    v_def := p_key IN ('scope', 'caveats', 'retest_summary', 'executive_summary', 'findings', 'comments', 'documents');
-  END IF;
-  -- The engagement's own choice, read as the portal reads it (`!!value`).
-  v_val := v_vis->p_key;
-  IF p_key IN ('notes', 'scan_import', 'timeline', 'credentials') THEN
-    IF v_vis ? p_key THEN
-      RETURN CASE jsonb_typeof(v_val) WHEN 'boolean' THEN (v_val #>> '{}')::boolean WHEN 'number' THEN (v_val #>> '{}')::numeric <> 0
-                  WHEN 'string' THEN (v_val #>> '{}') <> '' WHEN 'null' THEN false ELSE true END;
-    END IF;
-    RETURN v_def;
-  END IF;
-  IF (v_a.status = 'delivered' OR v_a.delivered_at IS NOT NULL)
-     AND (v_qa IS FALSE OR v_a.qa_status = 'approved') THEN
-    RETURN true;
-  END IF;
-  IF v_vis ? p_key THEN
-    RETURN CASE jsonb_typeof(v_val) WHEN 'boolean' THEN (v_val #>> '{}')::boolean WHEN 'number' THEN (v_val #>> '{}')::numeric <> 0
-                WHEN 'string' THEN (v_val #>> '{}') <> '' WHEN 'null' THEN false ELSE true END;
-  END IF;
-  RETURN v_def;
+  -- 2115: the rule is _client_section_rule's, which the client's view of an
+  -- engagement asks too.
+  RETURN public._client_section_rule(p_key,
+    (v_a.status = 'delivered' OR v_a.delivered_at IS NOT NULL) AND (v_qa IS FALSE OR v_a.qa_status = 'approved'),
+    public._client_vis_of(v_a.client_section_visibility), v_cfg);
 END $csec$;
 REVOKE ALL ON FUNCTION public._client_sees_section(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._client_sees_section(uuid, text) TO service_role;
+
+-- 2125: one engagement's part (_client_part_rule), and whether a phase's own
+-- switch keeps the engagement's own scope words back, for the file rule.
+CREATE OR REPLACE FUNCTION public._client_sees_part(p_assessment uuid, p_key text) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = public, pg_catalog, pg_temp AS $cspart$
+DECLARE
+  v_a record;
+  v_qa boolean;
+BEGIN
+  SELECT status, delivered_at, qa_status, client_section_visibility INTO v_a
+    FROM public.assessments WHERE id = p_assessment;
+  IF NOT FOUND OR p_key IS NULL THEN RETURN false; END IF;
+  SELECT qa_enabled INTO v_qa FROM public.settings LIMIT 1;
+  RETURN public._client_part_rule(p_key,
+    (v_a.status = 'delivered' OR v_a.delivered_at IS NOT NULL) AND (v_qa IS FALSE OR v_a.qa_status = 'approved'),
+    public._client_vis_of(v_a.client_section_visibility));
+END $cspart$;
+CREATE OR REPLACE FUNCTION public._client_scope_kept(p_assessment uuid) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = public, pg_catalog, pg_temp AS $csckept$
+DECLARE
+  v_a record;
+  v_qa boolean;
+BEGIN
+  SELECT status, delivered_at, qa_status, client_section_visibility, phases INTO v_a
+    FROM public.assessments WHERE id = p_assessment;
+  IF NOT FOUND THEN RETURN true; END IF;
+  SELECT qa_enabled INTO v_qa FROM public.settings LIMIT 1;
+  RETURN public._client_phase_scope_kept(v_a.phases,
+    (v_a.status = 'delivered' OR v_a.delivered_at IS NOT NULL) AND (v_qa IS FALSE OR v_a.qa_status = 'approved'),
+    public._client_vis_of(v_a.client_section_visibility));
+END $csckept$;
+REVOKE ALL ON FUNCTION public._client_sees_part(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._client_scope_kept(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._client_sees_part(uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public._client_scope_kept(uuid) TO service_role;
+
+-- 2115: the words a client may be handed a file for by way of the
+-- appendices: the appendices they are given (_client_mask_appendices), and
+-- for one sealed on its own the files noted beside it (`e2e_refs.apx`, `r`);
+-- for one seal over the whole list, given whole, the files noted for the
+-- column. An appendix kept back from them hands them none of its pictures.
+CREATE OR REPLACE FUNCTION public._client_appendix_files(p_assessment uuid) RETURNS text
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = public, pg_catalog, pg_temp AS $capxf$
+  SELECT COALESCE(m.v::text, '')
+         || COALESCE((SELECT string_agg(COALESCE((a.e2e_refs -> 'apx' -> right(e.x #>> '{}', 24) -> 'r')::text, ''), ' ')
+                        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(m.v) = 'array' THEN m.v ELSE '[]'::jsonb END) e(x)
+                       WHERE jsonb_typeof(e.x) = 'string'), '')
+         || CASE WHEN jsonb_typeof(m.v) = 'string' THEN COALESCE(a.e2e_refs ->> 'appendices', '') ELSE '' END
+    FROM public.assessments a
+   CROSS JOIN LATERAL (SELECT COALESCE(array_agg(f.id::text) FILTER (WHERE f.client_visible IS TRUE AND f.status IS DISTINCT FROM 'draft'), '{}'::text[]) AS shown,
+                              COALESCE(bool_or(NOT (f.client_visible IS TRUE AND f.status IS DISTINCT FROM 'draft')), false) AS any_hidden
+                         FROM public.findings f WHERE f.assessment_id = a.id) fx
+   CROSS JOIN LATERAL (SELECT public._client_mask_appendices(a.appendices, a.e2e_refs, fx.shown, fx.any_hidden,
+                                                             public._client_sees_section(a.id, 'scope')) AS v) m
+   WHERE a.id = p_assessment
+$capxf$;
+REVOKE ALL ON FUNCTION public._client_appendix_files(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._client_appendix_files(uuid) TO service_role;
+
 
 -- Whether a section of one engagement that its client can see refers to a
 -- stored file.
@@ -1966,26 +2277,31 @@ CREATE OR REPLACE FUNCTION public._client_section_refers(p_assessment uuid, p_pa
      WHERE a.id = p_assessment AND COALESCE(p_path, '') <> ''
        AND strpos(concat_ws(' ', a.exec_summary, a.caveats, a.retest_summary, a.notes, a.scope,
                             a.appendices::text, a.summary_sections::text, a.e2e_refs::text), p_path) > 0
-       AND ((strpos(COALESCE(a.exec_summary, '') || COALESCE(a.e2e_refs->>'exec_summary', ''), p_path) > 0 AND public._client_sees_section(a.id, 'exec_summary'))
+       -- 2125: the engagement's own words of a summary, and its scope words, as the view gives them.
+       AND ((strpos(COALESCE(a.exec_summary, '') || COALESCE(a.e2e_refs->>'exec_summary', ''), p_path) > 0 AND public._client_sees_section(a.id, 'exec_summary') AND public._client_sees_part(a.id, 'es_own'))
          OR (strpos(COALESCE(a.caveats, '') || COALESCE(a.e2e_refs->>'caveats', ''), p_path) > 0 AND public._client_sees_section(a.id, 'caveats'))
-         OR (strpos(COALESCE(a.retest_summary, '') || COALESCE(a.e2e_refs->>'retest_summary', ''), p_path) > 0 AND public._client_sees_section(a.id, 'retest_summary'))
+         OR (strpos(COALESCE(a.retest_summary, '') || COALESCE(a.e2e_refs->>'retest_summary', ''), p_path) > 0 AND public._client_sees_section(a.id, 'retest_summary') AND public._client_sees_part(a.id, 'rs_own'))
          OR (strpos(COALESCE(a.notes, '') || COALESCE(a.e2e_refs->>'notes', ''), p_path) > 0 AND public._client_sees_section(a.id, 'notes'))
-         OR (strpos(COALESCE(a.scope, '') || COALESCE(a.e2e_refs->>'scope', ''), p_path) > 0 AND public._client_sees_section(a.id, 'scope'))
-         OR (strpos(COALESCE(a.appendices::text, '') || COALESCE(a.e2e_refs->>'appendices', ''), p_path) > 0 AND public._client_sees_section(a.id, 'appendices'))
+         OR (strpos(COALESCE(a.scope, '') || COALESCE(a.e2e_refs->>'scope', ''), p_path) > 0 AND public._client_sees_section(a.id, 'scope') AND NOT public._client_scope_kept(a.id))
+         -- 2115: by appendix: one kept back from the client hands them none of its files.
+         OR (public._client_sees_section(a.id, 'appendices') AND strpos(public._client_appendix_files(a.id), p_path) > 0)
          -- 2075: a phase's own executive or retest summary (es:<phase>,
-         -- rs:<phase>) is shown to the client when that summary is.
+         -- rs:<phase>) is shown to the client when that summary is, and
+         -- (2125) its own switch is on.
          OR EXISTS (SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(a.summary_sections) = 'object'
                                                        THEN a.summary_sections ELSE '{}'::jsonb END) sec
                      WHERE strpos(sec.value, p_path) > 0
                        AND public._client_sees_section(a.id, CASE WHEN left(sec.key, 3) = 'es:' THEN 'exec_summary'
                                                                   WHEN left(sec.key, 3) = 'rs:' THEN 'retest_summary'
-                                                                  ELSE 'summary_' || sec.key END))
+                                                                  ELSE 'summary_' || sec.key END)
+                       AND (left(sec.key, 3) NOT IN ('es:', 'rs:') OR public._client_sees_part(a.id, sec.key)))
          OR EXISTS (SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(a.e2e_refs->'summary_sections') = 'object'
                                                        THEN a.e2e_refs->'summary_sections' ELSE '{}'::jsonb END) sec
                      WHERE strpos(sec.value, p_path) > 0
                        AND public._client_sees_section(a.id, CASE WHEN left(sec.key, 3) = 'es:' THEN 'exec_summary'
                                                                   WHEN left(sec.key, 3) = 'rs:' THEN 'retest_summary'
-                                                                  ELSE 'summary_' || sec.key END))))
+                                                                  ELSE 'summary_' || sec.key END)
+                       AND (left(sec.key, 3) NOT IN ('es:', 'rs:') OR public._client_sees_part(a.id, sec.key)))))
 $csref$;
 REVOKE ALL ON FUNCTION public._client_section_refers(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._client_section_refers(uuid, text) TO service_role;
@@ -5343,6 +5659,7 @@ BEGIN
              m.meeting_date, m.meeting_time, m.duration_minutes
         FROM public.meetings m
        WHERE m.status IN ('pending', 'confirmed')
+         AND m.archived_at IS NULL   -- 2089: one put away is left as it is
          AND m.meeting_date IS NOT NULL
          AND m.meeting_date <= v_today
          AND COALESCE(m.meeting_time, '') ~ '^\s*([01]?[0-9]|2[0-3]):[0-5][0-9]'
@@ -6314,7 +6631,7 @@ $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions
 GRANT EXECUTE ON FUNCTION public.mfa_is_fresh() TO authenticated, anon, service_role;
 
 COMMENT ON FUNCTION public.mfa_is_fresh() IS
-  'Returns true iff the calling session passed the second factor within the tenant-configured session_timeout_minutes: since 1841 by the session itself (_mfa_fresh, written by _stamp_mfa_verified for the person''s own session), read from the person''s stamp only for someone with no session written down; since 1911 counted from the session''s last activity (rpc_mfa_keep_alive), at most a day after its code. Used by RLS on sensitive tables and by _need_fresh_mfa().';
+  'Returns true iff the calling session passed the second factor within the tenant-configured session_timeout_minutes: since 1841 by the session itself (_mfa_fresh, written by _stamp_mfa_verified for the person''s own session), read from the person''s stamp only for someone with no session written down; since 1911 counted from the session''s last activity (rpc_mfa_keep_alive), at most the firm''s session_mfa_max_minutes (2088; a day by default) after its code. Used by RLS on sensitive tables and by _need_fresh_mfa().';
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -6369,6 +6686,32 @@ BEGIN
 END $needmfa$;
 REVOKE ALL ON FUNCTION public._need_fresh_mfa() FROM PUBLIC, anon, authenticated;
 
+-- 2088: THE LONGEST A SESSION IN USE GOES WITHOUT THE CODE, AS THE FIRM SETS IT.
+--
+-- [stated] Arian, 25 November 2026, 09:39, of the portal asking for his
+-- authenticator code while he was working: "shouldnt the refresh token be
+-- working in this case if i am using the application?"; told that working in
+-- the portal keeps a session fresh up to a day after its code, a limit fixed
+-- here since 1911, and asked whether to keep it, let each firm set it or have
+-- none: "2 - the values on there", a value on Settings, Security, a day to
+-- begin with. session_mfa_max_minutes: however busy somebody is, the code is
+-- asked for again this long after it was entered (or after the firm's own
+-- re-verification window, where that is longer). From 60 minutes to 30 days;
+-- 1440 (a day) by default, as it was.
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS session_mfa_max_minutes integer DEFAULT 1440;
+DO $mfamax$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'settings_session_mfa_max_minutes_range'
+                  AND conrelid = 'public.settings'::regclass) THEN
+    UPDATE public.settings SET session_mfa_max_minutes = 1440
+     WHERE session_mfa_max_minutes IS NULL OR session_mfa_max_minutes < 60 OR session_mfa_max_minutes > 43200;
+    ALTER TABLE public.settings ADD CONSTRAINT settings_session_mfa_max_minutes_range
+      CHECK (session_mfa_max_minutes IS NULL OR session_mfa_max_minutes BETWEEN 60 AND 43200);
+  END IF;
+END $mfamax$;
+COMMENT ON COLUMN public.settings.session_mfa_max_minutes IS
+  '2088: however active somebody is, the authenticator code is asked for again this long after it was entered (or after session_timeout_minutes, where longer); read by rpc_mfa_keep_alive. 60 to 43200, default 1440.';
+
 -- 1911: A SESSION IN USE STAYS FRESH (rpc_mfa_keep_alive).
 --
 -- [stated] Arian: "if its a refresh token thing shouldnt it just work to keep
@@ -6386,7 +6729,8 @@ REVOKE ALL ON FUNCTION public._need_fresh_mfa() FROM PUBLIC, anon, authenticated
 -- run out, was signed out or was reset is asked for its code, as before. And
 -- however busy, the code is asked for again a day after it was entered (or
 -- after the firm's own window, where that is longer), so a session somebody
--- has taken cannot be kept fresh for ever.
+-- has taken cannot be kept fresh for ever. 2088: that day is the firm's
+-- session_mfa_max_minutes, and the answer says it (cap_m).
 --
 -- Answers kept (this session's moment moved), fresh (as mfa_is_fresh() says:
 -- a person read from the stamp, who passed before 1841, is fresh and not kept,
@@ -6399,6 +6743,8 @@ DECLARE
   v_uid uuid;
   v_sid text;
   v_window int;
+  v_max int;
+  v_cap_m int;
   v_cap interval;
   v_from timestamptz;
   v_entered timestamptz;
@@ -6408,11 +6754,15 @@ BEGIN
     RETURN jsonb_build_object('kept', false, 'fresh', false);
   END IF;
   BEGIN
-    SELECT GREATEST(5, LEAST(43200, COALESCE(session_timeout_minutes, 480)))
-      INTO v_window FROM public.settings LIMIT 1;
-  EXCEPTION WHEN OTHERS THEN v_window := 480; END;
+    SELECT GREATEST(5, LEAST(43200, COALESCE(session_timeout_minutes, 480))),
+           GREATEST(60, LEAST(43200, COALESCE(session_mfa_max_minutes, 1440)))
+      INTO v_window, v_max FROM public.settings LIMIT 1;
+  EXCEPTION WHEN OTHERS THEN v_window := 480; v_max := 1440; END;
   IF v_window IS NULL THEN v_window := 480; END IF;
-  v_cap := make_interval(mins => GREATEST(v_window, 1440));
+  IF v_max IS NULL THEN v_max := 1440; END IF;
+  -- 2088: the firm's limit, never shorter than its own window.
+  v_cap_m := GREATEST(v_window, v_max);
+  v_cap := make_interval(mins => v_cap_m);
   BEGIN
     v_sid := auth.jwt() ->> 'session_id';
   EXCEPTION WHEN OTHERS THEN v_sid := NULL; END;
@@ -6434,12 +6784,13 @@ BEGIN
     'kept', true,
     'fresh', true,
     'left_s', GREATEST(0, floor(extract(epoch FROM v_from + make_interval(mins => v_window) - now())))::int,
-    'capped', v_from + make_interval(mins => v_window) >= v_entered + v_cap);
+    'capped', v_from + make_interval(mins => v_window) >= v_entered + v_cap,
+    'cap_m', v_cap_m);
 END $mfakeep$;
 REVOKE ALL ON FUNCTION public.rpc_mfa_keep_alive() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_mfa_keep_alive() TO authenticated, service_role;
 COMMENT ON FUNCTION public.rpc_mfa_keep_alive() IS
-  'Keeps the calling session fresh while it is in use (1911): a session mfa_is_fresh() passes is fresh from now, at most a day (or the firm''s window, where longer) after its code was entered. The portal calls it on activity and from Stay signed in.';
+  'Keeps the calling session fresh while it is in use (1911): a session mfa_is_fresh() passes is fresh from now, at most session_mfa_max_minutes (2088; a day by default, or the firm''s window, where longer) after its code was entered, which it answers as cap_m. The portal calls it on activity and from Stay signed in.';
 
 REVOKE ALL ON FUNCTION public._stamp_mfa_verified(uuid) FROM PUBLIC, anon, authenticated;
 -- Service role retains the ability for administrative reset if ever needed.
@@ -9365,16 +9716,35 @@ REVOKE EXECUTE ON FUNCTION public._get_cred_key() FROM PUBLIC, anon, authenticat
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Previously: anyone with anon+publishable key could call rpc_bootstrap_admin
 -- when profiles was empty. With install_token now in Vault, require it here.
+-- 2208: AND THE OTHER ADMINISTRATORS NAMED WITH THE FIRST. [stated] Arian, 4
+-- December 2026: "the first admin can be set on setup I would say on the
+-- company info part"; asked, "Me, plus anyone I name", each "A portal admin
+-- account (Recommended)": made when the portal goes live, and emailed to set
+-- a password as the first is. `p_others` is a list of { email, name }, taken
+-- only here, in the one call that may make administrators before anybody
+-- exists (an empty profiles table), so Pental can name a firm's
+-- administrators at its go-live and never after. Each is made as the first
+-- is; one that cannot be (an address that is not one, the first's own, one
+-- named twice, or past the testers the firm pays for, as
+-- _enforce_user_limit refuses it) is left out and said, and the rest still are.
 DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text);
 DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text, text);
+DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_bootstrap_admin(
-  p_email text, p_name text, p_install_token text DEFAULT NULL
+  p_email text, p_name text, p_install_token text DEFAULT NULL, p_others jsonb DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE
   v_count integer;
   v_uid uuid;
   v_expected_hash text;
   v_provided_hash text;
+  v_o jsonb;
+  v_oe text;
+  v_on text;
+  v_oid uuid;
+  v_made jsonb := '[]'::jsonb;
+  v_left jsonb := '[]'::jsonb;
+  v_seen text[] := ARRAY[]::text[];
 BEGIN
   SELECT count(*) INTO v_count FROM public.profiles;
   IF v_count > 0 THEN
@@ -9421,13 +9791,67 @@ BEGIN
   INSERT INTO public.profiles (id, auth_user_id, email, name, role)
     VALUES (v_uid, v_uid, p_email, p_name, 'admin');
 
+  -- 2208: the others, each in a block of its own, so one refused leaves the
+  -- first administrator and the rest as they are.
+  v_seen := ARRAY[lower(btrim(p_email))];
+  IF jsonb_typeof(p_others) = 'array' THEN
+    FOR v_o IN SELECT x FROM jsonb_array_elements(p_others) WITH ORDINALITY AS e(x, n) ORDER BY n LIMIT 20 LOOP
+      v_oe := lower(btrim(COALESCE(v_o->>'email', '')));
+      v_on := left(btrim(COALESCE(v_o->>'name', '')), 200);
+      IF v_oe !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' OR length(v_oe) > 320 THEN
+        v_left := v_left || jsonb_build_object('email', v_oe, 'why', 'not an address');
+        CONTINUE;
+      END IF;
+      IF v_oe = ANY (v_seen) THEN
+        v_left := v_left || jsonb_build_object('email', v_oe, 'why', 'named already');
+        CONTINUE;
+      END IF;
+      v_seen := v_seen || v_oe;
+      BEGIN
+        SELECT id INTO v_oid FROM auth.users WHERE lower(email) = v_oe LIMIT 1;
+        IF v_oid IS NULL THEN
+          v_oid := gen_random_uuid();
+          INSERT INTO auth.users (
+            id, instance_id, email, encrypted_password, email_confirmed_at, aud, role,
+            raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+            confirmation_token, email_change, email_change_token_new, recovery_token,
+            phone_change, phone_change_token, reauthentication_token, is_sso_user, is_anonymous
+          ) VALUES (
+            v_oid, '00000000-0000-0000-0000-000000000000', v_oe,
+            extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf')),
+            now(), 'authenticated', 'authenticated',
+            jsonb_build_object('provider', 'email', 'providers', ARRAY['email']),
+            jsonb_build_object('name', NULLIF(v_on, '')),
+            now(), now(), encode(extensions.gen_random_bytes(32), 'hex'),
+            '', '', '', '', '', '', false, false
+          );
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM auth.identities WHERE user_id = v_oid AND provider = 'email') THEN
+          INSERT INTO auth.identities (
+            id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+          ) VALUES (
+            gen_random_uuid(), v_oid, v_oe,
+            jsonb_build_object('sub', v_oid::text, 'email', v_oe, 'email_verified', true),
+            'email', now(), now(), now()
+          );
+        END IF;
+        INSERT INTO public.profiles (id, auth_user_id, email, name, role)
+          VALUES (v_oid, v_oid, btrim(v_o->>'email'), COALESCE(NULLIF(v_on, ''), split_part(v_oe, '@', 1)), 'admin');
+        v_made := v_made || to_jsonb(v_oe);
+      EXCEPTION WHEN OTHERS THEN
+        v_left := v_left || jsonb_build_object('email', v_oe, 'why', CASE WHEN SQLSTATE = '23514' THEN SQLERRM ELSE 'not made' END);
+      END;
+    END LOOP;
+  END IF;
+
   INSERT INTO public._pental_rpc_audit_log (op, auth_mode, result)
     VALUES ('rpc_bootstrap_admin', 'install_token', 'ok');
 
-  RETURN jsonb_build_object('success', true, 'user_id', v_uid, 'message', 'Admin account created');
+  RETURN jsonb_build_object('success', true, 'user_id', v_uid, 'message', 'Admin account created',
+    'admins', v_made, 'admins_left', v_left);
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -10888,7 +11312,7 @@ BEGIN
 
   -- 1816: whose it is matters here as in the uuid form: somebody below you,
   -- or another administrator when you are the account owner, and nobody else.
-  v_why := public._pental_manage_refusal(v_pid);
+  v_why := public._pental_mfa_reset_refusal(v_pid);   -- 2199
   IF v_why IS NOT NULL THEN
     RAISE EXCEPTION '%', CASE v_why
         WHEN 'self' THEN 'Your own MFA is changed from your own account, not reset here'
@@ -13579,7 +14003,7 @@ BEGIN
   -- (who has recovery codes, and the database console's owner_reset_mfa).
   -- This asked only whether the caller was an admin or senior, so any of them
   -- could wipe a colleague's MFA, the owner's included.
-  v_why := public._pental_manage_refusal(p_target_profile_id);
+  v_why := public._pental_mfa_reset_refusal(p_target_profile_id);   -- 2199
   IF v_why IS NOT NULL THEN
     RAISE EXCEPTION '%', CASE v_why
         WHEN 'self' THEN 'Your own MFA is changed from your own account, not reset here'
@@ -18192,7 +18616,14 @@ BEGIN
   IF v_target.id = public._pental_account_owner() THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'owner');
   END IF;
+  -- 2199: and any administrator removes another administrator ([stated]
+  -- Arian, 4 December 2026: "it is redundant to have only the account owner
+  -- be able to do it"); never the owner (above), never themselves.
+  IF v_target.auth_user_id IS NOT DISTINCT FROM auth.uid() THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'self');
+  END IF;
   IF COALESCE((v_rank->>v_target.role)::int, 0) >= COALESCE((v_rank->>v_role)::int, 0)
+     AND NOT (v_role = 'admin' AND v_target.role = 'admin')
      AND NOT EXISTS (
        SELECT 1 FROM public.profiles
         WHERE auth_user_id = auth.uid() AND id = public._pental_account_owner()
@@ -18290,6 +18721,14 @@ BEGIN
   v_owner := public._pental_account_owner();
   IF p_target = v_owner THEN RETURN 'owner'; END IF;
   IF v_me = v_owner THEN RETURN NULL; END IF;
+  -- 2199: AN ADMINISTRATOR ACTS ON THE OTHER ADMINISTRATORS TOO. [stated]
+  -- Arian, 4 December 2026: "I want to make it permissible in the portal to
+  -- delete other admins as well it is redundant to have only the account
+  -- owner be able to do it". Still never the owner and never themselves
+  -- (above); resetting another administrator's MFA, and changing their
+  -- sign-in, stay the owner's (_pental_mfa_reset_refusal, and the guard on
+  -- the table below).
+  IF v_mine = 'admin' THEN RETURN NULL; END IF;
   IF v_theirs = 'admin' THEN RETURN 'owner_only'; END IF;
   IF COALESCE((v_h->>v_theirs)::int, 0) >= COALESCE((v_h->>v_mine)::int, 0) THEN RETURN 'rank'; END IF;
   RETURN NULL;
@@ -18297,6 +18736,23 @@ END;
 $mngref$;
 REVOKE ALL ON FUNCTION public._pental_manage_refusal(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public._pental_manage_refusal(uuid) TO authenticated, service_role;
+-- 2199: resetting a person's MFA: as above, but another administrator's stays
+-- the account owner's alone (a reset factor is a way into their account).
+CREATE OR REPLACE FUNCTION public._pental_mfa_reset_refusal(p_target uuid)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_catalog, pg_temp AS $mfaref$
+DECLARE v_why text := public._pental_manage_refusal(p_target);
+BEGIN
+  IF v_why IS NOT NULL THEN RETURN v_why; END IF;
+  IF (SELECT role FROM public.profiles WHERE id = p_target) = 'admin'
+     AND public.current_profile_id() IS DISTINCT FROM public._pental_account_owner() THEN
+    RETURN 'owner_only';
+  END IF;
+  RETURN NULL;
+END;
+$mfaref$;
+REVOKE ALL ON FUNCTION public._pental_mfa_reset_refusal(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._pental_mfa_reset_refusal(uuid) TO authenticated, service_role;
 
 -- And on the table, for a write made straight through the API with a session.
 -- The functions that manage people run as the definer and ask the question
@@ -18359,6 +18815,14 @@ BEGIN
   IF TG_OP = 'UPDATE' AND NEW.role IS DISTINCT FROM OLD.role
      AND COALESCE((v_h->>NEW.role)::int, 0) > COALESCE((v_h->>public.current_user_role())::int, 0) THEN
     RAISE EXCEPTION 'You cannot give a role higher than your own' USING ERRCODE = '42501';
+  END IF;
+  -- 2199: another administrator's sign-in (their address, their binding)
+  -- stays the account owner's to change, now that administrators manage one
+  -- another: a changed address is a way into their account.
+  IF TG_OP = 'UPDATE' AND OLD.role = 'admin'
+     AND (lower(COALESCE(NEW.email, '')) <> lower(COALESCE(OLD.email, '')) OR NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id)
+     AND v_me IS DISTINCT FROM public._pental_account_owner() THEN
+    RAISE EXCEPTION 'Only the account owner can change another administrator''s sign-in' USING ERRCODE = '42501';
   END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
@@ -18853,11 +19317,53 @@ CREATE TABLE IF NOT EXISTS public.scan_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- 2089: put away on the Scans page (null while it is not). A finished run's
+-- list tidied; its findings and results are where they were.
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
 CREATE INDEX IF NOT EXISTS scan_runs_client_idx ON public.scan_runs (client_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS scan_runs_schedule_idx ON public.scan_runs (schedule_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS scan_runs_open_idx ON public.scan_runs (next_poll_at)
   WHERE status = ANY (ARRAY['queued','starting','running','importing']);
+
+-- 2202: ONE SCAN, A RUN ON EACH SCANNER SET FOR ITS KIND (_scan_providers_for).
+-- The runs one scan made share `request_id`; they are charged once and count
+-- once against a customer's allowance, as one scan ("Once per scan"), and
+-- their notice goes once, when the last of them is done. A run made before
+-- this has none, and is a scan of its own.
+-- WHAT A RUN DID FOR ITS SCAN IS KEPT ON ITS OWN ROW, never written to
+-- another's. The runs of one scan are written one at a time under the scan's
+-- lock (_scan_import_core), and one holding the lock that waited to write a
+-- row another run's call already held, while that call waited for the lock,
+-- would wait for ever. So: `request_noticed`, this run told its scan;
+-- `close_wait`, this run's closing pass waits for its scan's other runs of
+-- the same family of scanner ({fam, assess}); `close_done`, the families this
+-- run closed its scan's findings for.
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS request_id uuid;
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS request_noticed boolean NOT NULL DEFAULT false;
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS close_wait jsonb;
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS close_done text[];
+CREATE INDEX IF NOT EXISTS scan_runs_request_idx ON public.scan_runs (request_id) WHERE request_id IS NOT NULL;
+-- 2202: AND WHICH KIND OF SCANNER IT RAN ON (its scanner's `provider`), set as
+-- the run is made and never by a person, so a customer, who cannot read the
+-- firm's scanners, can tell the runs of one scan apart ("Web scan · Burp",
+-- "Web scan · ZAP"). Shown, and read by nothing that imports, closes or
+-- charges.
+ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS scanner_kind text;
+CREATE OR REPLACE FUNCTION public._scan_runs_kind() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $srkind$
+BEGIN
+  IF TG_OP = 'INSERT' OR NEW.provider_id IS DISTINCT FROM OLD.provider_id THEN
+    NEW.scanner_kind := (SELECT sp.provider FROM public.scan_providers sp WHERE sp.id = NEW.provider_id);
+  ELSE
+    NEW.scanner_kind := OLD.scanner_kind;
+  END IF;
+  RETURN NEW;
+END $srkind$;
+REVOKE ALL ON FUNCTION public._scan_runs_kind() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS scan_runs_kind ON public.scan_runs;
+CREATE TRIGGER scan_runs_kind BEFORE INSERT OR UPDATE ON public.scan_runs
+  FOR EACH ROW EXECUTE FUNCTION public._scan_runs_kind();
 
 CREATE TABLE IF NOT EXISTS public.scan_results (
   id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -19072,7 +19578,17 @@ ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS self_scan_type_providers js
 --
 -- Existing tenants keep whatever they chose: DEFAULT applies to new rows, and
 -- the column already exists on theirs.
-ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS self_scan_lands text DEFAULT 'engagement';
+--
+-- HELD BY DEFAULT AGAIN (2206). [stated] Arian, asked what safe self-service
+-- defaults meant, chose to hold results by default (and to be asked before a
+-- riskier setting is saved): a new firm's results wait for a tester before the
+-- customer sees them, and a firm that chose already keeps its choice. A new
+-- firm's settings row is made earlier in this file than this column, so the
+-- column's own default is what it takes; an existing firm's column is there
+-- already with what it chose, and only a row made from now on takes the new
+-- default. Unset reads as held wherever it is read.
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS self_scan_lands text DEFAULT 'holding';
+ALTER TABLE public.settings ALTER COLUMN self_scan_lands SET DEFAULT 'holding';
 -- 'included' (the vendor absorbs it), 'per_scan' or 'metered' through the
 -- Stripe account the firm has already connected for invoicing.
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS self_scan_billing text DEFAULT 'included';
@@ -20470,6 +20986,9 @@ BEGIN
       encrypted_credentials = COALESCE(v_enc, encrypted_credentials),
       credentials_hint      = COALESCE(NULLIF(v_hint, ''), credentials_hint),
       inbound_token_hash    = CASE WHEN v_hash IS NOT NULL THEN v_hash WHEN v_reset THEN NULL ELSE inbound_token_hash END,
+      -- 2204: a token of its own (its own collector, or a pipeline's), or the
+      -- firm's server calling it, and no machine's collector reaches it.
+      collector_id          = CASE WHEN v_hash IS NOT NULL OR NULLIF(p_connection, '') = 'direct' THEN NULL ELSE collector_id END,
       -- 1837: a new token, made in the firm's own browser, has come through
       -- nobody: whatever the old one did no longer counts; nor does it once
       -- the token is ended by a change (v_reset).
@@ -20936,13 +21455,21 @@ REVOKE ALL ON FUNCTION public._scan_run_open_core(uuid, text) FROM PUBLIC, anon,
 -- network keeps executing — Pental cannot reach in and stop a scanner — and the
 -- collector drops it when it next checks in. Saying otherwise would be a lie a
 -- customer acts on.
-CREATE OR REPLACE FUNCTION public.rpc_scan_run_cancel(p_run_id uuid, p_pause boolean DEFAULT false)
+-- 2202: p_action says what was pressed: 'stop', 'pause' or 'resume'. Before
+-- it, p_pause alone said it (a pause; without it a paused run resumed and any
+-- other stopped), so Stop on a paused scan resumed it; a call that names no
+-- action still reads p_pause so. And it acts on THE WHOLE SCAN: every other
+-- run of the scan the press applies to, on its other scanners, is stopped,
+-- paused or resumed with it.
+CREATE OR REPLACE FUNCTION public.rpc_scan_run_cancel(p_run_id uuid, p_pause boolean DEFAULT false, p_action text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp AS $scancancel$
 DECLARE
   v_run record;
   v_role text;
   v_client uuid;
+  v_act text;   -- 2202
+  v_id uuid;
 BEGIN
   SELECT * INTO v_run FROM public.scan_runs WHERE id = p_run_id;
   IF v_run.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'That scan is not here'); END IF;
@@ -20999,6 +21526,29 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'Verify your second factor first');
   END IF;
 
+  -- 2202: WHAT WAS PRESSED, and THE WHOLE SCAN. [stated] Arian, asked what
+  -- Stop or Pause on one run of a scan that ran on several scanners does: "The
+  -- whole scan". The scan's other runs the press applies to go first (each
+  -- through this function, so each is checked as this one was), and this one
+  -- last, so a stop settles what waited on all of them once
+  -- (_scan_request_settle). A customer whose site is struggling has one brake.
+  v_act := CASE WHEN p_action IN ('stop', 'pause', 'resume') THEN p_action
+                WHEN COALESCE(p_pause, false) THEN 'pause'
+                WHEN v_run.status = 'paused' THEN 'resume'
+                ELSE 'stop' END;
+  IF v_run.request_id IS NOT NULL AND COALESCE(current_setting('pental.scan_stop_group', true), '') <> 'on' THEN
+    PERFORM set_config('pental.scan_stop_group', 'on', true);
+    FOR v_id IN SELECT o.id FROM public.scan_runs o
+                 WHERE o.request_id = v_run.request_id AND o.id <> p_run_id
+                   AND CASE v_act WHEN 'resume' THEN o.status = 'paused'
+                                  WHEN 'pause' THEN o.status IN ('queued', 'starting', 'running', 'importing')
+                                  ELSE o.status IN ('queued', 'starting', 'running', 'importing', 'paused') END
+                 ORDER BY o.created_at, o.id LOOP
+      PERFORM public.rpc_scan_run_cancel(v_id, v_act = 'pause', v_act);
+    END LOOP;
+    PERFORM set_config('pental.scan_stop_group', '', true);
+  END IF;
+
   -- A FINISHED SCAN IS NOT CANCELLABLE, and saying so beats silently doing
   -- nothing: the findings are already imported and cancelling cannot unmake
   -- them.
@@ -21019,7 +21569,7 @@ BEGIN
   -- PAUSE NEEDS NO SECOND MECHANISM (615). `rpc_scan_agent_poll` hands out
   -- runs with `status = 'queued'` and nothing else, so parking one at 'paused'
   -- holds it; resuming puts it back and the next check-in takes it.
-  IF p_pause THEN
+  IF v_act = 'pause' THEN
     -- 1837: an upload is the person's page sending it, which a pause would
     -- strand: it is stopped instead, or left to finish.
     IF v_run.trigger_source = 'import' THEN
@@ -21038,7 +21588,10 @@ BEGIN
   -- Resuming: a paused run goes back to the queue rather than being cancelled.
   -- 1837: one that is a scanner's posted output goes back to being read, as
   -- nothing takes such a run from the queue.
-  IF v_run.status = 'paused' THEN
+  IF v_act = 'resume' THEN
+    IF v_run.status <> 'paused' THEN
+      RETURN jsonb_build_object('ok', true, 'already', v_run.status, 'note', 'That scan is not paused.');
+    END IF;
     UPDATE public.scan_runs
        SET status = CASE WHEN v_run.trigger_source = 'webhook' OR EXISTS (SELECT 1 FROM public._scan_pushes p WHERE p.run_id = p_run_id)
                          THEN 'importing' ELSE 'queued' END,
@@ -21065,15 +21618,25 @@ BEGIN
   -- 1837: a scanner's output posted for it is never read now, and not kept.
   UPDATE public._scan_pushes SET state = 'failed', error = 'The scan was stopped before this was read.', body = NULL, finished_at = now()
    WHERE run_id = p_run_id AND state IN ('waiting', 'reading');
+  -- 2202: a run of a scan stopped: what waited on it goes on.
+  IF v_run.request_id IS NOT NULL THEN
+    BEGIN
+      PERFORM public._scan_request_settle(p_run_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'scan settle for %: %', p_run_id, SQLERRM;
+    END;
+  END IF;
 
   RETURN jsonb_build_object('ok', true,
     'was_running', v_run.status IN ('starting', 'running'));
 END;
 $scancancel$;
--- The one-argument form must go or PostgREST cannot choose between them.
+-- The one-argument form must go or PostgREST cannot choose between them;
+-- 2202: and the two-argument one, for the same reason.
 DROP FUNCTION IF EXISTS public.rpc_scan_run_cancel(uuid);
-REVOKE ALL ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean) TO authenticated, service_role;
+DROP FUNCTION IF EXISTS public.rpc_scan_run_cancel(uuid, boolean);
+REVOKE ALL ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean, text) TO authenticated, service_role;
 
 -- (1841: rpc_scan_run_update is retired, with Pental's old scan path; see the RETIRED IN 1841 section.)
 
@@ -21536,9 +22099,19 @@ $scaninb$;
 -- `self_hosted_only` is re-applied at every step. A firm that has said customer
 -- data may not reach a third party must not have a type mapping quietly
 -- override that, which is what a mapping read straight out of settings would do.
-CREATE OR REPLACE FUNCTION public._scan_provider_for(p_client_id uuid, p_scan_type text)
-  RETURNS uuid LANGUAGE plpgsql STABLE
-  SET search_path = public, pg_catalog, pg_temp AS $scanprov$
+CREATE OR REPLACE FUNCTION public._scan_providers_for(p_client_id uuid, p_scan_type text)
+  RETURNS uuid[] LANGUAGE plpgsql STABLE
+  SET search_path = public, pg_catalog, pg_temp AS $scanprovs$
+-- 2202: EVERY SCANNER SET FOR THE KIND, NOT ONE OF THEM. [stated] Arian (1197): "if
+-- there are multiple scanners for web application/external, it should use all
+-- the scanners for that particular assessment and in the scan settings area
+-- should say this as well"; asked, a run on each scanner, and "Once per scan":
+-- one charge and one use of a customer's allowance however many it runs on.
+-- Each scanner here makes a run of its own; the one seen most recently comes
+-- first, and the run made on it carries the scan's charge. The rules below are
+-- the ones that chose one scanner (715, 740, 750, 757), and _scan_provider_for
+-- answers with the first of these, so the two cannot disagree.
+--
 -- WHICH SCANNER RUNS THIS TYPE (715, rewritten 740). [stated] Arian: "the
 -- scanner when set up must be one of external, internal or web application
 -- otherwise it shouldnt show up for the vuln scan basically so it has to be
@@ -21555,7 +22128,7 @@ CREATE OR REPLACE FUNCTION public._scan_provider_for(p_client_id uuid, p_scan_ty
 -- is mapped the caller is refused and told, rather than sent somewhere nobody
 -- chose.
 DECLARE
-  v_s record; v_prov uuid; v_self_only boolean;
+  v_s record; v_prov uuid; v_self_only boolean; v_out uuid[];
   v_val jsonb;   -- 757: the mapping for this kind, an id or a list of them
   v_ids text[];  -- and that, flattened to ids
 BEGIN
@@ -21568,11 +22141,12 @@ BEGIN
   -- by nothing else: no shared scanner can reach it, so a mapping pointing
   -- there would be a setting that looks made and never works. The firm's own
   -- Nessus deployed on that customer's network IS this row (561).
+  -- 2202: still one: the agent inside that customer's network.
   IF COALESCE(p_scan_type, '') = 'internal' THEN
     SELECT id INTO v_prov FROM public.scan_providers
      WHERE client_id = p_client_id AND is_active IS NOT FALSE
      ORDER BY created_at LIMIT 1;
-    RETURN v_prov;
+    RETURN CASE WHEN v_prov IS NULL THEN ARRAY[]::uuid[] ELSE ARRAY[v_prov] END;
   END IF;
 
   -- SEVERAL SCANNERS MAY SERVE ONE KIND (757). [stated] Arian: "it should be
@@ -21599,7 +22173,13 @@ BEGIN
              CASE WHEN jsonb_typeof(v_val) = 'array' THEN v_val ELSE '[null]'::jsonb END) e
   ) q WHERE x IS NOT NULL;
 
-  SELECT p.id INTO v_prov FROM public.scan_providers p
+  -- 2202: all of them, in the order one was chosen in.
+  SELECT array_agg(q.id ORDER BY q.live DESC, q.created_at ASC NULLS LAST, q.id ASC) INTO v_out FROM (
+  SELECT p.id, p.created_at,
+         -- 2204: one reached through a machine's collector, as that collector was heard from.
+         (COALESCE((SELECT c.last_seen FROM public.scan_collectors c WHERE c.id = p.collector_id AND c.is_active), p.agent_last_seen)
+            > now() - interval '1 hour') AS live
+    FROM public.scan_providers p
    WHERE p.id::text = ANY (v_ids)
      AND p.is_active IS NOT FALSE
      -- A firm that has said customer data may not reach a third party is not
@@ -21611,13 +22191,20 @@ BEGIN
      -- scanner is set up for that kind of scan" on a firm that has one.
      AND (NOT v_self_only OR p.data_handling = 'self_hosted'
           OR COALESCE(p.connection, 'direct') = 'collector')
-   -- 757: a scanner seen in the last hour first, then the oldest, so the choice
-   -- is stable rather than arbitrary when they are all quiet.
-   ORDER BY (p.agent_last_seen IS NOT NULL
-             AND p.agent_last_seen > now() - interval '1 hour') DESC,
-            p.created_at ASC NULLS LAST, p.id ASC
-   LIMIT 1;
-  RETURN v_prov;
+  ) q;
+  -- (757: a scanner seen in the last hour first, then the oldest, so the order
+  -- is stable rather than arbitrary when they are all quiet.)
+  RETURN COALESCE(v_out, ARRAY[]::uuid[]);
+END;
+$scanprovs$;
+
+-- WHICH SCANNER RUNS THIS TYPE: the first of every one set for it (2202), where
+-- one answer is wanted (whether a kind can be scanned at all, a schedule's own).
+CREATE OR REPLACE FUNCTION public._scan_provider_for(p_client_id uuid, p_scan_type text)
+  RETURNS uuid LANGUAGE plpgsql STABLE
+  SET search_path = public, pg_catalog, pg_temp AS $scanprov$
+BEGIN
+  RETURN (public._scan_providers_for(p_client_id, p_scan_type))[1];
 END;
 $scanprov$;
 
@@ -21705,6 +22292,7 @@ DECLARE
   v_run_as uuid;   -- 739: the admin or senior the scan is attributed to
   v_me uuid; v_client uuid; v_c record; v_s record;
   v_prov uuid; v_used int; v_cap int; v_cool int; v_last timestamptz;
+  v_provs uuid[]; v_req uuid; v_runs uuid[] := ARRAY[]::uuid[]; v_ix int;   -- 2202
   v_ok text[]; v_run uuid; v_need_auth boolean := false; v_auth_text text;
   v_max int; v_now timestamptz := now();
 BEGIN
@@ -21795,11 +22383,14 @@ BEGIN
     IF v_prov IS NULL THEN
       RETURN jsonb_build_object('ok', false, 'error', 'No agent is running inside your network yet');
     END IF;
+    v_provs := ARRAY[v_prov];
   ELSE
     -- 715: the scan TYPE picks the scanner now. The chain that was written out
     -- here is inside `_scan_provider_for`, so the schedule path resolves it the
     -- same way rather than keeping its own copy.
-    v_prov := public._scan_provider_for(v_client, p_scan_type);
+    -- 2202: every scanner set for the kind, a run on each.
+    v_provs := public._scan_providers_for(v_client, p_scan_type);
+    v_prov := v_provs[1];
     -- SAY IT TO THE PERSON READING IT (1184). [stated] Arian: "when client
     -- tries to run a scan it says no scanner connected."
     --
@@ -21832,7 +22423,9 @@ BEGIN
     -- The cap and the cooldown exist to stop a customer spending a firm's
     -- scanner quota; a run that FAILED or was STOPPED consumed none, so
     -- counting it charges them for the product not working.
-    SELECT count(*) INTO v_used FROM public.scan_runs
+    -- 2202: A SCAN, NOT A RUN. The runs one scan made on its kind's scanners
+    -- are one scan here, as they are one charge ("Once per scan").
+    SELECT count(DISTINCT COALESCE(request_id, id)) INTO v_used FROM public.scan_runs
      WHERE requested_for_client_id = v_client AND requested_side = 'client'
        AND status NOT IN ('failed', 'cancelled')
        AND created_at >= date_trunc('month', v_now);
@@ -21903,14 +22496,19 @@ BEGIN
       ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1))
     INTO v_run_as;
 
+  -- 2202: A RUN ON EACH SCANNER, ONE SCAN. They share `request_id`, the first
+  -- on the scanner seen most recently, each carrying the scan's charge, which
+  -- the first of them to complete settles (_scan_bill_core): once per scan.
+  v_req := gen_random_uuid();
+  FOR v_ix IN 1 .. array_length(v_provs, 1) LOOP
   INSERT INTO public.scan_runs (client_id, provider_id, status, trigger_source, targets,
                                 requested_by, requested_for_client_id, requested_side,
-                                run_as,
+                                run_as, request_id,
                                 scan_type, authorisation_accepted_at, authorisation_accepted_by,
                                 authorisation_text, billing_mode, billing_amount)
-  VALUES (v_client, v_prov, 'queued', 'self_service', to_jsonb(v_ok),
+  VALUES (v_client, v_provs[v_ix], 'queued', 'self_service', to_jsonb(v_ok),
           v_me, v_client, 'client',
-          v_run_as,
+          v_run_as, v_req,
           COALESCE(p_scan_type, 'external'),
           CASE WHEN v_need_auth THEN v_now ELSE NULL END,
           CASE WHEN v_need_auth THEN v_me ELSE NULL END,
@@ -21931,10 +22529,13 @@ BEGIN
           CASE WHEN COALESCE(v_s.self_scan_billing, 'included') IN ('per_scan', 'invoice')
                THEN COALESCE(v_s.self_scan_price_pence, 0) / 100.0 ELSE 0 END)
   RETURNING id INTO v_run;
+  v_runs := v_runs || v_run;
+  END LOOP;
+  v_run := v_runs[1];
 
   -- TELL THEM WHEN IT WILL RUN. A queued scan that does not start for six
   -- hours, with nothing saying why, is indistinguishable from a broken one.
-  RETURN jsonb_build_object('ok', true, 'run_id', v_run,
+  RETURN jsonb_build_object('ok', true, 'run_id', v_run, 'run_ids', to_jsonb(v_runs),
     'window_wait', NOT public._scan_window_ok(v_s.self_scan_window_start, v_s.self_scan_window_end, v_now),
     'window_start', v_s.self_scan_window_start);
 END;
@@ -22507,11 +23108,39 @@ SET search_path = public, extensions, pg_catalog, pg_temp AS $notif$
 DECLARE
   v_mode text; v_run record; v_s record; v_client record;
   v_to text[]; v_audience text; v_counts jsonb; v_total int := 0;
+  v_grp uuid[];   -- 2202: the runs of its scan
 BEGIN
 
   SELECT * INTO v_run FROM public.scan_runs WHERE id = p_run_id;
   IF v_run.id IS NULL THEN RETURN jsonb_build_object('send', false, 'why', 'no such run'); END IF;
-  IF v_run.status <> 'completed' THEN RETURN jsonb_build_object('send', false, 'why', 'did not complete'); END IF;
+  -- 2202: or a run of a scan that ended otherwise, where another of its runs
+  -- completed (_scan_request_settle): the scan is told, with theirs.
+  IF v_run.status <> 'completed' AND NOT (v_run.request_id IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id AND o.status = 'completed')) THEN
+    RETURN jsonb_build_object('send', false, 'why', 'did not complete');
+  END IF;
+
+  -- 2202: ONE SCAN, ONE NOTICE. A scan made a run on each scanner set for its
+  -- kind, and one email per scanner for one scan is noise: it is told once,
+  -- when the last of them is done, with what all of them found. Taken in turn
+  -- (the scan's lock), so the last two finishing together are told once, not
+  -- twice and not never; and marked on the run that told it (its own row), so
+  -- it is never told again.
+  v_grp := ARRAY[p_run_id];
+  IF v_run.request_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id) THEN
+    PERFORM pg_advisory_xact_lock(hashtext('pental_scan_request:' || v_run.request_id::text));
+    IF EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.request_noticed) THEN
+      RETURN jsonb_build_object('send', false, 'why', 'its scan was told already');
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id
+                AND o.status NOT IN ('completed', 'failed', 'cancelled')) THEN
+      RETURN jsonb_build_object('send', false, 'why', 'its other scanners are still running');
+    END IF;
+    SELECT array_agg(o.id) INTO v_grp FROM public.scan_runs o
+     WHERE o.request_id = v_run.request_id AND o.status = 'completed';
+    UPDATE public.scan_runs SET request_noticed = true WHERE id = p_run_id;
+  END IF;
 
   SELECT * INTO v_s FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
   IF NOT COALESCE(v_s.self_scan_notify, true) THEN
@@ -22527,11 +23156,11 @@ BEGIN
 
   SELECT jsonb_object_agg(sev, n), sum(n) INTO v_counts, v_total FROM (
     SELECT lower(COALESCE(f.severity, 'info')) AS sev, count(*) AS n
-      FROM public.findings f WHERE f.scan_run_id = p_run_id
+      FROM public.findings f WHERE f.scan_run_id = ANY (v_grp)   -- 2202: all of its scan's
      GROUP BY 1
   ) q;
 
-  IF COALESCE(v_s.self_scan_lands, 'engagement') = 'holding'
+  IF COALESCE(v_s.self_scan_lands, 'holding') = 'holding'   -- 2206: unset is held
      AND COALESCE(v_run.requested_side, 'client') = 'client'
      AND v_run.released_at IS NULL THEN
     v_audience := 'firm';
@@ -22577,6 +23206,7 @@ SET search_path = public, extensions, pg_catalog, pg_temp AS $caddue$
 DECLARE
   v_mode text; v_c record; v_s record; v_cl record;
   v_ok text[]; v_prov uuid; v_run uuid;
+  v_kind text; v_provs uuid[]; v_req uuid; v_ix int;   -- 2202
   v_queued int := 0; v_skipped int := 0; v_reasons jsonb := '[]'::jsonb;
   v_why text;
   v_tz text; v_run_time text; v_next timestamptz;
@@ -22599,6 +23229,10 @@ BEGIN
      -- scan on their say-so, which is the whole thing the approval is for.
      WHERE enabled AND status = 'approved'
        AND next_run_at IS NOT NULL AND next_run_at <= now()
+       -- 2089: NEVER A CLIENT THAT WAS ARCHIVED. Its schedule waits, and is due
+       -- again once the client is restored: a firm that put a customer away
+       -- has no say-so to scan them on.
+       AND NOT EXISTS (SELECT 1 FROM public.clients ac WHERE ac.id = scan_cadences.client_id AND ac.archived_at IS NOT NULL)
      ORDER BY next_run_at
      LIMIT 50
   LOOP
@@ -22651,6 +23285,17 @@ BEGIN
     END IF;
 
     IF v_why IS NULL THEN
+      -- 2202: EVERY SCANNER SET FOR THE SCHEDULE'S KIND, a run on each: its
+      -- assets' kind where they agree on one, as when it was made (715), and
+      -- external where they do not. Where none is set for it now, the scanner
+      -- it was made with, or the oldest, as before.
+      SELECT CASE WHEN count(DISTINCT COALESCE(t.scan_type, 'external')) = 1
+                  THEN min(COALESCE(t.scan_type, 'external')) END
+        INTO v_kind
+        FROM public.client_scan_targets t
+       WHERE t.client_id = v_c.client_id AND t.target = ANY (v_ok);
+      v_provs := public._scan_providers_for(v_c.client_id, COALESCE(v_kind, 'external'));
+      IF array_length(v_provs, 1) IS NULL THEN
       v_prov := v_c.provider_id;
       IF v_prov IS NULL OR NOT EXISTS (
         SELECT 1 FROM public.scan_providers WHERE id = v_prov AND is_active IS NOT FALSE
@@ -22660,18 +23305,25 @@ BEGIN
            AND (NOT COALESCE(v_s.self_scan_self_hosted_only, false) OR data_handling = 'self_hosted')
          ORDER BY created_at LIMIT 1;
       END IF;
-      IF v_prov IS NULL THEN v_why := 'no scanner available'; END IF;
+      IF v_prov IS NOT NULL THEN v_provs := ARRAY[v_prov]; END IF;
+      END IF;
+      IF array_length(v_provs, 1) IS NULL THEN v_why := 'no scanner available'; END IF;
     END IF;
 
     IF v_why IS NULL THEN
+      -- 2202: one scan, a run on each scanner, each carrying its charge, which
+      -- the first of them to complete settles (_scan_bill_core).
+      v_req := gen_random_uuid();
+      FOR v_ix IN 1 .. array_length(v_provs, 1) LOOP
       INSERT INTO public.scan_runs (client_id, provider_id, status, trigger_source, targets,
                                     requested_for_client_id, requested_side, cadence_id,
-                                    scan_type, billing_mode, billing_amount)
-      VALUES (v_c.client_id, v_prov, 'queued', 'self_service', to_jsonb(v_ok),
-              v_c.client_id, v_c.requested_side, v_c.id, 'external',
+                                    scan_type, billing_mode, billing_amount, request_id)
+      VALUES (v_c.client_id, v_provs[v_ix], 'queued', 'self_service', to_jsonb(v_ok),
+              v_c.client_id, v_c.requested_side, v_c.id, COALESCE(v_kind, 'external'),
               CASE WHEN COALESCE(v_c.price_pence, 0) > 0 THEN 'per_scan' ELSE 'none' END,
-              COALESCE(v_c.price_pence, 0) / 100.0)
+              COALESCE(v_c.price_pence, 0) / 100.0, v_req)
       RETURNING id INTO v_run;
+      END LOOP;
       v_queued := v_queued + 1;
       UPDATE public.scan_cadences
          SET last_run_at = now(),
@@ -22795,6 +23447,74 @@ $kbreapply$;
 REVOKE ALL ON FUNCTION public.rpc_kb_reapply(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_kb_reapply(uuid) TO authenticated, service_role;
 
+-- 2202: WHAT A SCAN'S SCANNERS OF ONE FAMILY NO LONGER REPORT, CLOSED. The
+-- closing pass of _scan_import_core (606, 656, 678, 712, 1689), on its own:
+-- the runs of one scan close together, with everything they saw (p_grp), by
+-- the last of them to send its results, or, where the last of them failed or
+-- was stopped, as that run ends (_scan_request_settle). How many it closed.
+CREATE OR REPLACE FUNCTION public._scan_close_unseen(p_run_id uuid, p_grp uuid[], p_fam text, p_assess uuid)
+  RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = public, extensions, pg_catalog, pg_temp AS $sunseen$
+DECLARE v_client uuid; v_fps text[]; v_ifps text[]; v_assets text[]; v_n integer := 0;
+BEGIN
+  IF COALESCE(p_fam, '') = '' OR p_grp IS NULL OR array_length(p_grp, 1) IS NULL THEN RETURN 0; END IF;
+  SELECT client_id INTO v_client FROM public.scan_runs WHERE id = p_run_id;
+  IF v_client IS NULL AND p_assess IS NULL THEN RETURN 0; END IF;
+  SELECT COALESCE(array_agg(DISTINCT sr.fingerprint), '{}'),
+         COALESCE(array_agg(DISTINCT encode(extensions.digest(
+           COALESCE(sr.raw->>'plugin_id', '') || '|' ||
+           COALESCE(sr.raw->>'title', '') || '|' ||
+           COALESCE(sr.raw->>'port', ''), 'sha256'), 'hex')), '{}'),
+         COALESCE(array_agg(DISTINCT lower(btrim(sr.asset)))
+                    FILTER (WHERE COALESCE(btrim(sr.asset), '') <> ''), '{}')
+    INTO v_fps, v_ifps, v_assets
+    FROM public.scan_results sr
+   WHERE sr.run_id = ANY (p_grp);   -- 2202: this run's, and its scan's others' of this family
+
+  UPDATE public.findings SET
+    status = 'remediated',
+    retest_status = 'passed',
+    retest_completed_at = now(),
+    retest_completed_by = 'Automated scan',
+    updated_at = now()
+   WHERE ((p_assess IS NOT NULL AND assessment_id = p_assess)
+          OR (p_assess IS NULL AND client_id = v_client))
+     AND scan_fingerprint IS NOT NULL
+     AND scan_source = p_fam
+     -- 2072: a grouped finding's rows close one by one (_sgr_land).
+     AND NOT COALESCE(scan_grouped, false)
+     AND NOT (COALESCE(scan_run_ids, '{}') && p_grp)   -- 2202: touched by any of them
+     AND NOT (scan_fingerprint = ANY (v_fps))
+     AND NOT (COALESCE(scan_issue_fingerprint, '') = ANY (v_ifps))
+     -- ABSENCE OF COVERAGE IS NOT EVIDENCE OF A FIX (656). [stated] Arian:
+     -- "why does rescans on burp not rescan areas it already scanned now it
+     -- thinks it remediated when its not."
+     --
+     -- A crawler does not cover the same ground every time: a page behind a
+     -- form it did not reach this run is a page it says nothing about. The
+     -- pass treated "not reported" as "fixed", so a shallower rescan marked
+     -- real, live issues remediated — and told a customer they were safe.
+     --
+     -- A finding is only closed when its ASSET was examined again. One the
+     -- scanner never revisited keeps whatever status it had, which is the
+     -- honest answer: we do not know.
+     AND (
+       COALESCE(affected_hosts, '') = ''
+       OR EXISTS (
+         -- Matched on the host as well as the full address (678), because the
+         -- stored `affected_hosts` holds whatever the scanner said LAST time
+         -- and a crawl rarely reports the same paths twice.
+         SELECT 1 FROM unnest(v_assets) AS a
+          WHERE a <> '' AND position(a IN lower(COALESCE(affected_hosts, ''))) > 0
+       )
+     )
+     AND status = 'open';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n;
+END;
+$sunseen$;
+REVOKE ALL ON FUNCTION public._scan_close_unseen(uuid, uuid[], text, uuid) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public._scan_import_core(
   p_run_id uuid,
   p_results jsonb,
@@ -22899,6 +23619,10 @@ DECLARE
   v_new_cvss numeric; v_new_vec text;
   v_run_fam text := ''; v_fam text; v_close_fam text := '';
   v_run_fps text[]; v_run_ifps text[]; v_run_assets text[];
+  -- 2202: the scan's other runs, and whether it closes for them, waits for
+  -- them, or is closed for already; the family it closes for.
+  v_grp uuid[]; v_grp_wait boolean := false; v_grp_on boolean := false; v_grp_done boolean := false;
+  v_fam_g text := '';
   -- 852: WHERE A RESULT GOES, RESOLVED ONCE. See the block below the schedule
   -- read for why this is not simply the schedule's own flag.
   v_client_visible boolean;
@@ -22945,6 +23669,14 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
 
+  -- 2202: THE RUNS OF ONE SCAN, ONE AT A TIME. A scan's runs on its kind's
+  -- scanners send their results as they come, into the same findings, and
+  -- close together (below): each waits for the one before it, so two cannot
+  -- each leave the closing to the other, nor hold findings the other waits
+  -- for. Taken before anything is written, and nothing here writes another
+  -- run's row (see its columns).
+  PERFORM pg_advisory_xact_lock(hashtext('pental_scan_request:' || r.request_id::text))
+     FROM public.scan_runs r WHERE r.id = p_run_id AND r.request_id IS NOT NULL;
   SELECT * INTO v_run FROM public.scan_runs WHERE id = p_run_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'Run not found'); END IF;
   -- 1837: A RUN THAT IS OVER TAKES NOTHING MORE. A scan somebody stopped (or
@@ -22993,7 +23725,7 @@ BEGIN
   --     scanning settings screen and a save path, and was read by NOTHING. A
   --     setting that governs nothing is worse than no setting: it tells
   --     somebody they have made a decision.
-  --   * `settings.self_scan_lands` defaults to 'engagement', which the settings
+  --   * `settings.self_scan_lands` defaulted to 'engagement' (2206: 'holding' now), which the settings
   --     screen words as "Straight to the customer (default)", and the only code
   --     that ever set `client_visible = true` was the RELEASE step, which only
   --     exists under 'holding'. So the default configuration promised the
@@ -23007,11 +23739,11 @@ BEGIN
   --   schedule's explicit flag where there is one, and the firm's import
   --   default otherwise. False stays the shipped default there: a tester
   --   uploading raw scanner output usually wants to write it up first.
-  SELECT scan_client_visible_default, COALESCE(self_scan_lands, 'engagement')
+  SELECT scan_client_visible_default, COALESCE(self_scan_lands, 'holding')   -- 2206: unset is held
     INTO v_cv_default, v_lands
     FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
   IF COALESCE(v_run.requested_side, '') = 'client' THEN
-    v_client_visible := (COALESCE(v_lands, 'engagement') <> 'holding');
+    v_client_visible := (COALESCE(v_lands, 'holding') <> 'holding');
   ELSE
     v_client_visible := COALESCE(v_s.client_visible, v_cv_default, false);
   END IF;
@@ -23287,7 +24019,8 @@ BEGIN
       INTO v_kb_desc, v_kb_rem, v_kb_title, v_kb_refs, v_kb_cwe,
            v_kb_cvss, v_kb_impact, v_kb_cat, v_kb_vec
       FROM public.kb_entries
-     WHERE v_lib_ok AND public._pental_title_key(title) = public._pental_title_key(v_r->>'title')
+     WHERE v_lib_ok AND archived_at IS NULL   -- 2089: never an entry put away
+       AND public._pental_title_key(title) = public._pental_title_key(v_r->>'title')
      ORDER BY updated_at DESC NULLS LAST LIMIT 1;
 
     IF COALESCE(btrim(COALESCE(v_kb_desc, '')), '') = '' THEN
@@ -23295,7 +24028,7 @@ BEGIN
         INTO v_kb_desc, v_kb_rem, v_kb_title, v_kb_refs, v_kb_cwe,
              v_kb_cvss, v_kb_impact, v_kb_cat, v_kb_vec
         FROM public.kb_entries
-       WHERE v_lib_ok AND scan_titles IS NOT NULL
+       WHERE v_lib_ok AND scan_titles IS NOT NULL AND archived_at IS NULL   -- 2089
          AND public._pental_title_key(v_r->>'title') = ANY (
                SELECT public._pental_title_key(t) FROM unnest(scan_titles) AS t)
        ORDER BY updated_at DESC NULLS LAST LIMIT 1;
@@ -23875,59 +24608,52 @@ BEGIN
      WHERE id = p_run_id AND (group_state IS NULL OR group_state = 'held');
   END IF;
 
-  IF p_final AND p_full_report AND v_close_fam <> '' THEN
-  BEGIN
-    SELECT COALESCE(array_agg(DISTINCT sr.fingerprint), '{}'),
-           COALESCE(array_agg(DISTINCT encode(extensions.digest(
-             COALESCE(sr.raw->>'plugin_id', '') || '|' ||
-             COALESCE(sr.raw->>'title', '') || '|' ||
-             COALESCE(sr.raw->>'port', ''), 'sha256'), 'hex')), '{}'),
-           COALESCE(array_agg(DISTINCT lower(btrim(sr.asset)))
-                      FILTER (WHERE COALESCE(btrim(sr.asset), '') <> ''), '{}')
-      INTO v_run_fps, v_run_ifps, v_run_assets
-      FROM public.scan_results sr
-     WHERE sr.run_id = p_run_id;
-
-    UPDATE public.findings SET
-      status = 'remediated',
-      retest_status = 'passed',
-      retest_completed_at = now(),
-      retest_completed_by = 'Automated scan',
-      updated_at = now()
-     WHERE ((v_assess IS NOT NULL AND assessment_id = v_assess)
-            OR (v_assess IS NULL AND client_id = v_run.client_id))
-       AND scan_fingerprint IS NOT NULL
-       AND scan_source = v_close_fam
-       -- 2072: a grouped finding's rows close one by one (_sgr_land).
-       AND NOT COALESCE(scan_grouped, false)
-       AND NOT (p_run_id = ANY (COALESCE(scan_run_ids, '{}')))
-       AND NOT (scan_fingerprint = ANY (v_run_fps))
-       AND NOT (COALESCE(scan_issue_fingerprint, '') = ANY (v_run_ifps))
-       -- ABSENCE OF COVERAGE IS NOT EVIDENCE OF A FIX (656). [stated] Arian:
-       -- "why does rescans on burp not rescan areas it already scanned now it
-       -- thinks it remediated when its not."
-       --
-       -- A crawler does not cover the same ground every time: a page behind a
-       -- form it did not reach this run is a page it says nothing about. The
-       -- pass treated "not reported" as "fixed", so a shallower rescan marked
-       -- real, live issues remediated — and told a customer they were safe.
-       --
-       -- A finding is only closed when its ASSET was examined again. One the
-       -- scanner never revisited keeps whatever status it had, which is the
-       -- honest answer: we do not know.
-       AND (
-         COALESCE(affected_hosts, '') = ''
-         OR EXISTS (
-           -- Matched on the host as well as the full address (678), because the
-           -- stored `affected_hosts` holds whatever the scanner said LAST time
-           -- and a crawl rarely reports the same paths twice.
-           SELECT 1 FROM unnest(v_run_assets) AS a
-            WHERE a <> '' AND position(a IN lower(COALESCE(affected_hosts, ''))) > 0
-         )
-       )
-       AND status = 'open';
-    GET DIAGNOSTICS v_closed = ROW_COUNT;
-  END;
+  -- 2202: A SCAN ON SEVERAL SCANNERS OF ONE KIND IS ONE PICTURE. One scan now
+  -- makes a run on each scanner set for its kind (_scan_providers_for), and two
+  -- of one family (two Burp, say) finish at different times: the first to
+  -- finish would close what only the second has seen, and the second open it
+  -- again, a customer told twice. So the runs of one scan close once, with
+  -- everything their scanners of this family saw, when the last of them has
+  -- sent all its results (`imported_at`; its last send closes even if it
+  -- found nothing, where another had something to close). One still to send
+  -- leaves it to that one (`close_wait` on this run); one that failed or was
+  -- stopped is left out, its silence not read, and if it was the one waited
+  -- for, its end closes for the others (_scan_request_settle). A scan of one
+  -- run closes as a run always has.
+  v_grp := ARRAY[p_run_id];
+  v_fam_g := COALESCE(NULLIF(v_close_fam, ''), v_run_fam, '');
+  IF p_final AND p_full_report AND v_fam_g <> '' AND v_run.request_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id) THEN
+    v_grp_on := true;
+    -- Closed for this family already (a run's last results sent again): not twice.
+    SELECT EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id
+                    AND v_fam_g = ANY (COALESCE(o.close_done, '{}')))
+      INTO v_grp_done;
+    SELECT EXISTS (SELECT 1 FROM public.scan_runs o JOIN public.scan_providers op ON op.id = o.provider_id
+                    WHERE o.request_id = v_run.request_id AND o.id <> p_run_id
+                      AND COALESCE(public._pental_scan_family(op.provider), '') = v_fam_g
+                      AND o.status NOT IN ('failed', 'cancelled') AND o.imported_at IS NULL)
+      INTO v_grp_wait;
+    SELECT v_grp || COALESCE(array_agg(o.id), ARRAY[]::uuid[]) INTO v_grp
+      FROM public.scan_runs o JOIN public.scan_providers op ON op.id = o.provider_id
+     WHERE o.request_id = v_run.request_id AND o.id <> p_run_id
+       AND COALESCE(public._pental_scan_family(op.provider), '') = v_fam_g
+       AND o.status NOT IN ('failed', 'cancelled') AND o.imported_at IS NOT NULL;
+  END IF;
+  IF NOT v_grp_on THEN
+    IF p_final AND p_full_report AND v_close_fam <> '' THEN
+      v_closed := public._scan_close_unseen(p_run_id, v_grp, v_close_fam, v_assess);
+    END IF;
+  ELSIF NOT v_grp_done THEN
+    IF v_grp_wait THEN
+      IF v_close_fam <> '' THEN
+        UPDATE public.scan_runs SET close_wait = jsonb_build_object('fam', v_fam_g, 'assess', v_assess) WHERE id = p_run_id;
+      END IF;
+    ELSIF v_close_fam <> '' OR EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.id = ANY (v_grp) AND o.close_wait IS NOT NULL) THEN
+      v_closed := public._scan_close_unseen(p_run_id, v_grp, v_fam_g, v_assess);
+      UPDATE public.scan_runs SET close_done = array_append(COALESCE(close_done, '{}'), v_fam_g), close_wait = NULL
+       WHERE id = p_run_id;
+    END IF;
   END IF;
 
   -- ══ A RESCAN SHOWS EVERYTHING THAT IS TRUE, NOT ONLY WHAT CHANGED (712) ══
@@ -24259,6 +24985,20 @@ BEGIN
   END IF;
   IF v_run.status <> 'completed' THEN
     RETURN jsonb_build_object('success', true, 'skipped', 'run did not complete');
+  END IF;
+  -- 2202: ONCE PER SCAN. [stated] Arian, asked how a scan that runs on several
+  -- scanners is charged: "Once per scan". Each of a scan's runs carries its
+  -- charge, and the first of them to complete settles it; the others are its,
+  -- charged nothing. So a scan is charged once, whichever of its scanners
+  -- finishes first and whichever fails. Taken in turn (the scan's lock).
+  IF v_run.request_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id) THEN
+    PERFORM pg_advisory_xact_lock(hashtext('pental_scan_request:' || v_run.request_id::text));
+    IF EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id
+                AND o.billing_status IS NOT NULL AND o.billing_status <> 'pending') THEN
+      UPDATE public.scan_runs SET billing_status = 'not_billed', updated_at = now() WHERE id = p_run_id;
+      RETURN jsonb_build_object('success', true, 'skipped', 'its scan was charged on another of its runs');
+    END IF;
   END IF;
 
   -- Unconditional: an ad hoc run has no schedule, and a guarded SELECT INTO
@@ -24699,9 +25439,10 @@ BEGIN
     -- description while the others' text was deleted with them.
     SELECT description, recommendation INTO v_kb_desc, v_kb_rem
       FROM public.kb_entries
-     WHERE 'title:' || public._pental_title_key(title) = v_rec.fp
+     WHERE archived_at IS NULL   -- 2089
+       AND ('title:' || public._pental_title_key(title) = v_rec.fp
         OR public._pental_title_key(title) = public._pental_title_key(
-             (SELECT title FROM public.findings WHERE id = v_keep))
+             (SELECT title FROM public.findings WHERE id = v_keep)))
      ORDER BY updated_at DESC NULLS LAST LIMIT 1;
 
     UPDATE public.findings k SET
@@ -25059,13 +25800,13 @@ BEGIN
            WHERE f0.scan_grouped AND public._sgr_in_scope(f0, r.client_id, v_assess)
            ORDER BY f0.created_at DESC LIMIT 200) f;
   SELECT COALESCE(jsonb_agg(jsonb_build_object('id', k.id, 'title', k.title)), '[]'::jsonb) INTO v_lib
-    FROM (SELECT id, title FROM public.kb_entries WHERE v_lib_ok AND COALESCE(btrim(title), '') <> ''
+    FROM (SELECT id, title FROM public.kb_entries WHERE v_lib_ok AND archived_at IS NULL AND COALESCE(btrim(title), '') <> ''   -- 2089
            ORDER BY updated_at DESC NULLS LAST LIMIT 3000) k;
   SELECT NULLIF(btrim(COALESCE(st.finding_fields ->> 'ai_group_text', '')), '') INTO v_firm
     FROM public.settings st ORDER BY st.created_at ASC NULLS LAST, st.id ASC LIMIT 1;
   RETURN jsonb_build_object('ok', true, 'run_id', r.id, 'client_id', r.client_id, 'assessment_id', v_assess,
     'client_name', COALESCE((SELECT c.name FROM public.clients c WHERE c.id = r.client_id), ''),
-    'issues', v_issues, 'existing', v_existing, 'library', v_lib, 'firm', left(COALESCE(v_firm, ''), 3000),
+    'issues', v_issues, 'existing', v_existing, 'library', v_lib, 'firm', left(COALESCE(v_firm, ''), 20000),   -- 756: the box takes 20,000
     'results', v_n, 'name', COALESCE(r.name, ''), 'targets', COALESCE(r.targets, '[]'::jsonb), 'why', r.group_why);
 END $sgrstart$;
 REVOKE ALL ON FUNCTION public._sgr_start(uuid) FROM PUBLIC, anon, authenticated;
@@ -25120,16 +25861,17 @@ BEGIN
       v_title := left(NULLIF(btrim(regexp_replace(COALESCE(g ->> 'title', ''), '\s+', ' ', 'g')), ''), 300);
       v_kb := NULL; v_kbid := NULL;
       IF v_lib_ok AND COALESCE(g ->> 'kb', '') ~ '^[0-9a-f-]{36}$' THEN
-        SELECT * INTO v_kb FROM public.kb_entries WHERE id = (g ->> 'kb')::uuid;
+        SELECT * INTO v_kb FROM public.kb_entries WHERE id = (g ->> 'kb')::uuid AND archived_at IS NULL;   -- 2089
       END IF;
       IF v_lib_ok AND v_kb.id IS NULL AND v_title IS NOT NULL THEN
-        SELECT * INTO v_kb FROM public.kb_entries WHERE public._pental_title_key(title) = public._pental_title_key(v_title)
+        SELECT * INTO v_kb FROM public.kb_entries WHERE archived_at IS NULL AND public._pental_title_key(title) = public._pental_title_key(v_title)   -- 2089
          ORDER BY updated_at DESC NULLS LAST LIMIT 1;
       END IF;
       IF v_lib_ok AND v_kb.id IS NULL AND cardinality(v_ok) = 1 THEN
         SELECT * INTO v_kb FROM public.kb_entries
-         WHERE public._pental_title_key(title) = public._pental_title_key(v_top.title)
-            OR (scan_titles IS NOT NULL AND public._pental_title_key(v_top.title) = ANY (SELECT public._pental_title_key(t) FROM unnest(scan_titles) t))
+         WHERE archived_at IS NULL   -- 2089
+           AND (public._pental_title_key(title) = public._pental_title_key(v_top.title)
+            OR (scan_titles IS NOT NULL AND public._pental_title_key(v_top.title) = ANY (SELECT public._pental_title_key(t) FROM unnest(scan_titles) t)))
          ORDER BY (public._pental_title_key(title) = public._pental_title_key(v_top.title)) DESC, updated_at DESC NULLS LAST LIMIT 1;
       END IF;
       v_kbid := v_kb.id;
@@ -25385,6 +26127,18 @@ REVOKE ALL ON FUNCTION public._sgr_rows(uuid[]) FROM PUBLIC, anon, authenticated
 -- 2079: each written with the finding that links to it (`by`, which a
 -- client's pages read for a finding hidden from them), and one written again
 -- keeps where the firm put it (`place`) and its group's own title (`gt`).
+-- 2111 (task 771): and its place in the order somebody gave the appendices
+-- (`o`): a scan writing it again put it back among the unplaced.
+-- 2115: whether an engagement's appendices are sealed (encryption on): one
+-- seal over the whole list, or a list with a seal in it.
+CREATE OR REPLACE FUNCTION public._apx_sealed(v jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $apxsealed$
+  SELECT COALESCE((jsonb_typeof(v) = 'string' AND btrim(v #>> '{}') <> '')
+      OR (jsonb_typeof(v) = 'array'
+          AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v) = 'array' THEN v ELSE '[]'::jsonb END) e(x) WHERE jsonb_typeof(e.x) IS DISTINCT FROM 'object')), false);
+$apxsealed$;
+REVOKE ALL ON FUNCTION public._apx_sealed(jsonb) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public._sgr_evidence(p_items jsonb, p_client uuid DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $sgrev$
 DECLARE it jsonb; v_n int := 0; v_blocks jsonb; v_rv bigint; v_rvs jsonb := '{}'::jsonb; v_aid uuid; v_fid uuid; v_pre text; v_apx jsonb;
@@ -25431,7 +26185,7 @@ BEGIN
           WITH cur AS (SELECT x, n FROM jsonb_array_elements(CASE WHEN jsonb_typeof(a.appendices) = 'array' THEN a.appendices ELSE '[]'::jsonb END) WITH ORDINALITY AS e(x, n)),
                neu AS (SELECT y, m FROM jsonb_array_elements(v_apx) WITH ORDINALITY AS g(y, m))
           SELECT COALESCE(jsonb_agg(q.v ORDER BY q.k), '[]'::jsonb) FROM (
-            SELECT COALESCE((SELECT neu.y || jsonb_strip_nulls(jsonb_build_object('place', cur.x -> 'place', 'gt', cur.x -> 'gt'))
+            SELECT COALESCE((SELECT neu.y || jsonb_strip_nulls(jsonb_build_object('place', cur.x -> 'place', 'gt', cur.x -> 'gt', 'o', cur.x -> 'o'))
                                FROM neu WHERE neu.y ->> 'id' = cur.x ->> 'id'), cur.x) AS v, cur.n AS k FROM cur
              WHERE NOT (left(COALESCE(cur.x ->> 'id', ''), length(v_pre)) = v_pre
                         AND NOT EXISTS (SELECT 1 FROM neu WHERE neu.y ->> 'id' = cur.x ->> 'id'))
@@ -25439,8 +26193,32 @@ BEGIN
             SELECT neu.y, 1000000 + neu.m FROM neu WHERE NOT EXISTS (SELECT 1 FROM cur WHERE cur.x ->> 'id' = neu.y ->> 'id')) q),
           updated_at = now()
          WHERE a.id = v_aid
+           AND NOT public._apx_sealed(a.appendices)   -- 2115: a sealed list is not this statement's (below)
            AND (jsonb_array_length(v_apx) > 0 OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(a.appendices) = 'array' THEN a.appendices ELSE '[]'::jsonb END) z
                                                           WHERE left(COALESCE(z ->> 'id', ''), length(v_pre)) = v_pre));
+        -- 2115: UNDER ENCRYPTION THE LIST IS SEALS, and nothing in it can be
+        -- found by its id here. It was read as an empty list, so a scan's
+        -- appendix was written over every appendix the engagement had. What
+        -- is there is kept as it is (one seal over the whole list becomes the
+        -- list's first item), and after it go a line saying which of this
+        -- finding's are kept (`sgr`, `keep`) and the ones now given, in the
+        -- clear as a scan's results arrive. The next of the firm's browsers to
+        -- seal the engagement's work reads that as the merge above (the
+        -- portal's _apxNormal: one written again takes the place of the one
+        -- before it and keeps where the firm put it; one no longer given is
+        -- let go) and seals each appendix on its own.
+        UPDATE public.assessments a SET appendices =
+            (CASE WHEN jsonb_typeof(a.appendices) = 'array' THEN a.appendices ELSE jsonb_build_array(a.appendices) END)
+            || jsonb_build_array(jsonb_build_object('sgr', v_pre, 'keep', COALESCE((SELECT jsonb_agg(y ->> 'id') FROM jsonb_array_elements(v_apx) y), '[]'::jsonb)))
+            || v_apx,
+          updated_at = now()
+         WHERE a.id = v_aid
+           AND public._apx_sealed(a.appendices)
+           AND (jsonb_array_length(v_apx) > 0
+                OR EXISTS (SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(a.e2e_refs -> 'apx') = 'object' THEN a.e2e_refs -> 'apx' ELSE '{}'::jsonb END) k
+                            WHERE left(COALESCE(k.value ->> 'id', ''), length(v_pre)) = v_pre)
+                OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(a.appendices) = 'array' THEN a.appendices ELSE '[]'::jsonb END) z
+                            WHERE jsonb_typeof(z) = 'object' AND left(COALESCE(z ->> 'id', ''), length(v_pre)) = v_pre));
       END IF;
     END IF;
   END LOOP;
@@ -26118,10 +26896,10 @@ BEGIN
       v_title := left(NULLIF(btrim(regexp_replace(COALESCE(g ->> 'title', ''), '\s+', ' ', 'g')), ''), 300);
       v_kb := NULL; v_kbid := NULL;
       IF v_lib_ok AND COALESCE(g ->> 'kb', '') ~ '^[0-9a-f-]{36}$' THEN
-        SELECT * INTO v_kb FROM public.kb_entries WHERE id = (g ->> 'kb')::uuid;
+        SELECT * INTO v_kb FROM public.kb_entries WHERE id = (g ->> 'kb')::uuid AND archived_at IS NULL;   -- 2089
       END IF;
       IF v_lib_ok AND v_kb.id IS NULL AND v_title IS NOT NULL THEN
-        SELECT * INTO v_kb FROM public.kb_entries WHERE public._pental_title_key(title) = public._pental_title_key(v_title)
+        SELECT * INTO v_kb FROM public.kb_entries WHERE archived_at IS NULL AND public._pental_title_key(title) = public._pental_title_key(v_title)   -- 2089
          ORDER BY updated_at DESC NULLS LAST LIMIT 1;
       END IF;
       v_kbid := v_kb.id;
@@ -26274,6 +27052,28 @@ CREATE TABLE IF NOT EXISTS public.issue_trackers (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- 2106: ISSUE TRACKERS (Jira, ServiceNow and the others a client's findings
+-- are sent to) ARE A FEATURE MODULE, OFF UNLESS A FIRM SWITCHES THEM ON under
+-- Settings, Feature Modules. [stated] Arian, 25 November 2026: "also turn off
+-- jira/service stuff now by default". NULL is not chosen yet. A firm that has a
+-- tracker connected keeps them: where it has not chosen, this file chooses on
+-- for it (a firm's own choice, either way, is never changed), and until it
+-- has (a database not given this file since, or rows brought in by a move), a
+-- tracker connected is on (_trackers_on, as the portal's trackersEnabled).
+-- Off, nothing is raised in a tracker, read back from one or closed in one,
+-- on its own or by hand; the connections and the tickets are kept.
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS trackers_enabled boolean;
+UPDATE public.settings SET trackers_enabled = true
+ WHERE trackers_enabled IS NULL AND EXISTS (SELECT 1 FROM public.issue_trackers);
+CREATE OR REPLACE FUNCTION public._trackers_on() RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $trkon$
+DECLARE v boolean;
+BEGIN
+  SELECT s.trackers_enabled INTO v FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1;
+  RETURN COALESCE(v, EXISTS (SELECT 1 FROM public.issue_trackers));
+END $trkon$;
+REVOKE ALL ON FUNCTION public._trackers_on() FROM PUBLIC, anon, authenticated;
 
 -- ONE ROW PER FINDING PER TRACKER. A finding can legitimately be raised in two
 -- places (the client's Jira and the firm's own board), so the identity is the
@@ -27359,6 +28159,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_te
     LEFT JOIN public.assessments a ON a.id = f.assessment_id
    WHERE (p_tracker IS NULL OR tr.id = p_tracker)
      AND (p_finding IS NULL OR f.id = p_finding)
+     AND public._trackers_on()   -- 2106: while the firm has issue trackers on
      AND COALESCE(tr.is_active, false) = true
      AND COALESCE(tr.auto_raise, false) = true
      AND tr.client_id IS NOT NULL
@@ -28030,6 +28831,8 @@ CREATE OR REPLACE FUNCTION public._ticket_plan(p_run uuid, p_stage text) RETURNS
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $tkplan$
 DECLARE v_n integer := 0;
 BEGIN
+  -- 2106: nothing raised, read or closed while the firm has them off.
+  IF NOT public._trackers_on() THEN RETURN 0; END IF;
   IF p_stage = 'raise' THEN
     INSERT INTO public._ticket_jobs (run_id, kind, tracker_id, finding_id)
     SELECT p_run, 'raise', c.tracker_id, c.finding_id
@@ -28177,6 +28980,7 @@ BEGIN
     PERFORM public._ticket_run_advance(v_run.id, v_sender);
   END LOOP;
   IF p_trigger IN ('cron', 'gateway', 'pental') AND v_sender IS NOT NULL
+     AND public._trackers_on()   -- 2106
      AND NOT EXISTS (SELECT 1 FROM public._ticket_runs WHERE finished_at IS NULL)
      AND (v_state.last_run_at IS NULL OR v_state.last_run_at < now() - interval '55 minutes') THEN
     INSERT INTO public._ticket_runs (trigger) VALUES (p_trigger) RETURNING id INTO v_new;
@@ -28269,6 +29073,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catal
 DECLARE v_sender text; tr public.issue_trackers; f public.findings; v_claim text; v_job public._ticket_jobs; v_req jsonb; v_key text; v_title text; v_body text;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.mfa_is_fresh() OR public.current_user_role() = 'none' THEN RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501'; END IF;
+  IF NOT public._trackers_on() THEN   -- 2106
+    RETURN jsonb_build_object('ok', false, 'error', 'Issue trackers are switched off for your firm. An administrator switches them on under Settings, Feature Modules.');
+  END IF;
   IF p_finding_id IS NULL OR NOT public._ticket_finding_visible(p_finding_id) THEN
     RETURN jsonb_build_object('ok', false, 'error', 'That finding is not yours to raise');
   END IF;
@@ -28360,6 +29167,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp 
 DECLARE v_sender text; v_run uuid;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.mfa_is_fresh() OR public.current_user_role() = 'none' THEN RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501'; END IF;
+  IF NOT public._trackers_on() THEN   -- 2106
+    RETURN jsonb_build_object('ok', false, 'error', 'Issue trackers are switched off for your firm. An administrator switches them on under Settings, Feature Modules.');
+  END IF;
   v_sender := public._ticket_sender();
   IF v_sender IS NULL THEN RETURN jsonb_build_object('ok', false, 'code', 'unavailable'); END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pental_tickets_sync_now'));
@@ -29098,7 +29908,9 @@ REVOKE ALL ON FUNCTION public._mail_net_could() FROM PUBLIC, anon, authenticated
 -- without it.
 CREATE OR REPLACE FUNCTION public._mail_detail_type(p_type text) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $mldt$
-  SELECT COALESCE(p_type, '') IN ('critical_finding', 'comment_new', 'comment_reply');
+  -- (2200: and a share's, 2092's: what was shared and the sender's note, which
+  -- the portal leaves out of the version made for Pental too)
+  SELECT COALESCE(p_type, '') IN ('critical_finding', 'comment_new', 'comment_reply', 'item_shared');
 $mldt$;
 REVOKE ALL ON FUNCTION public._mail_detail_type(text) FROM PUBLIC, anon, authenticated;
 
@@ -31075,6 +31887,15 @@ BEGIN
                              OR NEW.imported_at IS DISTINCT FROM OLD.imported_at OR NEW.firm_side_at IS DISTINCT FROM OLD.firm_side_at) THEN
       RAISE EXCEPTION 'Who runs a scan is set by this database alone' USING ERRCODE = '42501';
     END IF;
+    -- 2202: which scan a run is part of is set as it is made (a tester's page
+    -- makes a scan's runs together), and what it did for its scan (told it,
+    -- closed for it, waiting to) only by this database: a run moved into
+    -- another scan, or marked as told, would charge, close or tell for it.
+    IF (TG_OP = 'INSERT' AND (NEW.request_noticed OR NEW.close_wait IS NOT NULL OR NEW.close_done IS NOT NULL))
+       OR (TG_OP = 'UPDATE' AND (NEW.request_id IS DISTINCT FROM OLD.request_id OR NEW.request_noticed IS DISTINCT FROM OLD.request_noticed
+                                 OR NEW.close_wait IS DISTINCT FROM OLD.close_wait OR NEW.close_done IS DISTINCT FROM OLD.close_done)) THEN
+      RAISE EXCEPTION 'Which scan a run is part of, and what it did for it, is set by this database alone' USING ERRCODE = '42501';
+    END IF;
     -- 1837: a scanner's posted output, and an upload, are runs this database
     -- opens itself (rpc_scan_push, rpc_scan_upload_open; until 1841 Pental's
     -- webhook too); one a person made, or changed into, would wait for a post
@@ -31143,10 +31964,12 @@ REVOKE ALL ON FUNCTION public._scan_pental_may(text) FROM PUBLIC, anon, authenti
 -- silence about a finding says nothing (reportsDeltas in
 -- api/_scan-providers.js, held equal by verification). A kind this does not
 -- know is taken to, which leaves a fixed finding open rather than telling a
--- client a live one is fixed.
+-- client a live one is fixed. 2205: Greenbone driven through a collector
+-- (greenbone) reads the whole report of the scan it ran, as the other scanners
+-- Pental starts do; Greenbone's posted output (openvas) stays as it was.
 CREATE OR REPLACE FUNCTION public._scan_reports_deltas(p_provider text) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $srd$
-  SELECT COALESCE(p_provider, '') NOT IN ('zap', 'tenable_io', 'nessus', 'tenable_sc', 'qualys', 'rapid7_insightvm', 'acunetix', 'probely', 'wiz');
+  SELECT COALESCE(p_provider, '') NOT IN ('zap', 'tenable_io', 'nessus', 'tenable_sc', 'qualys', 'rapid7_insightvm', 'acunetix', 'probely', 'wiz', 'greenbone');
 $srd$;
 REVOKE ALL ON FUNCTION public._scan_reports_deltas(text) FROM PUBLIC, anon, authenticated;
 
@@ -31196,6 +32019,49 @@ BEGIN
 END $swt$;
 REVOKE ALL ON FUNCTION public._scan_worker_token(text, text, text, text) FROM PUBLIC, anon, authenticated;
 
+-- ── A collector on a machine of the firm's, for every scanner there (2204) ──
+-- [stated] Arian, asked how scanning should be set up: "One command from
+-- Pental (Recommended)": the portal shows one line to paste on the server (the
+-- token in it), which installs the collector as a service that starts again
+-- and updates itself, and one collector serves every scanner on that machine;
+-- for Linux and Windows; set up in guided steps (install it, add the scanners
+-- on that machine and test each, say what each is for and who starts scans).
+-- Until now a collector served one scanner, with a token of that scanner's
+-- own (`scan_providers.inbound_token_hash`), which still works as it did.
+-- A collector here has a name (the machine's, once it has asked), a token
+-- made in the portal and kept as its hash alone (never readable by a person),
+-- and what it said of itself as it last asked. A scanner reached through one
+-- names it (`scan_providers.collector_id`), connection 'collector' and no
+-- token of its own. Only the firm's: a customer's own scanner keeps a
+-- collector of its own on their network.
+CREATE TABLE IF NOT EXISTS public.scan_collectors (
+  id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  name text NOT NULL DEFAULT 'New collector',
+  token_hash text,
+  token_made_at timestamptz,
+  host text,
+  version text,
+  first_seen timestamptz,
+  last_seen timestamptz,
+  is_active boolean NOT NULL DEFAULT true,
+  created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS scan_collectors_token_uq ON public.scan_collectors (token_hash) WHERE token_hash IS NOT NULL;
+ALTER TABLE public.scan_collectors ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scan_collectors_read ON public.scan_collectors;
+CREATE POLICY scan_collectors_read ON public.scan_collectors FOR SELECT
+  USING (public.mfa_is_fresh() AND public.is_staff());
+REVOKE ALL ON public.scan_collectors FROM PUBLIC, anon, authenticated;
+-- What a member of the firm may read of one: everything but its token's hash.
+GRANT SELECT (id, name, token_made_at, host, version, first_seen, last_seen, is_active, created_by, created_at, updated_at)
+  ON public.scan_collectors TO authenticated;
+GRANT ALL ON public.scan_collectors TO service_role;
+ALTER TABLE public.scan_providers ADD COLUMN IF NOT EXISTS collector_id uuid REFERENCES public.scan_collectors(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS scan_providers_collector_idx ON public.scan_providers (collector_id) WHERE collector_id IS NOT NULL;
+GRANT SELECT (collector_id) ON public.scan_providers TO authenticated;
+
 -- Who a token is: a scanner's own collector (the hash kept on a scanner set
 -- to be reached through one), or a firm's server's scan worker. w_holder is
 -- what a run it takes is marked with. A collector's token that has come
@@ -31212,6 +32078,11 @@ BEGIN
     RETURN QUERY SELECT 'worker'::text, NULL::uuid, w.id, 'worker:' || w.id
                    FROM public._scan_workers w WHERE w.token_hash = v_hash LIMIT 1;
   ELSE
+    -- 2204: a machine's collector, for every scanner it reaches (its id as
+    -- w_worker); then a scanner's own, as before.
+    RETURN QUERY SELECT 'box'::text, NULL::uuid, c.id::text, 'box:' || c.id::text
+                   FROM public.scan_collectors c WHERE c.token_hash = v_hash LIMIT 1;
+    IF FOUND THEN RETURN; END IF;
     RETURN QUERY SELECT 'collector'::text, p.id, NULL::text, 'collector:' || p.id::text
                    FROM public.scan_providers p
                   WHERE p.inbound_token_hash = v_hash AND p.connection = 'collector' AND p.token_seen_at IS NULL LIMIT 1;
@@ -31230,7 +32101,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_te
                   (SELECT max(p.agent_last_seen) FROM public.scan_providers p
                     WHERE p.connection = 'collector' AND p.client_id IS NULL AND p.is_active IS NOT FALSE
                       AND p.inbound_token_hash IS NOT NULL AND p.token_seen_at IS NULL AND p.token_from_pental_at IS NULL
-                      AND p.collector_direct_at IS NOT NULL));
+                      AND p.collector_direct_at IS NOT NULL),
+                  -- 2204: and a collector on one of the firm's machines (the firm's own).
+                  (SELECT max(c.last_seen) FROM public.scan_collectors c WHERE c.is_active AND c.token_hash IS NOT NULL));
 $spreadat$;
 REVOKE ALL ON FUNCTION public._scan_push_reader_at() FROM PUBLIC, anon, authenticated;
 
@@ -31438,6 +32311,51 @@ EXCEPTION WHEN OTHERS THEN
 END $sns$;
 REVOKE ALL ON FUNCTION public._scan_notice_send(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 
+-- 2202: A RUN OF A SCAN THAT FAILED OR WAS STOPPED. What waited on it goes
+-- on: for each family of scanner whose runs in this scan have all sent their
+-- results now, the closing pass one of them left waiting (`close_wait`), with
+-- everything they saw, as the last of them would have; and the scan's notice,
+-- with what the others found, where one of them completed and none is still
+-- going (_scan_notify_plan). Under the scan's lock, writing this run's row
+-- alone. What it closed and how many it told.
+CREATE OR REPLACE FUNCTION public._scan_request_settle(p_run_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $sreqset$
+DECLARE v_run record; w record; v_fam text; v_grp uuid[]; v_closed integer := 0; v_told integer := 0; v_done text[] := '{}';
+BEGIN
+  SELECT * INTO v_run FROM public.scan_runs WHERE id = p_run_id;
+  IF v_run.id IS NULL OR v_run.request_id IS NULL OR v_run.status NOT IN ('failed', 'cancelled') THEN
+    RETURN jsonb_build_object('closed', 0, 'told', 0);
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('pental_scan_request:' || v_run.request_id::text));
+  FOR w IN SELECT o.id, COALESCE(o.close_wait ->> 'fam', '') AS fam, NULLIF(o.close_wait ->> 'assess', '')::uuid AS assess
+             FROM public.scan_runs o
+            WHERE o.request_id = v_run.request_id AND o.id <> p_run_id AND o.close_wait IS NOT NULL
+              AND o.status NOT IN ('failed', 'cancelled') AND o.imported_at IS NOT NULL
+            ORDER BY o.created_at, o.id LOOP
+    v_fam := w.fam;
+    CONTINUE WHEN v_fam = '' OR v_fam = ANY (v_done);
+    CONTINUE WHEN EXISTS (SELECT 1 FROM public.scan_runs d WHERE d.request_id = v_run.request_id
+                           AND v_fam = ANY (COALESCE(d.close_done, '{}')));
+    CONTINUE WHEN EXISTS (SELECT 1 FROM public.scan_runs o JOIN public.scan_providers op ON op.id = o.provider_id
+                           WHERE o.request_id = v_run.request_id AND COALESCE(public._pental_scan_family(op.provider), '') = v_fam
+                             AND o.status NOT IN ('failed', 'cancelled') AND o.imported_at IS NULL);
+    SELECT COALESCE(array_agg(o.id), ARRAY[]::uuid[]) INTO v_grp
+      FROM public.scan_runs o JOIN public.scan_providers op ON op.id = o.provider_id
+     WHERE o.request_id = v_run.request_id AND COALESCE(public._pental_scan_family(op.provider), '') = v_fam
+       AND o.status NOT IN ('failed', 'cancelled') AND o.imported_at IS NOT NULL;
+    v_closed := v_closed + public._scan_close_unseen(w.id, v_grp, v_fam, w.assess);
+    v_done := v_done || v_fam;
+  END LOOP;
+  IF array_length(v_done, 1) IS NOT NULL THEN
+    UPDATE public.scan_runs SET close_done = COALESCE(close_done, '{}') || v_done WHERE id = p_run_id;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.scan_runs o WHERE o.request_id = v_run.request_id AND o.id <> p_run_id AND o.status = 'completed') THEN
+    v_told := public._scan_notice_send(p_run_id, NULL);
+  END IF;
+  RETURN jsonb_build_object('closed', v_closed, 'told', v_told);
+END $sreqset$;
+REVOKE ALL ON FUNCTION public._scan_request_settle(uuid) FROM PUBLIC, anon, authenticated;
+
 -- Closing a run the firm's own side was running: closed (with its counts'
 -- line where it has no summary of its own), billed, and announced. Billing
 -- and the notice come last, and neither fails a run that worked.
@@ -31448,6 +32366,10 @@ DECLARE v_run record; v_fin jsonb; v_bill jsonb; v_told integer := 0; v_short te
 BEGIN
   SELECT * INTO v_run FROM public.scan_runs WHERE id = p_run_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Run not found'); END IF;
+  -- 2202: the runs of one scan close one at a time (_scan_import_core).
+  IF v_run.request_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext('pental_scan_request:' || v_run.request_id::text));
+  END IF;
   v_short := COALESCE(NULLIF(left(COALESCE(p_exec_summary, ''), 2000), ''),
                       CASE WHEN p_status = 'completed' THEN public._scan_short_summary(v_run.counts, v_run.hosts_scanned) END);
   v_fin := public._scan_finish_core(p_run_id, p_status, v_short, NULLIF(left(COALESCE(p_summary_html, ''), 400000), ''), p_error);
@@ -31464,6 +32386,13 @@ BEGIN
       RAISE WARNING 'scan billing for %: %', p_run_id, SQLERRM;
     END;
     v_told := public._scan_notice_send(p_run_id, p_notice);
+  ELSIF v_run.request_id IS NOT NULL AND NOT (v_fin ? 'already') THEN
+    -- 2202: a run of a scan that failed: what waited on it goes on.
+    BEGIN
+      v_told := COALESCE((public._scan_request_settle(p_run_id) ->> 'told')::integer, 0);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'scan settle for %: %', p_run_id, SQLERRM;
+    END;
   END IF;
   RETURN jsonb_build_object('ok', true, 'status', p_status, 'billing', COALESCE(v_bill ->> 'outcome', v_bill ->> 'skipped'), 'notified', v_told);
 END $sclose$;
@@ -31553,7 +32482,7 @@ BEGIN
     -- 2072: whether a run's results are grouped into report findings with
     -- AI, and the firm's own instructions for it (Settings, Findings).
     'ai_group', COALESCE(v_s.scan_ai_group, false) AND NOT public._e2e_active(),
-    'ai_group_text', left(COALESCE(to_jsonb(v_s) #>> '{finding_fields,ai_group_text}', ''), 3000),
+    'ai_group_text', left(COALESCE(to_jsonb(v_s) #>> '{finding_fields,ai_group_text}', ''), 20000),   -- 756: the box takes 20,000
     -- 2075: the firm's house style for what its collectors write up.
     'scan_ai_style', (SELECT st.style FROM public.scan_ai_style st WHERE st.id = 1),
     'ai', jsonb_build_object(
@@ -31608,6 +32537,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extens
 DECLARE w record; v_p public.scan_providers; v_sp public.scan_providers; v_s record; v_key text; v_creds jsonb; v_jobs jsonb := '[]'::jsonb;
         v_req record; v_c record; v_t record; v_slots integer; v_held integer; v_free integer; v_other integer := 0; v_other_names text;
         v_lease interval := interval '15 minutes'; v_hash text; v_wait text;
+        v_box public.scan_collectors; v_mine text;   -- 2204: a machine's collector, and the scanners it reaches
 BEGIN
   SELECT * INTO w FROM public._collector_who(p_token);
   IF w.w_kind IS NULL THEN
@@ -31654,6 +32584,21 @@ BEGIN
     IF NOT COALESCE(v_p.is_active, false) THEN
       RETURN jsonb_build_object('ok', true, 'jobs', '[]'::jsonb, 'paused', 'This collector is switched off in Pental');
     END IF;
+  ELSIF w.w_kind = 'box' THEN
+    -- 2204: a machine's collector says it is there, which machine, and which
+    -- version of the collector; named after the machine the first time,
+    -- unless somebody has named it already.
+    UPDATE public.scan_collectors
+       SET name = CASE WHEN first_seen IS NULL AND name = 'New collector' AND NULLIF(btrim(COALESCE(p_host, '')), '') IS NOT NULL
+                       THEN left(btrim(p_host), 120) ELSE name END,
+           first_seen = COALESCE(first_seen, now()), last_seen = now(),
+           host = COALESCE(NULLIF(left(COALESCE(p_host, ''), 120), ''), host),
+           version = COALESCE(NULLIF(left(COALESCE(p_version, ''), 40), ''), version), updated_at = now()
+     WHERE id = w.w_worker::uuid
+     RETURNING * INTO v_box;
+    IF NOT COALESCE(v_box.is_active, false) THEN
+      RETURN jsonb_build_object('ok', true, 'jobs', '[]'::jsonb, 'paused', 'This collector is switched off in Pental');
+    END IF;
   ELSE
     -- Its version is the gateway's or the kit's, given as it took its token.
     UPDATE public._scan_workers SET last_seen = now(), host = COALESCE(NULLIF(left(COALESCE(p_host, ''), 120), ''), host)
@@ -31688,6 +32633,8 @@ BEGIN
     SELECT t.id, t.provider_id FROM public._scan_tests t
      WHERE t.state = 'queued' AND t.created_at > now() - interval '2 minutes'
        AND (CASE WHEN w.w_kind = 'collector' THEN t.provider_id = w.w_provider
+                 WHEN w.w_kind = 'box' THEN t.provider_id IN (SELECT sp.id FROM public.scan_providers sp
+                                                               WHERE sp.collector_id = w.w_worker::uuid AND sp.connection = 'collector' AND sp.client_id IS NULL)
                  ELSE t.provider_id IN (SELECT sp.id FROM public.scan_providers sp WHERE sp.connection = 'direct' AND sp.client_id IS NULL) END)
      ORDER BY t.created_at LIMIT 2 FOR UPDATE OF t SKIP LOCKED
   LOOP
@@ -31717,7 +32664,7 @@ BEGIN
       SELECT p.id, p.run_id, p.provider_id, p.filename, p.body FROM public._scan_pushes p
         JOIN public.scan_runs r ON r.id = p.run_id
        WHERE p.state = 'waiting' AND r.status = 'importing' AND r.claimed_by IS NULL
-         AND (w.w_kind = 'worker' OR (v_p.client_id IS NULL AND v_p.token_from_pental_at IS NULL))
+         AND (w.w_kind IN ('worker', 'box') OR (v_p.client_id IS NULL AND v_p.token_from_pental_at IS NULL))
        ORDER BY p.created_at LIMIT v_free FOR UPDATE OF p, r SKIP LOCKED
     LOOP
       SELECT * INTO v_sp FROM public.scan_providers WHERE id = v_t.provider_id;
@@ -31737,7 +32684,7 @@ BEGIN
   -- firm's model, while nobody has Pental open. Never on a customer's
   -- collector, and only where the firm's database can ask its model.
   IF v_free > 0 AND public._ai_sender() IS NOT NULL
-     AND (w.w_kind = 'worker' OR (v_p.client_id IS NULL AND v_p.token_from_pental_at IS NULL)) THEN
+     AND (w.w_kind IN ('worker', 'box') OR (v_p.client_id IS NULL AND v_p.token_from_pental_at IS NULL)) THEN
     FOR v_t IN
       SELECT r.id, r.name, r.targets FROM public.scan_runs r
        WHERE r.group_state = 'held' AND COALESCE(r.group_on, false) AND r.group_next_at <= now()
@@ -31745,6 +32692,9 @@ BEGIN
          AND NOT public._sgr_customer(r)
          AND (CASE WHEN w.w_kind = 'collector'
                    THEN r.provider_id = w.w_provider OR EXISTS (SELECT 1 FROM public._scan_pushes x WHERE x.run_id = r.id)
+                   WHEN w.w_kind = 'box'
+                   THEN r.provider_id IN (SELECT sp.id FROM public.scan_providers sp WHERE sp.collector_id = w.w_worker::uuid AND sp.connection = 'collector')
+                        OR EXISTS (SELECT 1 FROM public._scan_pushes x WHERE x.run_id = r.id)
                    ELSE r.provider_id IN (SELECT sp.id FROM public.scan_providers sp WHERE sp.connection = 'direct' AND sp.client_id IS NULL)
                         OR EXISTS (SELECT 1 FROM public._scan_pushes x WHERE x.run_id = r.id) END)
        ORDER BY r.group_next_at LIMIT v_free FOR UPDATE OF r SKIP LOCKED
@@ -31767,8 +32717,11 @@ BEGIN
        WHERE s.is_active = true AND s.frequency <> 'manual'
          AND s.next_run_at IS NOT NULL AND s.next_run_at <= now()
          AND (s.billing_plan_id IS NULL OR COALESCE(bp.is_active, false) = true)
+         -- 2089: never for a client that was archived (its schedule waits).
+         AND NOT EXISTS (SELECT 1 FROM public.clients ac WHERE ac.id = s.client_id AND ac.archived_at IS NOT NULL)
          AND NOT public._scan_provider_inbound(sp.provider)
          AND (CASE WHEN w.w_kind = 'collector' THEN s.provider_id = w.w_provider AND (sp.client_id IS NULL OR sp.client_id = s.client_id)
+                   WHEN w.w_kind = 'box' THEN sp.collector_id = w.w_worker::uuid AND sp.connection = 'collector' AND sp.client_id IS NULL AND sp.is_active IS NOT FALSE
                    ELSE sp.connection = 'direct' AND sp.client_id IS NULL AND sp.is_active IS NOT FALSE END)
          AND NOT EXISTS (SELECT 1 FROM public.scan_runs r WHERE r.schedule_id = s.id
                           AND r.status = ANY (ARRAY['queued','starting','running','importing']))
@@ -31790,6 +32743,11 @@ BEGIN
          AND NOT EXISTS (SELECT 1 FROM public._scan_pushes p WHERE p.run_id = r.id)
          AND (CASE WHEN w.w_kind = 'collector'
                    THEN r.provider_id = w.w_provider AND (v_p.client_id IS NULL OR v_p.client_id = r.client_id)
+                   -- 2204: a machine's collector, every scanner it reaches that is called at all.
+                   WHEN w.w_kind = 'box'
+                   THEN r.provider_id IN (SELECT sp.id FROM public.scan_providers sp
+                                           WHERE sp.collector_id = w.w_worker::uuid AND sp.connection = 'collector' AND sp.client_id IS NULL
+                                             AND sp.is_active IS NOT FALSE AND NOT public._scan_provider_inbound(sp.provider))
                    ELSE r.provider_id IN (SELECT sp.id FROM public.scan_providers sp
                                            WHERE sp.connection = 'direct' AND sp.client_id IS NULL AND sp.is_active IS NOT FALSE
                                              AND NOT public._scan_provider_inbound(sp.provider)) END)
@@ -31846,6 +32804,27 @@ BEGIN
     RETURN jsonb_build_object('ok', true, 'jobs', '[]'::jsonb, 'paused', v_wait);
   END IF;
 
+  -- 2204: a machine's collector is told which scanners it reaches, and what
+  -- waits for the firm's others.
+  IF w.w_kind = 'box' THEN
+    SELECT string_agg(COALESCE(NULLIF(btrim(sp.name), ''), 'an unnamed scanner'), ', ' ORDER BY sp.name) INTO v_mine
+      FROM public.scan_providers sp WHERE sp.collector_id = w.w_worker::uuid AND sp.connection = 'collector';
+    SELECT count(*), string_agg(DISTINCT CASE
+             WHEN p.id IS NULL THEN 'a scanner that no longer exists (' || left(r.provider_id::text, 8) || ')'
+             WHEN COALESCE(btrim(p.name), '') = '' THEN 'an unnamed scanner (' || left(p.id::text, 8) || ')'
+             ELSE p.name END, ', ')
+      INTO v_other, v_other_names
+      FROM public.scan_runs r LEFT JOIN public.scan_providers p ON p.id = r.provider_id
+     WHERE r.status = 'queued' AND p.collector_id IS DISTINCT FROM w.w_worker::uuid;
+    RETURN jsonb_build_object('ok', true, 'jobs', '[]'::jsonb, 'collector', v_box.name, 'scanner_base', '',
+      'idle', CASE
+        WHEN v_held > 0 THEN 'Running ' || v_held || ' scan' || CASE WHEN v_held = 1 THEN '' ELSE 's' END || '.'
+        WHEN v_mine IS NULL THEN 'Connected. No scanner is set up on this machine yet: add one in Settings, Scans.'
+        WHEN COALESCE(v_other, 0) > 0 THEN 'Nothing queued for the scanners on this machine (' || v_mine || '), but ' || v_other
+          || ' run(s) are waiting for: ' || COALESCE(v_other_names, 'another scanner') || '.'
+        ELSE 'Nothing queued for the scanners on this machine (' || v_mine || '). Waiting for somebody to start a scan.' END,
+      'heartbeat_seconds', 300);
+  END IF;
   -- What is queued for the firm's other scanners is said to the firm's own
   -- collectors only: their names are the firm's, often its customers'.
   IF w.w_kind = 'collector' AND v_p.client_id IS NULL THEN
@@ -31922,6 +32901,11 @@ BEGIN
     auth_logins = CASE WHEN jsonb_typeof(p -> 'auth_logins') = 'number' THEN LEAST(GREATEST((p ->> 'auth_logins')::numeric, 0), 1000000)::integer ELSE auth_logins END,
     external_id = CASE WHEN COALESCE(p ->> 'external_id', '') <> '' THEN left(p ->> 'external_id', 200) ELSE external_id END,
     hosts_scanned = CASE WHEN jsonb_typeof(p -> 'hosts_scanned') = 'number' THEN LEAST(GREATEST((p ->> 'hosts_scanned')::numeric, 0), 10000000)::integer ELSE hosts_scanned END,
+    -- 2199: how many it has found so far, where its results wait for a
+    -- browser (rpc_collector_results); the import's own counts replace it.
+    counts = CASE WHEN jsonb_typeof(p -> 'found') = 'number' AND imported_at IS NULL
+                  THEN COALESCE(counts, '{}'::jsonb) || jsonb_build_object('so_far', LEAST(GREATEST((p ->> 'found')::numeric, 0), 1000000)::integer)
+                  ELSE counts END,
     updated_at = now()
    WHERE id = p_run_id;
   RETURN jsonb_build_object('ok', true);
@@ -31951,6 +32935,21 @@ BEGIN
   -- the firm's browsers to open the portal (rpc_e2e_scan_drain).
   IF public._e2e_active() AND (EXISTS (SELECT 1 FROM public._e2e_scan_queue q WHERE q.run_id = p_run_id)
                                OR public._e2e_scan_sealed(r.client_id, p_run_id, NULL)) THEN
+    -- 2199: RESULTS SO FAR ARE NOT KEPT TO BE READ. [stated] Arian, 30
+    -- November 2026: "whenever doing scanner based stuff it suddenly breaks
+    -- everything", with his database's disk budget running out. A collector
+    -- sends what it has found every twenty seconds while a scan runs, all of
+    -- it each time, and its last send carries everything once more; kept here,
+    -- one long scan left hundreds of batches (a quarter of a megabyte of
+    -- evidence a result) for the firm's next browser, which read them in one
+    -- go, ran past its time and tried again every minute in every open tab.
+    -- Results so far are only for watching a scan, and nothing here can show
+    -- them before a browser opens them, so the collector is told to stop
+    -- sending them (`partial_skipped`) and the run counts them instead
+    -- (rpc_collector_progress, `found`). The last send is kept, as before.
+    IF COALESCE(p_partial, false) THEN
+      RETURN jsonb_build_object('ok', true, 'deferred', true, 'partial_skipped', true);
+    END IF;
     RETURN public._e2e_scan_wait(r, 'results', jsonb_build_object('results', p_results,
              'final', COALESCE(p_final, false) AND NOT COALESCE(p_partial, false),
              'full', CASE WHEN r.trigger_source = 'webhook' THEN true ELSE NOT public._scan_reports_deltas(COALESCE(v_kind, r.provider)) END));
@@ -32092,10 +33091,19 @@ GRANT EXECUTE ON FUNCTION public.rpc_collector_rotate(text, text) TO anon, servi
 -- Whether a token is this database's collector token now, and nothing more:
 -- for a collector that replaced its token and did not hear the answer, to
 -- learn which of the two counts without asking with the old one again.
+-- 2204: and a machine's collector's, with when it last asked (`seen`, which
+-- the one-line install waits on to say it is connected) and whether it is
+-- switched on (`active`).
 CREATE OR REPLACE FUNCTION public.rpc_collector_check(p_token text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $cchk$
+DECLARE w record; v_c public.scan_collectors;
 BEGIN
-  RETURN jsonb_build_object('ok', EXISTS (SELECT 1 FROM public._collector_who(p_token) w WHERE w.w_kind = 'collector'));
+  SELECT * INTO w FROM public._collector_who(p_token);
+  IF w.w_kind = 'box' THEN
+    SELECT * INTO v_c FROM public.scan_collectors WHERE id = w.w_worker::uuid;
+    RETURN jsonb_build_object('ok', true, 'seen', v_c.last_seen, 'active', v_c.is_active);
+  END IF;
+  RETURN jsonb_build_object('ok', w.w_kind IS NOT DISTINCT FROM 'collector');
 END $cchk$;
 REVOKE ALL ON FUNCTION public.rpc_collector_check(text) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_collector_check(text) TO anon, service_role;
@@ -32207,6 +33215,131 @@ END $scap$;
 REVOKE ALL ON FUNCTION public.rpc_scan_capability() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_scan_capability() TO authenticated;
 
+-- ── The firm's machines' collectors, from the portal (2204) ────────────────
+-- Made, renamed, switched on or off, and given a new token (which ends the
+-- one it had: the machine is pasted the new line) by the firm's administrator
+-- with a fresh second factor; the token made in their browser and kept here
+-- as its hash alone, as a scanner's own collector's is. { success, id } or
+-- { error }.
+DROP TRIGGER IF EXISTS tr_scan_collectors_author ON public.scan_collectors;
+CREATE TRIGGER tr_scan_collectors_author
+  BEFORE INSERT OR UPDATE ON public.scan_collectors
+  FOR EACH ROW EXECUTE FUNCTION public._force_row_author('created_by');
+CREATE OR REPLACE FUNCTION public.rpc_scan_collector_save(p_id uuid DEFAULT NULL, p_name text DEFAULT NULL, p_token text DEFAULT NULL, p_is_active boolean DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $scsave$
+DECLARE v_id uuid; v_hash text; v_name text := NULLIF(left(btrim(COALESCE(p_name, '')), 120), '');
+BEGIN
+  IF public.current_user_role() IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can set up collectors'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Verify your second factor before setting up a collector'); END IF;
+  IF p_token IS NOT NULL THEN
+    IF p_token !~ '^pcol_[0-9a-f]{8}_[0-9a-f]{56}$' THEN RETURN jsonb_build_object('error', 'That is not a collector token.'); END IF;
+    v_hash := encode(extensions.digest(p_token, 'sha256'), 'hex');
+    IF EXISTS (SELECT 1 FROM public.scan_collectors WHERE token_hash = v_hash)
+       OR EXISTS (SELECT 1 FROM public.scan_providers WHERE inbound_token_hash = v_hash OR token_prev_hash = v_hash) THEN
+      RETURN jsonb_build_object('error', 'That token is in use already.');
+    END IF;
+  END IF;
+  IF p_id IS NULL THEN
+    IF v_hash IS NULL THEN RETURN jsonb_build_object('error', 'A new collector needs its token.'); END IF;
+    INSERT INTO public.scan_collectors (name, token_hash, token_made_at, is_active)
+    VALUES (COALESCE(v_name, 'New collector'), v_hash, now(), COALESCE(p_is_active, true)) RETURNING id INTO v_id;
+  ELSE
+    UPDATE public.scan_collectors SET
+      name = COALESCE(v_name, name),
+      token_hash = COALESCE(v_hash, token_hash),
+      token_made_at = CASE WHEN v_hash IS NOT NULL THEN now() ELSE token_made_at END,
+      -- A new token: the machine checks in afresh with it.
+      first_seen = CASE WHEN v_hash IS NOT NULL THEN NULL ELSE first_seen END,
+      last_seen = CASE WHEN v_hash IS NOT NULL THEN NULL ELSE last_seen END,
+      is_active = COALESCE(p_is_active, is_active),
+      updated_at = now()
+     WHERE id = p_id RETURNING id INTO v_id;
+    IF v_id IS NULL THEN RETURN jsonb_build_object('error', 'That collector is not here'); END IF;
+  END IF;
+  RETURN jsonb_build_object('success', true, 'id', v_id);
+END $scsave$;
+REVOKE ALL ON FUNCTION public.rpc_scan_collector_save(uuid, text, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_scan_collector_save(uuid, text, text, boolean) TO authenticated, service_role;
+
+-- Removed: its token ends with it, and its scanners are left reached by no
+-- collector (they say so, and wait for another). { success, scanners } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_scan_collector_delete(p_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $scdel$
+DECLARE v_n integer;
+BEGIN
+  IF public.current_user_role() IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can remove a collector'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Verify your second factor first'); END IF;
+  SELECT count(*) INTO v_n FROM public.scan_providers WHERE collector_id = p_id;
+  DELETE FROM public.scan_collectors WHERE id = p_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That collector is not here'); END IF;
+  RETURN jsonb_build_object('success', true, 'scanners', v_n);
+END $scdel$;
+REVOKE ALL ON FUNCTION public.rpc_scan_collector_delete(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_scan_collector_delete(uuid) TO authenticated, service_role;
+
+-- A scanner reached through a machine's collector (or through none, p_collector_id
+-- NULL). The firm's own scanners only, and only one that is called (a scanner that
+-- only posts its output has nothing to call). As 1837 has it, a change of how a
+-- scanner is reached ends the token it had (token_cleared says so).
+CREATE OR REPLACE FUNCTION public.rpc_scan_collector_attach(p_provider_id uuid, p_collector_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $scatt$
+DECLARE v_p public.scan_providers; v_had boolean;
+BEGIN
+  IF public.current_user_role() IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can change scanner connections'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Verify your second factor before changing scanner connections'); END IF;
+  SELECT * INTO v_p FROM public.scan_providers WHERE id = p_provider_id FOR UPDATE;
+  IF v_p.id IS NULL THEN RETURN jsonb_build_object('error', 'That scanner is not here'); END IF;
+  IF p_collector_id IS NOT NULL THEN
+    IF v_p.client_id IS NOT NULL THEN
+      RETURN jsonb_build_object('error', 'A customer''s own scanner keeps a collector of its own, on their network.');
+    END IF;
+    IF public._scan_provider_inbound(v_p.provider) THEN
+      RETURN jsonb_build_object('error', 'This scanner posts its output to your database, so no collector calls it.');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.scan_collectors WHERE id = p_collector_id) THEN
+      RETURN jsonb_build_object('error', 'That collector is not here');
+    END IF;
+  END IF;
+  v_had := v_p.inbound_token_hash IS NOT NULL AND p_collector_id IS NOT NULL;
+  UPDATE public.scan_providers SET
+    collector_id = p_collector_id,
+    connection = CASE WHEN p_collector_id IS NOT NULL THEN 'collector' ELSE connection END,
+    inbound_token_hash = CASE WHEN p_collector_id IS NOT NULL THEN NULL ELSE inbound_token_hash END,
+    token_seen_at = CASE WHEN p_collector_id IS NOT NULL THEN NULL ELSE token_seen_at END,
+    token_prev_hash = CASE WHEN p_collector_id IS NOT NULL THEN NULL ELSE token_prev_hash END,
+    token_conflict_at = CASE WHEN p_collector_id IS NOT NULL THEN NULL ELSE token_conflict_at END,
+    token_from_pental_at = CASE WHEN p_collector_id IS NOT NULL THEN NULL ELSE token_from_pental_at END,
+    updated_at = now()
+   WHERE id = p_provider_id;
+  RETURN jsonb_build_object('success', true, 'token_cleared', v_had);
+END $scatt$;
+REVOKE ALL ON FUNCTION public.rpc_scan_collector_attach(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_scan_collector_attach(uuid, uuid) TO authenticated, service_role;
+
+-- What the portal shows of them: each collector, whether it is online (heard
+-- from in the last two minutes, by this database's clock, `now` beside it),
+-- and the scanners it reaches with how each last tested. The firm's team.
+CREATE OR REPLACE FUNCTION public.rpc_scan_collectors()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $scls$
+BEGIN
+  IF auth.uid() IS NULL OR public.current_user_role() NOT IN ('admin', 'senior', 'standard') THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Only your firm''s team can see its collectors');
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'now', now(), 'collectors', COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', c.id, 'name', c.name, 'host', c.host, 'version', c.version, 'first_seen', c.first_seen, 'last_seen', c.last_seen,
+      'is_active', c.is_active, 'token_made_at', c.token_made_at, 'created_at', c.created_at,
+      'online', c.is_active AND c.last_seen > now() - interval '2 minutes',
+      'scanners', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'provider', p.provider, 'is_active', p.is_active,
+                                                                'verified_at', p.verified_at, 'last_error', p.last_error, 'last_error_at', p.last_error_at)
+                                             ORDER BY p.name)
+                              FROM public.scan_providers p WHERE p.collector_id = c.id), '[]'::jsonb))
+      ORDER BY c.created_at)
+      FROM public.scan_collectors c), '[]'::jsonb));
+END $scls$;
+REVOKE ALL ON FUNCTION public.rpc_scan_collectors() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_scan_collectors() TO authenticated, service_role;
+
 -- What is due, queued now: the firm's own staff, with a fresh second factor
 -- (the portal's "run what is due", which asked through Pental's server).
 CREATE OR REPLACE FUNCTION public.rpc_scan_run_due_now() RETURNS jsonb
@@ -32264,6 +33397,13 @@ DECLARE v_p public.scan_providers; v_w record;
 BEGIN
   SELECT * INTO v_p FROM public.scan_providers WHERE id = p_provider;
   IF v_p.id IS NULL THEN RETURN jsonb_build_object('runner', NULL); END IF;
+  -- 2204: reached through a machine's collector: that collector, heard from in
+  -- the last two minutes and switched on.
+  IF v_p.connection = 'collector' AND v_p.collector_id IS NOT NULL THEN
+    SELECT id, name, last_seen, is_active INTO v_w FROM public.scan_collectors WHERE id = v_p.collector_id;
+    RETURN jsonb_build_object('runner', CASE WHEN v_w.is_active AND v_w.last_seen > now() - interval '2 minutes' THEN 'collector' END,
+                              'seen', v_w.last_seen, 'direct', true, 'box', v_w.id, 'box_name', v_w.name, 'box_on', COALESCE(v_w.is_active, false));
+  END IF;
   IF v_p.connection = 'collector' THEN
     RETURN jsonb_build_object('runner', CASE WHEN v_p.agent_last_seen > now() - interval '2 minutes' AND v_p.collector_direct_at IS NOT NULL THEN 'collector' END,
                               'seen', v_p.agent_last_seen, 'direct', v_p.collector_direct_at IS NOT NULL);
@@ -32300,7 +33440,13 @@ BEGIN
       -- 1841: a collector from before 1837 asked Pental for its work (it was
       -- heard from, never here), and Pental gives it none now: it is
       -- replaced, not moved. One never heard from at all is started.
-      'error', CASE WHEN v_p.connection = 'collector' AND v_p.collector_direct_at IS NULL AND v_p.agent_last_seen IS NOT NULL
+      'error', CASE WHEN v_p.connection = 'collector' AND v_p.collector_id IS NOT NULL AND NOT COALESCE((v_r ->> 'box_on')::boolean, false)
+                    THEN 'The collector this scanner is reached through (' || COALESCE(v_r ->> 'box_name', 'its machine') || ') is switched off in Settings, Scans. Switch it on, then test again.'
+                    WHEN v_p.connection = 'collector' AND v_p.collector_id IS NOT NULL AND v_r ->> 'seen' IS NULL
+                    THEN 'The collector on ' || COALESCE(v_r ->> 'box_name', 'its machine') || ' has not checked in yet. Paste its install line on that machine, then test again.'
+                    WHEN v_p.connection = 'collector' AND v_p.collector_id IS NOT NULL
+                    THEN 'The collector on ' || COALESCE(v_r ->> 'box_name', 'its machine') || ' has not asked for work in the last two minutes. Check it is running there, then test again.'
+                    WHEN v_p.connection = 'collector' AND v_p.collector_direct_at IS NULL AND v_p.agent_last_seen IS NOT NULL
                     THEN 'This scanner''s collector is from before Pental moved scanning to your own database, so it gets no work now. Download the collector again from Settings, Scans, and run it in place of the old one.'
                     WHEN v_p.connection = 'collector' AND v_p.collector_direct_at IS NULL
                     THEN 'This scanner''s collector has not asked your database for work yet. Start it with its token, then test again.'
@@ -45108,8 +46254,15 @@ BEGIN
       -- The upload address comes back in the answer's Location header; the
       -- browser that sends the file is named as its origin, so the address
       -- answers that page (and only a page there).
+      -- 2201: begun with its size where that is the size sent. A browser
+      -- sends a firm's file as it opens it, and where the firm's work is
+      -- encrypted end to end the size kept is the sealed file's, not the
+      -- one sent: Drive refused every upload ("The size differs from the one
+      -- the session was begun with"). There the session is begun without
+      -- one, and what arrived is checked against the size the browser says
+      -- it sent (_docs_uploaded).
       h := h || jsonb_build_object('Content-Type', 'application/json; charset=UTF-8', 'X-Upload-Content-Type', 'application/octet-stream')
-             || CASE WHEN it.size IS NOT NULL THEN jsonb_build_object('X-Upload-Content-Length', it.size::text) ELSE '{}'::jsonb END
+             || CASE WHEN it.size IS NOT NULL AND NOT (COALESCE(it.origin, '') <> '' AND public._e2e_active()) THEN jsonb_build_object('X-Upload-Content-Length', it.size::text) ELSE '{}'::jsonb END
              || CASE WHEN COALESCE(it.origin, '') <> '' THEN jsonb_build_object('Origin', it.origin) ELSE '{}'::jsonb END;
       IF COALESCE(s ->> 'remote', '') <> '' THEN
         RETURN jsonb_build_object('method', 'POST', 'url', public._net_endpoint('drive_upload') || '/files/' || public._tk_uri(s ->> 'remote')
@@ -49319,11 +50472,12 @@ BEGIN
   SELECT a.id, a.client_id, c.name, a.name, a.type, a.status, a.qa_status, a.job_code::text,
          a.start_date, a.end_date, a.lead_id, lp.name, a.contractor_team_id, a.test_days,
          a.scope, CASE WHEN jsonb_typeof(a.phases) = 'array' THEN a.phases ELSE NULL END,
-         (SELECT count(*)::integer FROM public.findings f WHERE f.assessment_id = a.id AND f.archived_at IS NULL),
-         (SELECT count(*)::integer FROM public.findings f WHERE f.assessment_id = a.id AND f.archived_at IS NULL AND f.status = 'open'),
+         (SELECT count(*)::integer FROM public._read_findings() f WHERE f.assessment_id = a.id AND f.archived_at IS NULL),
+         (SELECT count(*)::integer FROM public._read_findings() f WHERE f.assessment_id = a.id AND f.archived_at IS NULL AND f.status = 'open'),
          a.delivered_at, a.archived_at, a.created_at, a.updated_at,
          COALESCE(to_timestamp(a.row_version / 1000000.0), a.updated_at, a.created_at), a.row_version
-    FROM public.assessments a
+    -- 2115: as its caller may read it (a client's key: assessments_client).
+    FROM public._read_assessments() a
     LEFT JOIN public.clients c ON c.id = a.client_id
     LEFT JOIN public.profiles lp ON lp.id = a.lead_id
    WHERE (p_client_id IS NULL OR a.client_id = p_client_id)
@@ -49359,8 +50513,8 @@ BEGIN
          COALESCE(f.is_draft, false), COALESCE(f.client_visible, false), COALESCE(f.retest_requested, false), f.retest_status,
          f.retest_requested_at, f.retest_completed_at, f.archived_at, f.created_at, f.updated_at,
          COALESCE(to_timestamp(f.row_version / 1000000.0), f.updated_at, f.created_at), f.row_version
-    FROM public.findings f
-    LEFT JOIN public.assessments a ON a.id = f.assessment_id
+    FROM public._read_findings() f   -- 2115
+    LEFT JOIN public._read_assessments() a ON a.id = f.assessment_id
    WHERE (p_engagement_id IS NULL OR f.assessment_id = p_engagement_id)
      AND (p_client_id IS NULL OR COALESCE(f.client_id, a.client_id) = p_client_id)
      AND (p_status IS NULL OR f.status = p_status)
@@ -49485,7 +50639,7 @@ BEGIN
   IF v_st NOT IN ('open', 'remediated', 'part_remediated', 'accepted') THEN
     PERFORM public._api_refuse('bad_request', 'p_status is one of open, remediated, part_remediated, accepted.');
   END IF;
-  SELECT f.id, f.status, f.row_version INTO cur FROM public.findings f WHERE f.id = p_finding_id;
+  SELECT f.id, f.status, f.row_version INTO cur FROM public._read_findings() f WHERE f.id = p_finding_id;   -- 2115
   IF cur.id IS NULL THEN PERFORM public._api_refuse('not_found'); END IF;
   IF p_row_version IS NOT NULL AND cur.row_version IS DISTINCT FROM p_row_version THEN PERFORM public._api_refuse('changed'); END IF;
   IF cur.status = v_st THEN
@@ -49500,7 +50654,7 @@ BEGIN
     PERFORM public._api_refuse('not_allowed', SQLERRM);
   END;
   IF NOT FOUND THEN
-    IF (SELECT f.row_version FROM public.findings f WHERE f.id = p_finding_id) IS DISTINCT FROM cur.row_version THEN PERFORM public._api_refuse('changed'); END IF;
+    IF (SELECT f.row_version FROM public._read_findings() f WHERE f.id = p_finding_id) IS DISTINCT FROM cur.row_version THEN PERFORM public._api_refuse('changed'); END IF;
     PERFORM public._api_refuse('not_allowed');
   END IF;
   RETURN QUERY SELECT p_finding_id, v_st, true, to_timestamp(v_rv / 1000000.0), v_rv;
@@ -49515,7 +50669,7 @@ LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = public, pg_catalog,
 DECLARE cur record; v_out jsonb;
 BEGIN
   PERFORM public._api_need_write('finding_request_retest', p_finding_id);
-  SELECT f.id, f.status, f.retest_status, f.retest_requested, f.retest_requested_at INTO cur FROM public.findings f WHERE f.id = p_finding_id;
+  SELECT f.id, f.status, f.retest_status, f.retest_requested, f.retest_requested_at INTO cur FROM public._read_findings() f WHERE f.id = p_finding_id;   -- 2115
   IF cur.id IS NULL THEN PERFORM public._api_refuse('not_found'); END IF;
   IF cur.retest_status = 'requested' THEN
     RETURN QUERY SELECT cur.id, cur.retest_status, cur.retest_requested_at, true;
@@ -49531,7 +50685,7 @@ BEGIN
     PERFORM public._api_refuse(CASE WHEN v_out ->> 'error' = 'Finding not found' THEN 'not_found' ELSE 'not_allowed' END, v_out ->> 'error');
   END IF;
   RETURN QUERY SELECT f.id, f.retest_status, f.retest_requested_at, COALESCE(v_out ->> 'message', '') = 'Already requested'
-    FROM public.findings f WHERE f.id = p_finding_id;
+    FROM public._read_findings() f WHERE f.id = p_finding_id;
 END $apiretest$;
 
 -- A comment on an engagement, or a reply to one. Plain text, shown as it is
@@ -49546,7 +50700,7 @@ DECLARE c record; v_text text := btrim(COALESCE(p_content, '')); v_vis boolean; 
 BEGIN
   PERFORM public._api_need_write('comment_add', p_engagement_id);
   IF v_text = '' OR length(v_text) > 10000 THEN PERFORM public._api_refuse('bad_request', 'p_content is the comment''s text, up to 10,000 characters.'); END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.assessments a WHERE a.id = p_engagement_id) THEN PERFORM public._api_refuse('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public._read_assessments() a WHERE a.id = p_engagement_id) THEN PERFORM public._api_refuse('not_found'); END IF;   -- 2115
   IF p_parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.assessment_comments cm WHERE cm.id = p_parent_id AND cm.assessment_id = p_engagement_id) THEN
     PERFORM public._api_refuse('not_found', 'No comment with that p_parent_id on this engagement.');
   END IF;
@@ -49701,7 +50855,7 @@ DECLARE cur record; v_name text; v_lead text; v_new_lead uuid; v_start date; v_e
   v_rt text := NULLIF(btrim(COALESCE(p_report_template, '')), '');
 BEGIN
   PERFORM public._api_need_write('engagement_update', p_engagement_id);
-  SELECT a.id, a.row_version, a.updated_at, a.start_date, a.end_date, a.lead_id, a.report_template INTO cur FROM public.assessments a WHERE a.id = p_engagement_id;
+  SELECT a.id, a.row_version, a.updated_at, a.start_date, a.end_date, a.lead_id, a.report_template INTO cur FROM public._read_assessments() a WHERE a.id = p_engagement_id;   -- 2115
   IF cur.id IS NULL THEN PERFORM public._api_refuse('not_found'); END IF;
   IF p_row_version IS NOT NULL AND cur.row_version IS DISTINCT FROM p_row_version THEN PERFORM public._api_refuse('changed'); END IF;
   IF p_name IS NOT NULL THEN
@@ -49743,7 +50897,7 @@ BEGIN
     PERFORM public._api_refuse('not_allowed', SQLERRM);
   END;
   IF NOT FOUND THEN
-    IF (SELECT a.row_version FROM public.assessments a WHERE a.id = p_engagement_id) IS DISTINCT FROM cur.row_version THEN PERFORM public._api_refuse('changed'); END IF;
+    IF (SELECT a.row_version FROM public._read_assessments() a WHERE a.id = p_engagement_id) IS DISTINCT FROM cur.row_version THEN PERFORM public._api_refuse('changed'); END IF;
     PERFORM public._api_refuse('not_allowed');
   END IF;
   IF v_lead IS NOT NULL THEN PERFORM public._api_timeline(p_engagement_id, 'Lead tester assigned: ' || v_lead, p_lead_id); END IF;
@@ -49823,6 +50977,32 @@ GRANT EXECUTE ON FUNCTION public._report_template_exists(text) TO authenticated,
 -- open. Findings resolved before this column existed have no date here; the
 -- portal takes their retest's completion, or their last change, instead.
 ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+-- 2107: A FINDING CAN BE LEFT OUT OF THE REPORT. [stated] Arian, 25 November
+-- 2026: "i also want an option to remove findings from appearing from the
+-- report as well". In the report unless switched off; off, neither the Word
+-- report nor the PDF prints it or counts it, and the portal keeps it. Client
+-- Visible is its own switch.
+ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS in_report boolean NOT NULL DEFAULT true;
+-- 2200: DRAFT AND IN REPORT ARE ONE SWITCH. [stated] Arian, 30 November 2026:
+-- "isnt in report toggle redundant? if its draft its not in reprot"; asked,
+-- "Merge into one switch". A finding is left out of the report while it is a
+-- draft, and only then. One left out before this is a draft from now on, so it
+-- stays out; and a page from before this update that leaves one out makes it a
+-- draft. The column stays for those pages, and is always true from here.
+UPDATE public.findings SET is_draft = true, in_report = true WHERE in_report = false;
+CREATE OR REPLACE FUNCTION public._tg_finding_in_report_draft() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $firdraft$
+BEGIN
+  IF NEW.in_report IS NOT DISTINCT FROM false THEN
+    NEW.is_draft := true;
+    NEW.in_report := true;
+  END IF;
+  RETURN NEW;
+END $firdraft$;
+REVOKE ALL ON FUNCTION public._tg_finding_in_report_draft() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS finding_in_report_draft ON public.findings;
+CREATE TRIGGER finding_in_report_draft BEFORE INSERT OR UPDATE OF in_report ON public.findings
+  FOR EACH ROW EXECUTE FUNCTION public._tg_finding_in_report_draft();
 CREATE OR REPLACE FUNCTION public._tg_finding_resolved_at()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path = public, pg_catalog, pg_temp AS $fra$
@@ -49852,6 +51032,8 @@ CREATE TRIGGER tr_finding_resolved_at BEFORE INSERT OR UPDATE OF status, resolve
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS assets_enabled boolean;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS posture_enabled boolean;
 ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS posture_config jsonb;
+-- (2106: the issue trackers' switch, `trackers_enabled`, is added with the
+-- trackers themselves, where the database's ticket work can ask it.)
 
 -- THE ASSET INVENTORY. One row per thing a client owns that can be tested or
 -- found to be at fault: a host, an address, a range, a domain (a wildcard such
@@ -50219,6 +51401,52 @@ $eekid$;
 GRANT EXECUTE ON FUNCTION public._e2e_sealed_json(jsonb) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public._e2e_sealed_text(text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public._e2e_kid(text) TO authenticated, service_role;
+-- 2115: TWO OF AN ENGAGEMENT'S COLUMNS ARE SEALED BY PART, so the database
+-- can hand a client some of what is in them and keep the rest back
+-- (_client_mask_sections, _client_mask_appendices): `summary_sections` an
+-- object whose every value is a seal (its keys were never words: a section's
+-- id, `es:` or `rs:` and a phase), `appendices` a list whose every item is a
+-- seal. One seal over the whole of either, as a page from before this update
+-- writes it, still holds no words in the clear and is taken as it was; an
+-- administrator's or a senior's browser on this update seals it again by part
+-- (rpc_e2e_plain_rows with p_parts).
+CREATE OR REPLACE FUNCTION public._e2e_sealed_parts(p_col text, v jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $eesp$
+  SELECT CASE
+    WHEN p_col = 'summary_sections' THEN COALESCE(jsonb_typeof(v) = 'object' AND v <> '{}'::jsonb
+         AND NOT EXISTS (SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(v) = 'object' THEN v ELSE '{}'::jsonb END) e
+                          WHERE NOT public._e2e_sealed_json(e.value)), false)
+    WHEN p_col = 'appendices' THEN COALESCE(jsonb_typeof(v) = 'array' AND v <> '[]'::jsonb
+         AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v) = 'array' THEN v ELSE '[]'::jsonb END) e(x)
+                          WHERE jsonb_typeof(e.x) IS DISTINCT FROM 'string' OR btrim(e.x #>> '{}') = '' OR NOT public._e2e_sealed_json(e.x)), false)
+    ELSE false END;
+$eesp$;
+-- No words in the clear: empty, one seal over all of it, or sealed by part.
+CREATE OR REPLACE FUNCTION public._e2e_parts_ok(p_col text, v jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $eepok$
+  SELECT public._e2e_sealed_json(v) OR public._e2e_sealed_parts(p_col, v);
+$eepok$;
+-- Still to be sealed by part: words in the clear, or one seal over all of it.
+CREATE OR REPLACE FUNCTION public._e2e_parts_due(p_col text, v jsonb) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $eepdue$
+  SELECT NOT (v IS NULL OR v = 'null'::jsonb OR v = '[]'::jsonb OR v = '{}'::jsonb
+              OR (jsonb_typeof(v) = 'string' AND btrim(v #>> '{}') = '')
+              OR public._e2e_sealed_parts(p_col, v));
+$eepdue$;
+-- Whether a column of a row still has to be sealed, as SQL over the row `t`
+-- (rpc_e2e_plain_rows, rpc_e2e_plain_count). `p_parts`: asked by a browser
+-- that seals the two columns by part.
+CREATE OR REPLACE FUNCTION public._e2e_plain_expr(p_table text, p_col text, p_parts boolean) RETURNS text
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $eepx$
+  SELECT CASE WHEN p_table = 'assessments' AND p_col IN ('summary_sections', 'appendices')
+              THEN CASE WHEN COALESCE(p_parts, false) THEN format('public._e2e_parts_due(%L, to_jsonb(t.%I))', p_col, p_col)
+                        ELSE format('NOT public._e2e_parts_ok(%L, to_jsonb(t.%I))', p_col, p_col) END
+              ELSE format('NOT public._e2e_sealed_json(to_jsonb(t.%I))', p_col) END;
+$eepx$;
+GRANT EXECUTE ON FUNCTION public._e2e_sealed_parts(text, jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._e2e_parts_ok(text, jsonb) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._e2e_parts_due(text, jsonb) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public._e2e_plain_expr(text, text, boolean) FROM PUBLIC, anon, authenticated;
 
 -- ── The state ──────────────────────────────────────────────────────────────
 -- One row. `activated_at`: the moment the firm's work began to be sealed;
@@ -50543,6 +51771,10 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     'pdf_templates', 'loa_signatory_name', 'loa_signatory_title', 'loa_signature_data',
     'filename_templates', 'mfa_methods_allowed', 'mfa_methods_required', 'notify_reply_to_email',
     'final_pdf_names', 'self_scan_enabled', 'self_scan_who', 'self_scan_target_policy',
+    -- 2202: whether the firm has scanning at all, which a client's Scans is
+    -- opened by (the module is off by its own default, so without it no
+    -- client could reach Scans however the firm had set it).
+    'scanning_enabled',
     'self_scan_require_auth', 'self_scan_auth_when', 'self_scan_auth_text', 'self_scan_frequencies',
     'self_scan_lands', 'self_scan_billing', 'self_scan_price_pence', 'self_scan_price_daily_pence',
     'self_scan_price_weekly_pence', 'self_scan_price_monthly_pence', 'self_scan_price_annual_pence',
@@ -50553,7 +51785,9 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     -- fields, sections and templates (read alone, 1999), the checklist switch,
     -- and the version the portal's copy reads changes by (1705).
     'public_ip', 'finding_fields', 'summary_fields', 'summary_sections', 'report_templates',
-    'enable_checklists_runbooks', 'row_version'
+    'enable_checklists_runbooks', 'row_version',
+    -- 2106: whether the firm's clients send findings to their trackers
+    'trackers_enabled'
   ]::text[]
 $$;
 REVOKE EXECUTE ON FUNCTION public._settings_client_columns() FROM PUBLIC, anon, authenticated;
@@ -50835,6 +52069,357 @@ CREATE POLICY timeline_read ON public.timeline_events FOR SELECT TO authenticate
     AND (internal IS NOT TRUE OR public.current_user_role() IS DISTINCT FROM 'client'));
 -- 2069: END
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2115: A CLIENT'S BROWSER IS NOT SENT WHAT ITS PAGE HIDES. (2125: and each
+-- part of a summary, and each phase's scope, by its own switch as well.)
+--
+-- [stated] Arian, 25 November 2026, 19:23, of the Client Visible switches:
+-- "fix and others similar"; told at 19:40 that a switch hid a section on the
+-- client's page only, its words still sent to their browser in the
+-- engagement's row (the notes, the scope and each phase's, the artifacts, the
+-- caveats, both summaries and each phase's part of them, a firm's own
+-- sections, the appendices) and a finding's hidden retest results in the
+-- finding's, and asked whether to close it in the database: "yes".
+--
+-- A client's people read an engagement and a finding through two views now,
+-- `assessments_client` and `findings_client`: every column the table has, in
+-- the table's order, with what they are not shown left out of each row
+-- (_client_section_rule, the portal's `isSectionVisible`; the masks beside
+-- it). The tables' own read rules no longer answer a client at all, so there
+-- is no other way to the rows; every rule and function that leaned on a
+-- client reading the tables asks a function that knows a client instead.
+-- Hidden files, comments, timeline entries and whole findings were already
+-- kept back by their own rules. The firm's side reads as it did.
+--
+-- A view is not a row that changes, so live updates reach a client by
+-- `client_pings`: a line for each change to one of their engagements or to a
+-- finding they are or were shown, which their page hears and then reads the
+-- row again through the view.
+--
+-- Placed before 1958's block so its rules, too, are asked once per query.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- 1. Asked by the rules below in place of a client's own reading of the tables.
+-- The findings a client is shown: their engagements' and their own with no
+-- engagement (a scan's), each only while it is shown to them.
+CREATE OR REPLACE FUNCTION public._client_finding_ids() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $cfids$
+  SELECT f.id FROM public.findings f
+   WHERE (SELECT public.current_user_role()) = 'client' AND f.client_visible = true
+     AND ((f.assessment_id IS NOT NULL
+           AND f.assessment_id IN (SELECT a.id FROM public.assessments a WHERE a.client_id = (SELECT public.current_user_client_id())))
+       OR (f.assessment_id IS NULL AND f.client_id IS NOT NULL AND f.client_id = (SELECT public.current_user_client_id())))
+$cfids$;
+-- The people named on the engagements this person may see (its lead and its
+-- reviewer), whose names their pages show: can_access_assessment's rule.
+CREATE OR REPLACE FUNCTION public._pental_my_people() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $mypeople$
+  SELECT x.id FROM public.assessments a CROSS JOIN LATERAL (VALUES (a.lead_id), (a.qa_assignee)) x(id)
+   WHERE x.id IS NOT NULL
+     AND ((SELECT public.is_delivery_staff())
+       OR ((SELECT public.current_user_role()) = 'contractor'
+           AND (a.lead_id = (SELECT public.current_profile_id())
+                OR (a.contractor_team_id IS NOT NULL AND a.contractor_team_id = (SELECT public.current_contractor_team_id()))))
+       OR ((SELECT public.current_user_role()) = 'client' AND a.client_id = (SELECT public.current_user_client_id())))
+$mypeople$;
+-- Whether an engagement this person may see has had its report delivered.
+CREATE OR REPLACE FUNCTION public._client_report_out(p_assessment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $crout$
+  SELECT public.can_access_assessment(p_assessment)
+     AND EXISTS (SELECT 1 FROM public.assessments a WHERE a.id = p_assessment AND (a.status = 'delivered' OR a.delivered_at IS NOT NULL))
+$crout$;
+REVOKE ALL ON FUNCTION public._client_finding_ids() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._pental_my_people() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._client_report_out(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._client_finding_ids() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._pental_my_people() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._client_report_out(uuid) TO authenticated, service_role;
+
+-- 2. THE VIEWS. Made from the tables as they stand, so each has every column
+-- its table has, in its order (a client's page reads a row as it always has);
+-- made again at the end of this file, so a column added after this block is in
+-- them. A COLUMN ADDED LATER THAT HOLDS WORDS A SWITCH HIDES NEEDS ITS LINE
+-- HERE: the views give every column they are not told to keep back.
+--
+-- Read as their owner, so the tables' own rules do not refuse them; each asks
+-- who is reading instead (a client's own engagements; the findings shown to
+-- them), and security_barrier keeps a reader's own conditions from being
+-- tried on a row before that is asked. The functions in them read no table.
+--
+-- An engagement's version in its view is the newest of its own, the settings
+-- row's and its findings': what the view gives of it follows all three (a
+-- section's default, which findings are shown), and the portal reads again
+-- what has another version than the one it holds (1705). And a little more
+-- once its own sections, or its appendices, are no longer under one seal: a
+-- browser sealing them again by part moves no version (the words are the
+-- same words), and what the view gives of them is not the same.
+CREATE OR REPLACE FUNCTION public._client_views_make() RETURNS void
+  LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $cvmake$
+DECLARE v_cols text;
+BEGIN
+  SELECT string_agg(CASE c.column_name::text
+           WHEN 'notes' THEN 'CASE WHEN v.notes THEN a.notes END AS notes'
+           WHEN 'scope' THEN 'CASE WHEN v.scope AND NOT v.sc_kept THEN a.scope END AS scope'
+           WHEN 'caveats' THEN 'CASE WHEN v.caveats THEN a.caveats END AS caveats'
+           WHEN 'exec_summary' THEN 'CASE WHEN v.exec_summary AND v.es_own THEN a.exec_summary END AS exec_summary'
+           WHEN 'retest_summary' THEN 'CASE WHEN v.retest_summary AND v.rs_own THEN a.retest_summary END AS retest_summary'
+           WHEN 'artifacts' THEN 'CASE WHEN v.artifacts THEN a.artifacts ELSE ''[]''::jsonb END AS artifacts'
+           WHEN 'phases' THEN 'CASE WHEN v.scope THEN public._client_mask_phase_scopes(a.phases, k.outp, k.vis) ELSE public._client_mask_phases(a.phases) END AS phases'
+           WHEN 'summary_sections' THEN 'public._client_mask_sections(a.summary_sections, k.outp, k.vis, k.cfg) AS summary_sections'
+           WHEN 'appendices' THEN 'CASE WHEN v.appendices THEN public._client_mask_appendices(a.appendices, a.e2e_refs, fx.shown, fx.any_hidden, v.scope) ELSE ''[]''::jsonb END AS appendices'
+           -- The files a sealed box names are the database's to know (the file rule), not a page's.
+           WHEN 'e2e_refs' THEN 'NULL::jsonb AS e2e_refs'
+           -- 2104: who tests and who reviews it, and the review's own record, are the firm's.
+           WHEN 'tester_ids' THEN '''{}''::uuid[] AS tester_ids'
+           WHEN 'qa_reviewer_ids' THEN '''{}''::uuid[] AS qa_reviewer_ids'
+           WHEN 'qa_approvals' THEN '''[]''::jsonb AS qa_approvals'
+           WHEN 'qa_reviewed_by' THEN '''{}''::uuid[] AS qa_reviewed_by'
+           -- 2212: and who reviews its retest.
+           WHEN 'retest_qa_assignee' THEN 'NULL::uuid AS retest_qa_assignee'
+           WHEN 'row_version' THEN 'GREATEST(a.row_version, st.rv, fx.rv) + (CASE WHEN jsonb_typeof(a.summary_sections) = ''string'' THEN 0 ELSE 1 END) + (CASE WHEN jsonb_typeof(a.appendices) = ''string'' THEN 0 ELSE 2 END) AS row_version'
+           ELSE 'a.' || quote_ident(c.column_name::text) END, ', ' ORDER BY c.ordinal_position) INTO v_cols
+    FROM information_schema.columns c
+   WHERE c.table_schema = 'public' AND c.table_name = 'assessments';
+  EXECUTE 'DROP VIEW IF EXISTS public.assessments_client';
+  EXECUTE 'CREATE VIEW public.assessments_client WITH (security_barrier = true) AS SELECT ' || v_cols || $v$
+    FROM public.assessments a
+    LEFT JOIN LATERAL (SELECT s.summary_fields AS cfg, s.qa_enabled AS qa, s.row_version AS rv FROM public.settings s LIMIT 1) st ON true
+   CROSS JOIN LATERAL (SELECT COALESCE((a.status = 'delivered' OR a.delivered_at IS NOT NULL) AND (st.qa IS FALSE OR a.qa_status = 'approved'), false) AS outp,
+                              public._client_vis_of(a.client_section_visibility) AS vis,
+                              CASE WHEN jsonb_typeof(st.cfg) = 'object' THEN st.cfg ELSE '{}'::jsonb END AS cfg) k
+   CROSS JOIN LATERAL (SELECT public._client_section_rule('notes', k.outp, k.vis, k.cfg) AS notes,
+                              public._client_section_rule('scope', k.outp, k.vis, k.cfg) AS scope,
+                              public._client_section_rule('caveats', k.outp, k.vis, k.cfg) AS caveats,
+                              public._client_section_rule('exec_summary', k.outp, k.vis, k.cfg) AS exec_summary,
+                              public._client_section_rule('retest_summary', k.outp, k.vis, k.cfg) AS retest_summary,
+                              public._client_section_rule('artifacts', k.outp, k.vis, k.cfg) AS artifacts,
+                              public._client_section_rule('appendices', k.outp, k.vis, k.cfg) AS appendices,
+                              -- 2125: the engagement's own words of each summary, and whether a
+                              -- phase's own switch keeps its scope back.
+                              public._client_part_rule('es_own', k.outp, k.vis) AS es_own,
+                              public._client_part_rule('rs_own', k.outp, k.vis) AS rs_own,
+                              public._client_phase_scope_kept(a.phases, k.outp, k.vis) AS sc_kept) v
+   CROSS JOIN LATERAL (SELECT COALESCE(array_agg(f.id::text) FILTER (WHERE f.client_visible IS TRUE AND f.status IS DISTINCT FROM 'draft'), '{}'::text[]) AS shown,
+                              COALESCE(bool_or(NOT (f.client_visible IS TRUE AND f.status IS DISTINCT FROM 'draft')), false) AS any_hidden,
+                              max(f.row_version) AS rv
+                         FROM public.findings f WHERE f.assessment_id = a.id) fx
+   WHERE (SELECT public.mfa_is_fresh()) AND (SELECT public.current_user_role()) = 'client'
+     AND a.client_id = (SELECT public.current_user_client_id())$v$;
+
+  SELECT string_agg(CASE c.column_name::text
+           -- 1989: a retest switched off for the client hands them none of its results.
+           WHEN 'retest_results' THEN 'CASE WHEN f.retest_client_visible IS FALSE THEN NULL ELSE f.retest_results END AS retest_results'
+           -- The review's remarks on a finding are the firm's (2069).
+           WHEN 'qa_comments' THEN '''[]''::jsonb AS qa_comments'
+           WHEN 'e2e_refs' THEN 'NULL::jsonb AS e2e_refs'
+           -- 2104: who of the firm changed it is the firm's.
+           WHEN 'edited_by' THEN '''{}''::uuid[] AS edited_by'
+           ELSE 'f.' || quote_ident(c.column_name::text) END, ', ' ORDER BY c.ordinal_position) INTO v_cols
+    FROM information_schema.columns c
+   WHERE c.table_schema = 'public' AND c.table_name = 'findings';
+  EXECUTE 'DROP VIEW IF EXISTS public.findings_client';
+  EXECUTE 'CREATE VIEW public.findings_client WITH (security_barrier = true) AS SELECT ' || v_cols || $v$
+    FROM public.findings f
+   WHERE (SELECT public.mfa_is_fresh()) AND (SELECT public.current_user_role()) = 'client'
+     AND f.client_visible = true
+     AND ((f.assessment_id IS NOT NULL
+           AND f.assessment_id IN (SELECT a.id FROM public.assessments a WHERE a.client_id = (SELECT public.current_user_client_id())))
+       OR (f.assessment_id IS NULL AND f.client_id IS NOT NULL AND f.client_id = (SELECT public.current_user_client_id())))$v$;
+
+  -- Read only: a write through a view goes as its owner, so nobody is given
+  -- more than reading them (the file's default grants give every new relation
+  -- to every signed-in person).
+  EXECUTE 'REVOKE ALL ON public.assessments_client FROM PUBLIC, anon, authenticated, service_role';
+  EXECUTE 'REVOKE ALL ON public.findings_client FROM PUBLIC, anon, authenticated, service_role';
+  EXECUTE 'GRANT SELECT ON public.assessments_client TO authenticated, service_role';
+  EXECUTE 'GRANT SELECT ON public.findings_client TO authenticated, service_role';
+END $cvmake$;
+REVOKE ALL ON FUNCTION public._client_views_make() FROM PUBLIC, anon, authenticated;
+SELECT public._client_views_make();
+
+-- 3. An engagement or a finding as whoever asks may read it: the table for
+-- the firm's people and a contractor (its own rules), the view for a client's.
+-- The functions of the public API (api_v1_*), which run as their caller, read
+-- through these, so a client's key is given what a client's page is.
+CREATE OR REPLACE FUNCTION public._read_assessments() RETURNS SETOF public.assessments
+  LANGUAGE sql STABLE AS $readass$
+  SELECT * FROM public.assessments UNION ALL SELECT * FROM public.assessments_client
+$readass$;
+CREATE OR REPLACE FUNCTION public._read_findings() RETURNS SETOF public.findings
+  LANGUAGE sql STABLE AS $readfind$
+  SELECT * FROM public.findings UNION ALL SELECT * FROM public.findings_client
+$readfind$;
+REVOKE ALL ON FUNCTION public._read_assessments() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._read_findings() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._read_assessments() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._read_findings() TO authenticated, service_role;
+
+-- 4. THE RULES. The two tables answer the firm's working staff and a
+-- contractor, as before, and a client no longer.
+DROP POLICY IF EXISTS assessments_read ON public.assessments;
+CREATE POLICY assessments_read ON public.assessments FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (public.is_delivery_staff()
+    OR (public.current_user_role() = 'contractor' AND (lead_id = public.current_profile_id()
+        OR (contractor_team_id IS NOT NULL AND contractor_team_id = public.current_contractor_team_id())))));
+DROP POLICY IF EXISTS findings_read ON public.findings;
+CREATE POLICY findings_read ON public.findings FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (public.is_delivery_staff()
+    OR (public.current_user_role() = 'contractor' AND assessment_id IN (SELECT a.id FROM public.assessments a
+          WHERE a.lead_id = public.current_profile_id()
+             OR (a.contractor_team_id IS NOT NULL AND a.contractor_team_id = public.current_contractor_team_id())))));
+
+-- And each rule whose client's arm read the tables as the client asks
+-- whether the engagement is theirs (can_access_assessment), as the arms
+-- beside it do. What each lets a client see or do is as it was.
+DROP POLICY IF EXISTS acom_read ON public.assessment_comments;
+CREATE POLICY acom_read ON public.assessment_comments FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (public.current_user_role() IN ('admin', 'senior', 'standard')
+    OR (public.current_user_role() = 'contractor' AND public.can_access_assessment(assessment_id))
+    OR (public.current_user_role() = 'client' AND client_visible = true AND public.can_access_assessment(assessment_id))));
+DROP POLICY IF EXISTS acom_insert ON public.assessment_comments;
+CREATE POLICY acom_insert ON public.assessment_comments FOR INSERT TO authenticated
+  WITH CHECK (public.mfa_is_fresh() AND user_id IS NOT NULL AND user_id = public.current_profile_id() AND (
+    public.current_user_role() IN ('admin', 'senior', 'standard')
+    OR (public.current_user_role() = 'contractor' AND public.can_access_assessment(assessment_id))
+    OR (public.current_user_role() = 'client' AND client_visible = true AND public.can_access_assessment(assessment_id))));
+DROP POLICY IF EXISTS acom_update ON public.assessment_comments;
+CREATE POLICY acom_update ON public.assessment_comments FOR UPDATE TO authenticated
+  USING (public.mfa_is_fresh() AND (user_id = public.current_profile_id() OR public.can_manage()))
+  WITH CHECK (public.mfa_is_fresh() AND user_id = public.current_profile_id() AND (
+    public.current_user_role() IN ('admin', 'senior', 'standard')
+    OR (public.current_user_role() = 'contractor' AND public.can_access_assessment(assessment_id))
+    OR (public.current_user_role() = 'client' AND client_visible = true AND public.can_access_assessment(assessment_id))));
+
+DROP POLICY IF EXISTS afile_read ON public.assessment_files;
+CREATE POLICY afile_read ON public.assessment_files FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (public.is_delivery_staff()
+    -- 1943: an engagement of theirs, led by them or handed to their team.
+    OR (public.current_user_role() = 'contractor' AND assessment_id IN (SELECT a.id FROM public.assessments a
+          WHERE a.lead_id = public.current_profile_id()
+             OR (a.contractor_team_id IS NOT NULL AND a.contractor_team_id = public.current_contractor_team_id())))
+    -- 1779: a PDF filed with the report or the letter is the client's once the
+    -- report is delivered, as the report itself is (1777): not before, and not
+    -- while it is taken back. Every other file is theirs as it was.
+    OR (public.current_user_role() = 'client' AND client_visible = true AND public.can_access_assessment(assessment_id)
+        AND (COALESCE(doc_type, '') NOT IN ('report', 'attestation') OR public._client_report_out(assessment_id))
+        AND (COALESCE(doc_type, '') NOT IN ('proposal', 'invoice') OR public._client_doc_shown(assessment_id, doc_type)))));
+
+DROP POLICY IF EXISTS assessment_billing_read ON public.assessment_billing;
+CREATE POLICY assessment_billing_read ON public.assessment_billing FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (public.current_user_role() IN ('admin', 'senior')
+    OR (public.current_user_role() = 'client' AND public.can_access_assessment(assessment_id))));
+
+-- A ticket follows its finding: the firm's people and a contractor by the
+-- finding as they read it, a client by the findings they are shown.
+DROP POLICY IF EXISTS finding_tickets_read ON public.finding_tickets;
+CREATE POLICY finding_tickets_read ON public.finding_tickets FOR SELECT
+  TO authenticated USING (
+    public.mfa_is_fresh()
+    AND (EXISTS (
+           SELECT 1 FROM public.findings f
+            WHERE f.id = finding_tickets.finding_id
+              AND (public.can_access_assessment(f.assessment_id)
+                   OR (f.assessment_id IS NULL AND f.client_id IS NOT NULL AND public.is_delivery_staff())))
+         OR (public.current_user_role() = 'client' AND finding_id IN (SELECT public._client_finding_ids()))));
+
+-- A person on an engagement this person may see (its lead, its reviewer).
+DROP POLICY IF EXISTS profiles_auth_read ON public.profiles;
+CREATE POLICY profiles_auth_read ON public.profiles FOR SELECT TO authenticated
+  USING (
+    auth_user_id = auth.uid()
+    OR (public.mfa_is_fresh() AND (
+      public.is_staff()
+      OR (client_id IS NOT NULL AND public.can_see_client(client_id))
+      OR id IN (SELECT public._pental_my_people())
+      OR (contractor_team_id IS NOT NULL AND contractor_team_id = public.current_contractor_team_id()))));
+
+-- 5. LIVE UPDATES FOR A CLIENT. A line for each change to one of their
+-- engagements, and to a finding they are or were shown (and then for its
+-- engagement too, where which findings are shown changes: its appendices
+-- follow them). It says which row and nothing of it. Written by the database
+-- alone, read by the client's own people, and let go after ten minutes: a
+-- page that was not listening reads what changed on its next load.
+CREATE TABLE IF NOT EXISTS public.client_pings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL,
+  tbl text NOT NULL CHECK (tbl IN ('assessments', 'findings')),
+  row_id uuid NOT NULL,
+  op text NOT NULL CHECK (op IN ('INSERT', 'UPDATE', 'DELETE')),
+  at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS client_pings_at ON public.client_pings (at);
+ALTER TABLE public.client_pings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS client_pings_read ON public.client_pings;
+CREATE POLICY client_pings_read ON public.client_pings FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND public.current_user_role() = 'client' AND client_id = public.current_user_client_id());
+REVOKE ALL ON public.client_pings FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.client_pings TO authenticated;
+GRANT ALL ON public.client_pings TO service_role;
+
+CREATE OR REPLACE FUNCTION public._client_ping() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $cping$
+DECLARE v_cl uuid; v_a uuid; v_id uuid; v_was boolean := false; v_is boolean := false;
+BEGIN
+  -- The same words, sealed by one of the firm's browsers (rpc_e2e_seal_rows):
+  -- nobody's copy of the row is out of date. But for an engagement's own
+  -- sections, or its appendices, sealed again by part from under one seal:
+  -- its client is given of them what they are shown from then on.
+  -- (Asked a step at a time: a finding's row has neither column to ask of.)
+  IF current_setting('pental.e2e_seal', true) = 'on' THEN
+    IF TG_TABLE_NAME <> 'assessments' OR TG_OP <> 'UPDATE' THEN RETURN NULL; END IF;
+    IF jsonb_typeof(OLD.summary_sections) IS NOT DISTINCT FROM jsonb_typeof(NEW.summary_sections)
+       AND jsonb_typeof(OLD.appendices) IS NOT DISTINCT FROM jsonb_typeof(NEW.appendices) THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+  IF TG_TABLE_NAME = 'assessments' THEN
+    IF TG_OP = 'DELETE' THEN
+      IF OLD.client_id IS NOT NULL THEN
+        INSERT INTO public.client_pings (client_id, tbl, row_id, op) VALUES (OLD.client_id, 'assessments', OLD.id, 'DELETE');
+      END IF;
+    ELSE
+      IF TG_OP = 'UPDATE' AND OLD.client_id IS NOT NULL AND OLD.client_id IS DISTINCT FROM NEW.client_id THEN
+        INSERT INTO public.client_pings (client_id, tbl, row_id, op) VALUES (OLD.client_id, 'assessments', OLD.id, 'DELETE');
+      END IF;
+      IF NEW.client_id IS NOT NULL THEN
+        INSERT INTO public.client_pings (client_id, tbl, row_id, op) VALUES (NEW.client_id, 'assessments', NEW.id, TG_OP);
+      END IF;
+    END IF;
+  ELSE
+    IF TG_OP = 'DELETE' THEN
+      v_was := OLD.client_visible IS TRUE; v_id := OLD.id; v_a := OLD.assessment_id; v_cl := OLD.client_id;
+    ELSIF TG_OP = 'UPDATE' THEN
+      v_was := OLD.client_visible IS TRUE; v_is := NEW.client_visible IS TRUE;
+      v_id := NEW.id; v_a := NEW.assessment_id; v_cl := NEW.client_id;
+    ELSE
+      v_is := NEW.client_visible IS TRUE; v_id := NEW.id; v_a := NEW.assessment_id; v_cl := NEW.client_id;
+    END IF;
+    IF NOT (v_was OR v_is) THEN RETURN NULL; END IF;
+    IF v_cl IS NULL AND v_a IS NOT NULL THEN SELECT a.client_id INTO v_cl FROM public.assessments a WHERE a.id = v_a; END IF;
+    IF v_cl IS NULL THEN RETURN NULL; END IF;
+    INSERT INTO public.client_pings (client_id, tbl, row_id, op)
+    VALUES (v_cl, 'findings', v_id, CASE WHEN v_is THEN TG_OP ELSE 'DELETE' END);
+    IF v_a IS NOT NULL AND v_was IS DISTINCT FROM v_is THEN
+      INSERT INTO public.client_pings (client_id, tbl, row_id, op) VALUES (v_cl, 'assessments', v_a, 'UPDATE');
+    END IF;
+  END IF;
+  IF random() < 0.02 THEN DELETE FROM public.client_pings WHERE at < now() - interval '10 minutes'; END IF;
+  RETURN NULL;
+END $cping$;
+REVOKE ALL ON FUNCTION public._client_ping() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS zz_client_ping ON public.assessments;
+CREATE TRIGGER zz_client_ping AFTER INSERT OR UPDATE OR DELETE ON public.assessments
+  FOR EACH ROW EXECUTE FUNCTION public._client_ping();
+DROP TRIGGER IF EXISTS zz_client_ping ON public.findings;
+CREATE TRIGGER zz_client_ping AFTER INSERT OR UPDATE OR DELETE ON public.findings
+  FOR EACH ROW EXECUTE FUNCTION public._client_ping();
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN CREATE PUBLICATION supabase_realtime; END IF;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.client_pings; EXCEPTION WHEN duplicate_object THEN NULL; END;
+END $$;
+-- 2115: END
+
 -- 2021: AND AFTER THE ENCRYPTION'S TWO. 2018 made e2e_grants_own and
 -- e2e_principals_seen below where this block then stood, so they were the
 -- only rules still asking who the person is once a row
@@ -50842,6 +52427,377 @@ CREATE POLICY timeline_read ON public.timeline_events FOR SELECT TO authenticate
 -- 2007: AFTER THE LAST POLICY THE FILE MAKES. The assets table's policies
 -- (1979) came after this block, so they were the only ones still asking
 -- their helpers once a row (test_rls_speed_1958, test_row_scope_1841).
+-- 2104: SEVERAL TESTERS AND SEVERAL QA REVIEWERS ON AN ENGAGEMENT, AND FIVE
+-- RULES OF THE FIRM'S FOR THEM. [stated] Arian, 25 November 2026, 14:27 and
+-- 14:35; of the five, 19:20: "all first by default, cover all cases in
+-- settings". Each rule's first answer is what a firm has until it chooses, and
+-- is what the portal and this database did before:
+--   authors   who a report names as its authors: 'all' (its lead, its testers
+--             and whoever wrote or changed one of its findings), 'assigned'
+--             (its lead and its testers), 'lead' (its lead alone). The portal's.
+--   edit      who changes an engagement's work (its words, its findings, its
+--             files): 'team' (any of the firm's testers), 'assigned' (its lead,
+--             its testers and its reviewers, and every senior and admin).
+--   qa_who    who reviews it: 'editors' (whoever may change it), 'assigned'
+--             (its reviewers, and every senior and admin).
+--   qa_tester whether one of its own testers (its lead among them) may review
+--             it: true, false.
+--   qa_pass   when the review has passed it: 'one' (as one reviewer approves),
+--             'all' (once every reviewer down to review it has; with nobody
+--             down, as one approves).
+--   qa_names  who a report names as its reviewers: 'reviewed' (everyone who
+--             took part), 'approved' (those who approved it), 'last' (the last
+--             to approve it). The portal's.
+-- settings.team_rules holds what a firm has chosen, a key left out (or not one
+-- of its answers) its first (_team_rule). assessments.tester_ids: who tests it
+-- beside its lead; qa_reviewer_ids: who is down to review it; both written by
+-- its lead, an administrator or a senior. qa_approvals: this round's approvals, each
+-- { "by": <profile id>, "at": <when> }, and qa_reviewed_by: everyone who has
+-- taken part in reviewing it (taken it on, sent it back, approved it, or
+-- remarked on it as a reviewer), each written here and by nothing else;
+-- findings.edited_by: who of the firm has changed what a finding says, the
+-- same. None of it is a client's: their views hand them none of it
+-- (_client_views_make).
+ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS team_rules jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS tester_ids uuid[] NOT NULL DEFAULT '{}'::uuid[];
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS qa_reviewer_ids uuid[] NOT NULL DEFAULT '{}'::uuid[];
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS qa_approvals jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS qa_reviewed_by uuid[] NOT NULL DEFAULT '{}'::uuid[];
+ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS edited_by uuid[] NOT NULL DEFAULT '{}'::uuid[];
+
+-- 2133: AN ENGAGEMENT'S DOCUMENT CONTROLS AS ITS OWN. [stated] Arian, 28
+-- November 2026, 19:09, of an Edit on the engagement's Document Controls card
+-- that makes each row's date and person editable, Add a row for rows of its
+-- own, and Reset on a row to put it back to what the portal works out: "yes".
+--   { "rows": { "<a row's key>": { "date": "<yyyy-mm-dd>", "author": "<words>" } },
+--     "own":  [ { "id": "<id>", "v": "<version>", "l": "<what it was>", "date": ..., "author": ... } ] }
+-- A row not in "rows" is as the portal works it out. Written by whoever may
+-- change the engagement; printed in its reports, so a client reads it too.
+ALTER TABLE public.assessments ADD COLUMN IF NOT EXISTS doc_history jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- One rule's answer: the firm's, else its first.
+CREATE OR REPLACE FUNCTION public._team_rule(p_key text) RETURNS text
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamrule$
+  WITH r AS (SELECT CASE WHEN jsonb_typeof(s.team_rules) = 'object' THEN s.team_rules ELSE '{}'::jsonb END AS j
+               FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1),
+       v AS (SELECT (SELECT r.j ->> p_key FROM r) AS x)
+  SELECT CASE p_key
+           WHEN 'authors' THEN CASE WHEN v.x IN ('assigned', 'lead') THEN v.x ELSE 'all' END
+           WHEN 'edit' THEN CASE WHEN v.x = 'assigned' THEN v.x ELSE 'team' END
+           WHEN 'qa_who' THEN CASE WHEN v.x = 'assigned' THEN v.x ELSE 'editors' END
+           WHEN 'qa_tester' THEN CASE WHEN v.x = 'false' THEN 'false' ELSE 'true' END
+           WHEN 'qa_pass' THEN CASE WHEN v.x = 'all' THEN v.x ELSE 'one' END
+           WHEN 'qa_names' THEN CASE WHEN v.x IN ('approved', 'last') THEN v.x ELSE 'reviewed' END
+         END
+    FROM v;
+$teamrule$;
+REVOKE ALL ON FUNCTION public._team_rule(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._team_rule(text) TO authenticated, service_role;
+
+-- A person's role as the firm's rules read it (a contractor while contractors
+-- are off is nobody's, as current_user_role() has it).
+CREATE OR REPLACE FUNCTION public._team_role_of(p_who uuid) RETURNS text
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamroleof$
+  SELECT COALESCE((
+    SELECT CASE
+             WHEN p.role IS DISTINCT FROM 'contractor' THEN p.role
+             WHEN COALESCE((SELECT s.contractors_enabled FROM public.settings s
+                             ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1), false) THEN p.role
+             ELSE 'none'
+           END
+      FROM public.profiles p WHERE p.id = p_who AND p.active = true LIMIT 1), 'none');
+$teamroleof$;
+REVOKE ALL ON FUNCTION public._team_role_of(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Whether a person may change an engagement's work, under rule edit. Only the
+-- firm's testers ('standard') are held by it: a senior and an admin change
+-- every engagement, and a contractor's and a client's own rules answer for
+-- them as before. Under 'assigned', its lead, its testers, its reviewers and
+-- whoever has taken its review on.
+CREATE OR REPLACE FUNCTION public._team_may_edit_of(p_aid uuid, p_who uuid) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teameditof$
+DECLARE a record;
+BEGIN
+  IF p_aid IS NULL OR public._team_role_of(p_who) IS DISTINCT FROM 'standard' THEN RETURN true; END IF;
+  IF public._team_rule('edit') IS DISTINCT FROM 'assigned' THEN RETURN true; END IF;
+  SELECT x.lead_id, x.tester_ids, x.qa_reviewer_ids, x.qa_assignee INTO a FROM public.assessments x WHERE x.id = p_aid;
+  IF NOT FOUND THEN RETURN true; END IF;   -- one being made: the table's own rules answer
+  RETURN p_who IS NOT NULL AND (a.lead_id = p_who OR p_who = ANY (COALESCE(a.tester_ids, '{}'::uuid[]))
+    OR p_who = ANY (COALESCE(a.qa_reviewer_ids, '{}'::uuid[])) OR a.qa_assignee = p_who);
+END $teameditof$;
+REVOKE ALL ON FUNCTION public._team_may_edit_of(uuid, uuid) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public._team_may_edit(p_aid uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamedit$
+  SELECT CASE WHEN auth.uid() IS NULL THEN true ELSE public._team_may_edit_of(p_aid, public.current_profile_id()) END;
+$teamedit$;
+REVOKE ALL ON FUNCTION public._team_may_edit(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._team_may_edit(uuid) TO authenticated, service_role;
+
+-- Whether a person may review an engagement, under rules qa_who and
+-- qa_tester: the firm's admins, seniors and testers (a contractor is reviewed,
+-- 1943); not one of its own testers where the firm says so; and under
+-- 'assigned', its reviewers and every senior and admin, else whoever may
+-- change it.
+CREATE OR REPLACE FUNCTION public._team_may_qa_of(p_aid uuid, p_who uuid) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamqaof$
+DECLARE a record; v_role text;
+BEGIN
+  IF p_who IS NULL THEN RETURN false; END IF;
+  v_role := public._team_role_of(p_who);
+  IF v_role NOT IN ('admin', 'senior', 'standard') THEN RETURN false; END IF;
+  SELECT x.lead_id, x.tester_ids, x.qa_reviewer_ids INTO a FROM public.assessments x WHERE x.id = p_aid;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF public._team_rule('qa_tester') = 'false'
+     AND (a.lead_id = p_who OR p_who = ANY (COALESCE(a.tester_ids, '{}'::uuid[]))) THEN RETURN false; END IF;
+  IF public._team_rule('qa_who') = 'assigned' THEN
+    RETURN v_role IN ('admin', 'senior') OR p_who = ANY (COALESCE(a.qa_reviewer_ids, '{}'::uuid[]));
+  END IF;
+  RETURN public._team_may_edit_of(p_aid, p_who);
+END $teamqaof$;
+REVOKE ALL ON FUNCTION public._team_may_qa_of(uuid, uuid) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public._team_may_qa(p_aid uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamqa$
+  SELECT CASE WHEN auth.uid() IS NULL THEN true ELSE public._team_may_qa_of(p_aid, public.current_profile_id()) END;
+$teamqa$;
+REVOKE ALL ON FUNCTION public._team_may_qa(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._team_may_qa(uuid) TO authenticated, service_role;
+
+-- THE RULES, WHERE EVERY WRITE MEETS THEM. Each is one more condition on the
+-- table's own (AS RESTRICTIVE): true for everybody under a firm's first
+-- answers, so what anybody could do before, they still can. The firm's rule
+-- is asked once for a statement (a sub-select, 1958), and a row's engagement
+-- only where the firm keeps its engagements to their people. Made before
+-- 1958's block, which runs over every policy the file has.
+DROP POLICY IF EXISTS assessments_team ON public.assessments;
+CREATE POLICY assessments_team ON public.assessments AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(id) OR public._team_may_qa(id))
+  WITH CHECK ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(id) OR public._team_may_qa(id));
+DROP POLICY IF EXISTS findings_team_insert ON public.findings;
+CREATE POLICY findings_team_insert ON public.findings AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+DROP POLICY IF EXISTS findings_team_update ON public.findings;
+CREATE POLICY findings_team_update ON public.findings AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id))
+  WITH CHECK ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+DROP POLICY IF EXISTS findings_team_delete ON public.findings;
+CREATE POLICY findings_team_delete ON public.findings AS RESTRICTIVE FOR DELETE TO authenticated
+  USING ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+DROP POLICY IF EXISTS afiles_team_insert ON public.assessment_files;
+CREATE POLICY afiles_team_insert ON public.assessment_files AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (uploaded_by_client IS TRUE OR (SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+DROP POLICY IF EXISTS afiles_team_update ON public.assessment_files;
+CREATE POLICY afiles_team_update ON public.assessment_files AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (uploaded_by_client IS TRUE OR (SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id))
+  WITH CHECK (uploaded_by_client IS TRUE OR (SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+DROP POLICY IF EXISTS afiles_team_delete ON public.assessment_files;
+CREATE POLICY afiles_team_delete ON public.assessment_files AS RESTRICTIVE FOR DELETE TO authenticated
+  USING (uploaded_by_client IS TRUE OR (SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));
+
+-- Whether the firm reviews its reports (settings.qa_enabled; on unless off).
+CREATE OR REPLACE FUNCTION public._team_qa_on() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamqaon$
+  SELECT COALESCE((SELECT s.qa_enabled FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1), true);
+$teamqaon$;
+REVOKE ALL ON FUNCTION public._team_qa_on() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._team_qa_on() TO authenticated, service_role;
+
+-- Whether somebody else may review an engagement: the trigger below asks it, as
+-- the person who writes, of the reviewer a report is handed to. The firm's own
+-- people may ask it (what it answers from is theirs to read); anybody else is
+-- told no.
+CREATE OR REPLACE FUNCTION public._team_may_qa_for(p_aid uuid, p_who uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamqafor$
+  SELECT CASE WHEN public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor') THEN public._team_may_qa_of(p_aid, p_who) ELSE false END;
+$teamqafor$;
+REVOKE ALL ON FUNCTION public._team_may_qa_for(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._team_may_qa_for(uuid, uuid) TO authenticated, service_role;
+
+-- THE TEAM AND THE REVIEW, ON EVERY WRITE TO AN ENGAGEMENT BY A SIGNED-IN
+-- PERSON. Who tests and who reviews it are changed by its lead, an
+-- administrator or a senior. Its review's steps (taking it on, sending it back, approving it,
+-- reopening it) by whoever may review it (rules qa_who, qa_tester), and the
+-- reviewer it is handed to (as it is taken back from the client, too) is one
+-- who may. An approval is written down here; where the firm waits for every
+-- reviewer down to review it (rule qa_pass 'all'), the report stays in review
+-- until each has, and nothing goes to the client before. Sent back, sent in
+-- again, reopened or taken back, the approvals are this round's no more.
+-- Whoever may review it but not change it changes nothing else of it. With QA
+-- off a firm has no review: its tester's Submit marks it approved, as before.
+-- What the database writes itself (its own runs, a function of its own, the
+-- service) is not held: SECURITY INVOKER, so `current_user` says who writes;
+-- so it asks only what the writer may ask (`_team_may_edit`, `_team_may_qa`
+-- of themselves, `_team_may_qa_for` of the reviewer it is handed to).
+CREATE OR REPLACE FUNCTION public._tg_team_qa() RETURNS trigger
+  LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog, pg_temp AS $teamqatg$
+DECLARE v_me uuid; v_role text; v_have uuid[]; v_step boolean; v_rstep boolean; v_back boolean; v_t0 uuid[]; v_r0 uuid[];
+  v_qa_cols text[] := ARRAY['qa_status', 'qa_assignee', 'qa_reviewed', 'qa_ticks', 'qa_ai_review', 'qa_returned_at', 'qa_approvals',
+    'qa_reviewed_by', 'updated_at', 'row_version', 'row_by', 'status', 'delivered_at', 'deliveries',
+    'retest_qa_status', 'retest_qa_assignee', 'retest_submitted_at', 'retest_deliveries'];
+  v_signed boolean := current_user IN ('authenticated', 'anon') AND auth.uid() IS NOT NULL;
+BEGIN
+  v_t0 := COALESCE(NEW.tester_ids, '{}'::uuid[]);
+  v_r0 := COALESCE(NEW.qa_reviewer_ids, '{}'::uuid[]);
+  NEW.tester_ids := ARRAY(SELECT DISTINCT x FROM unnest(v_t0) x WHERE x IS NOT NULL AND x IS DISTINCT FROM NEW.lead_id);
+  NEW.qa_reviewer_ids := ARRAY(SELECT DISTINCT x FROM unnest(v_r0) x WHERE x IS NOT NULL);
+  IF NOT v_signed THEN
+    NEW.qa_approvals := COALESCE(NEW.qa_approvals, '[]'::jsonb);
+    NEW.qa_reviewed_by := COALESCE(NEW.qa_reviewed_by, '{}'::uuid[]);
+    IF TG_OP = 'UPDATE' AND ((NEW.qa_status = 'revision' AND OLD.qa_status IS DISTINCT FROM 'revision')
+         OR (OLD.qa_status = 'approved' AND NEW.qa_status IS DISTINCT FROM 'approved')) THEN
+      NEW.qa_approvals := '[]'::jsonb;
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- Written here and by nothing a page sends.
+  IF TG_OP = 'INSERT' THEN
+    NEW.qa_approvals := '[]'::jsonb;
+    NEW.qa_reviewed_by := '{}'::uuid[];
+  ELSE
+    NEW.qa_approvals := COALESCE(OLD.qa_approvals, '[]'::jsonb);
+    NEW.qa_reviewed_by := COALESCE(OLD.qa_reviewed_by, '{}'::uuid[]);
+  END IF;
+  v_me := public.current_profile_id();
+  v_role := public.current_user_role();
+  -- Who tests it and who reviews it.
+  IF (TG_OP = 'INSERT' AND (cardinality(v_t0) > 0 OR cardinality(v_r0) > 0))
+     OR (TG_OP = 'UPDATE' AND (NEW.tester_ids IS DISTINCT FROM COALESCE(OLD.tester_ids, '{}'::uuid[])
+                               OR NEW.qa_reviewer_ids IS DISTINCT FROM COALESCE(OLD.qa_reviewer_ids, '{}'::uuid[]))
+         AND (v_t0 IS DISTINCT FROM COALESCE(OLD.tester_ids, '{}'::uuid[]) OR v_r0 IS DISTINCT FROM COALESCE(OLD.qa_reviewer_ids, '{}'::uuid[]))) THEN
+    -- [stated] Arian, 28 November 2026, 19:09, asked whether the engagement's
+    -- lead assigns them too: "yes lead too". A contractor's is the firm's (1943).
+    IF NOT (v_role IN ('admin', 'senior')
+            OR (v_role = 'standard' AND v_me IS NOT NULL
+                AND (CASE WHEN TG_OP = 'INSERT' THEN NEW.lead_id ELSE OLD.lead_id END) IS NOT DISTINCT FROM v_me)) THEN
+      RAISE EXCEPTION 'Who tests and who reviews an engagement is set by its lead, an administrator or a senior' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  IF TG_OP = 'INSERT' THEN RETURN NEW; END IF;
+  -- Whoever may review it and not change it: its review, and nothing else.
+  IF NOT public._team_may_edit(NEW.id)
+     AND (to_jsonb(NEW) - v_qa_cols) IS DISTINCT FROM (to_jsonb(OLD) - v_qa_cols) THEN
+    RAISE EXCEPTION 'Changing this engagement is for its testers, seniors and admins. Settings, Assessments says who changes it.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT public._team_qa_on() THEN RETURN NEW; END IF;
+  -- Taken back from the client: whoever may deliver it does that (the
+  -- portal's rule), handing it to a reviewer who may review it, below.
+  v_back := (OLD.status = 'delivered' OR OLD.delivered_at IS NOT NULL) AND NOT (NEW.status = 'delivered' OR NEW.delivered_at IS NOT NULL);
+  -- A step of the review, by whoever may review it.
+  v_step := (NEW.qa_status = 'revision' AND OLD.qa_status IS DISTINCT FROM 'revision')
+         OR (NEW.qa_status = 'approved' AND OLD.qa_status IS DISTINCT FROM 'approved')
+         OR (NOT v_back AND OLD.qa_status = 'approved' AND NEW.qa_status IN ('pending', 'in_review'))
+         OR (NOT v_back AND NEW.qa_assignee IS NOT NULL AND NEW.qa_assignee IS DISTINCT FROM OLD.qa_assignee AND NEW.qa_assignee = v_me);
+  IF v_step AND NOT public._team_may_qa(NEW.id) THEN
+    RAISE EXCEPTION 'Reviewing this report is for its reviewers. Settings, Assessments says who reviews it.' USING ERRCODE = '42501';
+  END IF;
+  -- Handed to a reviewer: one who may review it.
+  IF NEW.qa_assignee IS NOT NULL AND NEW.qa_assignee IS DISTINCT FROM OLD.qa_assignee
+     AND NOT public._team_may_qa_for(NEW.id, NEW.qa_assignee) THEN
+    RAISE EXCEPTION 'That person does not review this report under the firm''s rules (Settings, Assessments).' USING ERRCODE = '42501';
+  END IF;
+  -- 2212: an official retest's own round, by the same rules: its steps by
+  -- whoever may review it, and handed only to one who may.
+  v_rstep := (NEW.retest_qa_status = 'revision' AND OLD.retest_qa_status IS DISTINCT FROM 'revision')
+          OR (NEW.retest_qa_status = 'approved' AND OLD.retest_qa_status IS DISTINCT FROM 'approved')
+          OR (OLD.retest_qa_status = 'approved' AND NEW.retest_qa_status = 'in_review')
+          OR (NEW.retest_qa_assignee IS NOT NULL AND NEW.retest_qa_assignee IS DISTINCT FROM OLD.retest_qa_assignee AND NEW.retest_qa_assignee = v_me);
+  IF v_rstep AND NOT public._team_may_qa(NEW.id) THEN
+    RAISE EXCEPTION 'Reviewing this retest is for its reviewers. Settings, Assessments says who reviews it.' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.retest_qa_assignee IS NOT NULL AND NEW.retest_qa_assignee IS DISTINCT FROM OLD.retest_qa_assignee
+     AND NOT public._team_may_qa_for(NEW.id, NEW.retest_qa_assignee) THEN
+    RAISE EXCEPTION 'That person does not review this report under the firm''s rules (Settings, Assessments).' USING ERRCODE = '42501';
+  END IF;
+  -- Who took part: whoever takes it on, sends it back, approves or reopens it.
+  IF v_step AND v_me IS NOT NULL AND NOT (v_me = ANY (NEW.qa_reviewed_by)) THEN
+    NEW.qa_reviewed_by := array_append(NEW.qa_reviewed_by, v_me);
+  END IF;
+  -- A round's approvals: gone as it is sent back, sent in again, reopened,
+  -- taken back or withdrawn.
+  IF (NEW.qa_status = 'revision' AND OLD.qa_status IS DISTINCT FROM 'revision')
+     OR (OLD.qa_status = 'revision' AND NEW.qa_status IN ('pending', 'in_review'))
+     OR (OLD.qa_status = 'approved' AND NEW.qa_status IS DISTINCT FROM 'approved')
+     OR (NEW.qa_status = 'not_submitted' AND OLD.qa_status IS DISTINCT FROM 'not_submitted') THEN
+    NEW.qa_approvals := '[]'::jsonb;
+  END IF;
+  -- An approval, written down; and where every reviewer is waited for, held
+  -- in review until each has approved.
+  IF NEW.qa_status = 'approved' AND OLD.qa_status IS DISTINCT FROM 'approved' AND v_me IS NOT NULL THEN
+    NEW.qa_approvals := COALESCE((SELECT jsonb_agg(e ORDER BY ord) FROM jsonb_array_elements(NEW.qa_approvals) WITH ORDINALITY AS t(e, ord)
+                                   WHERE e ->> 'by' IS DISTINCT FROM v_me::text), '[]'::jsonb)
+                        || jsonb_build_array(jsonb_build_object('by', v_me, 'at', now()));
+    IF public._team_rule('qa_pass') = 'all' AND cardinality(NEW.qa_reviewer_ids) > 0 THEN
+      SELECT COALESCE(array_agg((e ->> 'by')::uuid), '{}'::uuid[]) INTO v_have
+        FROM jsonb_array_elements(NEW.qa_approvals) e WHERE (e ->> 'by') ~ '^[0-9a-fA-F-]{36}$';
+      IF NOT (NEW.qa_reviewer_ids <@ v_have) THEN
+        NEW.qa_status := 'in_review';
+        IF NEW.qa_assignee IS NULL THEN NEW.qa_assignee := v_me; END IF;
+        IF NEW.status = 'delivered' AND OLD.status IS DISTINCT FROM 'delivered' THEN NEW.status := OLD.status; END IF;
+        IF NEW.delivered_at IS NOT NULL AND OLD.delivered_at IS NULL THEN NEW.delivered_at := NULL; END IF;
+        NEW.deliveries := OLD.deliveries;
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $teamqatg$;
+REVOKE ALL ON FUNCTION public._tg_team_qa() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS tr_team_qa ON public.assessments;
+CREATE TRIGGER tr_team_qa BEFORE INSERT OR UPDATE ON public.assessments
+  FOR EACH ROW EXECUTE FUNCTION public._tg_team_qa();
+
+-- A REMARK ON THE REVIEW, BY A REVIEWER, IS TAKING PART: one of its
+-- reviewers, or anybody who is not its lead or one of its testers (whose
+-- remarks are answers). Once, the first time.
+CREATE OR REPLACE FUNCTION public._tg_qa_comment_part() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $qacpart$
+BEGIN
+  IF NEW.assessment_id IS NULL OR NEW.user_id IS NULL THEN RETURN NULL; END IF;
+  IF public._team_role_of(NEW.user_id) NOT IN ('admin', 'senior', 'standard') THEN RETURN NULL; END IF;
+  UPDATE public.assessments a SET qa_reviewed_by = array_append(COALESCE(a.qa_reviewed_by, '{}'::uuid[]), NEW.user_id)
+   WHERE a.id = NEW.assessment_id AND NOT (NEW.user_id = ANY (COALESCE(a.qa_reviewed_by, '{}'::uuid[])))
+     AND (NEW.user_id = ANY (COALESCE(a.qa_reviewer_ids, '{}'::uuid[]))
+          OR NOT (a.lead_id IS NOT DISTINCT FROM NEW.user_id OR NEW.user_id = ANY (COALESCE(a.tester_ids, '{}'::uuid[]))));
+  RETURN NULL;
+END $qacpart$;
+REVOKE ALL ON FUNCTION public._tg_qa_comment_part() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS tr_qa_comment_part ON public.qa_comments;
+CREATE TRIGGER tr_qa_comment_part AFTER INSERT ON public.qa_comments
+  FOR EACH ROW EXECUTE FUNCTION public._tg_qa_comment_part();
+
+-- WHO HAS CHANGED WHAT A FINDING SAYS: the firm's person who writes a change
+-- to any of its words, its scores, its evidence or its retest, once each (not
+-- whether it is a draft, shown to the client or in the report, nor its code
+-- (the portal gives a finding its code as a page loads), its phase or where it
+-- came from, nor a scanner's own marks on it, nor what the database keeps of
+-- it for itself, nor sealing it, 2018). A finding a page brings in whole (a
+-- restore, a copy) keeps what it was given.
+CREATE OR REPLACE FUNCTION public._tg_finding_edited_by() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $fedby$
+DECLARE v_me uuid;
+  v_skip text[] := ARRAY['id', 'assessment_id', 'client_id', 'created_at', 'updated_at', 'created_by', 'row_version', 'row_by',
+    'edited_by', 'client_visible', 'is_draft', 'in_report', 'archived_at', 'hidden_on_takeback', 'qa_comments', 'e2e_refs',
+    'finding_code', 'phase', 'source', 'resolved_at', 'retest_requested', 'retest_requested_at', 'retest_completed_at',
+    'retest_completed_by', 'scan_cve', 'scan_evidence_stale', 'scan_fingerprint', 'scan_grouped', 'scan_issue_fingerprint',
+    'scan_kb_id', 'scan_last_seen', 'scan_lay', 'scan_plugin_id', 'scan_port', 'scan_protocol', 'scan_run_id', 'scan_run_ids',
+    'scan_scored', 'scan_service', 'scan_source', 'scan_words_pending'];
+BEGIN
+  NEW.edited_by := ARRAY(SELECT DISTINCT x FROM unnest(COALESCE(NEW.edited_by, '{}'::uuid[])) x WHERE x IS NOT NULL);
+  IF TG_OP = 'INSERT' THEN RETURN NEW; END IF;
+  IF NEW.edited_by IS DISTINCT FROM COALESCE(OLD.edited_by, '{}'::uuid[]) AND current_user IN ('authenticated', 'anon') THEN
+    NEW.edited_by := COALESCE(OLD.edited_by, '{}'::uuid[]);
+  END IF;
+  IF current_user NOT IN ('authenticated', 'anon') OR auth.uid() IS NULL THEN RETURN NEW; END IF;
+  IF current_setting('pental.e2e_seal', true) = 'on' THEN RETURN NEW; END IF;
+  IF public.current_user_role() NOT IN ('admin', 'senior', 'standard', 'contractor') THEN RETURN NEW; END IF;
+  IF (to_jsonb(NEW) - v_skip) = (to_jsonb(OLD) - v_skip) THEN RETURN NEW; END IF;
+  v_me := public.current_profile_id();
+  IF v_me IS NOT NULL AND NOT (v_me = ANY (NEW.edited_by)) THEN NEW.edited_by := array_append(NEW.edited_by, v_me); END IF;
+  RETURN NEW;
+END $fedby$;
+REVOKE ALL ON FUNCTION public._tg_finding_edited_by() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS tr_finding_edited_by ON public.findings;
+CREATE TRIGGER tr_finding_edited_by BEFORE INSERT OR UPDATE ON public.findings
+  FOR EACH ROW EXECUTE FUNCTION public._tg_finding_edited_by();
+
 -- 1958: ROW SECURITY ASKS ONCE PER QUERY, NOT ONCE PER ROW.
 --
 -- [stated] Arian: "also sometimes the portal lags when too many people use it
@@ -51155,6 +53111,7 @@ BEGIN
   UPDATE public._e2e_state SET activated_at = now(), activated_by = v_me,
          migration = jsonb_build_object('started_at', now(), 'by', v_me), updated_at = now() WHERE id;
   PERFORM public._e2e_event('activated', v_me, NULL, jsonb_build_object('keys', jsonb_array_length(p_keys)));
+  PERFORM public._e2e_due_seed_all();   -- 2200: all of it is in the clear, so all of it is noted
   RETURN jsonb_build_object('ok', true, 'grants', v_n);
 END $eeon$;
 REVOKE ALL ON FUNCTION public.rpc_e2e_activate(jsonb, jsonb, boolean) FROM PUBLIC, anon;
@@ -51811,6 +53768,8 @@ BEGIN
   FOREACH c IN ARRAY (CASE WHEN TG_TABLE_NAME = 'co_live' THEN ARRAY['value'] ELSE public._e2e_columns(TG_TABLE_NAME) END) LOOP
     v := v_new -> c;
     IF public._e2e_sealed_json(v) THEN CONTINUE; END IF;
+    -- 2115: an engagement's own sections and its appendices, sealed by part.
+    IF TG_TABLE_NAME = 'assessments' AND c IN ('summary_sections', 'appendices') AND public._e2e_sealed_parts(c, v) THEN CONTINUE; END IF;
     IF TG_OP = 'UPDATE' AND v IS NOT DISTINCT FROM (v_old -> c) THEN CONTINUE; END IF;
     RAISE EXCEPTION 'This page is from before your firm''s work was encrypted: reload it, and save again.'
       USING ERRCODE = '55E2E', DETAIL = TG_TABLE_NAME || '.' || c;
@@ -52113,12 +54072,15 @@ GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_scope(text, uuid, uuid, uuid, int)
 CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_open(p_table text, p_run_id uuid, p_assessment_id uuid, p_rows jsonb) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eesopen$
 DECLARE v_client uuid := public._e2e_scan_may(p_run_id, p_assessment_id); v_r jsonb; c text; v_val jsonb; v_type text; v_n int := 0; v_ok boolean;
+        v_types jsonb;   -- 2199: read once a call
 BEGIN
   IF NOT public._e2e_active() THEN RETURN jsonb_build_object('ok', true, 'opened', 0); END IF;
   IF p_table NOT IN ('findings', 'scan_results') OR (p_table = 'scan_results' AND p_run_id IS NULL) THEN
     RAISE EXCEPTION 'Findings, or a run''s results.' USING ERRCODE = '22023';
   END IF;
   IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) > 200 THEN RAISE EXCEPTION 'Up to 200 rows.' USING ERRCODE = '22023'; END IF;
+  SELECT COALESCE(jsonb_object_agg(column_name, data_type), '{}'::jsonb) INTO v_types
+    FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table;
   PERFORM set_config('pental.e2e_seal', 'on', true);
   FOR v_r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
     IF p_table = 'findings' THEN
@@ -52133,7 +54095,7 @@ BEGIN
       -- Words, never a seal or what a page shows in place of one.
       CONTINUE WHEN v_val IS NULL OR (jsonb_typeof(v_val) = 'string' AND (v_val #>> '{}') ~ '^pe2[ejst]1\.')
                  OR strpos(v_val::text, chr(8291) || 'Encrypted' || chr(8291)) > 0;
-      SELECT data_type INTO v_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table AND column_name = c;
+      v_type := v_types ->> c;
       EXECUTE format('UPDATE public.%I t SET %I = %s WHERE t.id = $1 AND jsonb_typeof(to_jsonb(t.%I)) = ''string'' AND (to_jsonb(t.%I) #>> ''{}'') ~ ''^pe2[ejst]1\.''',
                      p_table, c, CASE WHEN v_type IN ('jsonb', 'json') THEN '$2' ELSE '($2 #>> ''{}'')' END, c, c)
         USING (v_r->>'id')::uuid, v_val;
@@ -52172,34 +54134,122 @@ BEGIN
 END $eeswait$;
 REVOKE ALL ON FUNCTION public._e2e_scan_wait(public.scan_runs, text, jsonb) FROM PUBLIC, anon, authenticated;
 
+-- 2199: WHICH PAGE IS READING A WAITING RUN (rpc_e2e_scan_claim, below).
+CREATE TABLE IF NOT EXISTS public._e2e_scan_claims (
+  run_id uuid PRIMARY KEY REFERENCES public.scan_runs(id) ON DELETE CASCADE,
+  holder text NOT NULL,
+  by_user uuid,
+  until timestamptz NOT NULL,
+  resting boolean NOT NULL DEFAULT false,
+  fails integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public._e2e_scan_claims ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public._e2e_scan_claims FROM PUBLIC, anon, authenticated;
+
 -- The runs waiting, for a member of the firm's team whose portal is open.
 CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_queued() RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eesq$
 BEGIN
   IF auth.uid() IS NULL OR NOT public.mfa_is_fresh() OR NOT public.is_delivery_staff() OR NOT public._e2e_active() THEN RETURN '[]'::jsonb; END IF;
-  RETURN COALESCE((SELECT jsonb_agg(jsonb_build_object('run_id', x.run_id, 'client_id', x.client_id) ORDER BY x.first)
+  -- 2199: `held`, while a page is reading one or it rests after failing
+  -- (rpc_e2e_scan_claim): every other page leaves it alone.
+  RETURN COALESCE((SELECT jsonb_agg(jsonb_build_object('run_id', x.run_id, 'client_id', x.client_id,
+                     'held', EXISTS (SELECT 1 FROM public._e2e_scan_claims c WHERE c.run_id = x.run_id AND c.until > now())) ORDER BY x.first)
                      FROM (SELECT q.run_id, r.client_id, min(q.id) AS first FROM public._e2e_scan_queue q JOIN public.scan_runs r ON r.id = q.run_id
                             WHERE public.can_access_client(r.client_id) GROUP BY q.run_id, r.client_id ORDER BY min(q.id) LIMIT 10) x), '[]'::jsonb);
 END $eesq$;
 REVOKE ALL ON FUNCTION public.rpc_e2e_scan_queued() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_queued() TO authenticated;
 
+-- 2199: WHICH PAGE IS READING A WAITING RUN. [stated] Arian, 30 November
+-- 2026, of his own database: "is there potentially dos? could this be
+-- affecting all portals?" It was this. Every open tab of everyone on the team
+-- asked each minute for the runs waiting, opened the client's scan findings
+-- (writing each back in the clear), tried to read the whole run in one go,
+-- ran past the database's time limit, and sealed every one of them again;
+-- the only lock was on the reading itself, and a run that could not be read
+-- was tried again a minute later, by every tab, for as long as it waited. A
+-- run is now taken by one page (`holder`, a name the page makes for itself)
+-- for two minutes at a time, kept while that page reads it, given up when it
+-- is done, and left to rest when it fails: two minutes, then four, eight,
+-- sixteen and thirty, for every page and every person. A page from before
+-- this update asks without a name and is kept off a run another holds. The
+-- claims are kept in _e2e_scan_claims, above rpc_e2e_scan_queued.
+-- p_state: 'take' ({ ok } or { ok: false, busy, resting, until }, or
+-- { ok: false, none } once nothing waits), 'done' (given up) or 'failed'
+-- (resting, for every page, longer each time).
+CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_claim(p_run_id uuid, p_holder text, p_state text DEFAULT 'take') RETURNS jsonb
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eesclaim$
+DECLARE c public._e2e_scan_claims;
+BEGIN
+  IF p_holder IS NULL OR length(p_holder) < 8 OR length(p_holder) > 80 THEN RAISE EXCEPTION 'Which page this is.' USING ERRCODE = '22023'; END IF;
+  IF p_state IS NULL OR p_state NOT IN ('take', 'done', 'failed') THEN RAISE EXCEPTION 'take, done or failed.' USING ERRCODE = '22023'; END IF;
+  IF auth.uid() IS NULL OR NOT public.is_delivery_staff() THEN RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501'; END IF;
+  IF p_state = 'done' THEN
+    DELETE FROM public._e2e_scan_claims WHERE run_id = p_run_id AND holder = p_holder;
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+  IF p_state = 'failed' THEN
+    UPDATE public._e2e_scan_claims
+       SET fails = fails + 1, resting = true, updated_at = now(),
+           until = now() + LEAST(interval '30 minutes', interval '1 minute' * power(2, LEAST(fails + 1, 5)))
+     WHERE run_id = p_run_id AND holder = p_holder
+    RETURNING * INTO c;
+    RETURN jsonb_build_object('ok', true, 'until', c.until);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id) THEN
+    DELETE FROM public._e2e_scan_claims WHERE run_id = p_run_id;
+    RETURN jsonb_build_object('ok', false, 'none', true);
+  END IF;
+  PERFORM public._e2e_scan_may(p_run_id, NULL);   -- the firm's team, for a client of theirs
+  INSERT INTO public._e2e_scan_claims AS x (run_id, holder, by_user, until)
+  VALUES (p_run_id, p_holder, auth.uid(), now() + interval '2 minutes')
+  ON CONFLICT (run_id) DO UPDATE
+     SET holder = EXCLUDED.holder, by_user = EXCLUDED.by_user, until = EXCLUDED.until, resting = false, updated_at = now()
+   WHERE x.until < now() OR (x.holder = EXCLUDED.holder AND NOT x.resting)
+  RETURNING * INTO c;
+  IF c.run_id IS NULL THEN
+    SELECT * INTO c FROM public._e2e_scan_claims WHERE run_id = p_run_id;
+    RETURN jsonb_build_object('ok', false, 'busy', true, 'resting', COALESCE(c.resting, false), 'until', c.until);
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'until', c.until);
+END $eesclaim$;
+REVOKE ALL ON FUNCTION public.rpc_e2e_scan_claim(uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_claim(uuid, text, text) TO authenticated;
+
 -- A waiting run read, once this page has opened what it is matched to: its
 -- results imported in the order they came, then the run closed as its
--- collector closed it. { ok, done, client_id }, or { ok: false, open: true }
--- (open them first), or { ok: false, busy: true } (another page is at it).
-CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_drain(p_run_id uuid) RETURNS jsonb
+-- collector closed it. { ok, done, client_id, more }, or { ok: false, open:
+-- true } (open them first), or { ok: false, busy: true } (another page is at
+-- it, or it rests). 2199: A LITTLE AT A TIME. It read every batch waiting in
+-- one call, which for a long scan ran past the database's time limit, undid
+-- all of it and was tried again; now it reads a hundred results or two
+-- seconds' worth a call (always at least one batch), and says `more` while
+-- any is left, so each call ends well inside the limit and what it read
+-- stays read.
+DROP FUNCTION IF EXISTS public.rpc_e2e_scan_drain(uuid);
+CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_drain(p_run_id uuid, p_holder text DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $eesdrain$
-DECLARE v_client uuid; q record; v_out jsonb; v_n int := 0; v_final boolean;
+DECLARE v_client uuid; q record; v_out jsonb; v_n int := 0; v_final boolean; v_rows int := 0;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id) THEN RETURN jsonb_build_object('ok', true, 'done', 0); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id) THEN
+    DELETE FROM public._e2e_scan_claims WHERE run_id = p_run_id;
+    RETURN jsonb_build_object('ok', true, 'done', 0);
+  END IF;
   v_client := public._e2e_scan_may(p_run_id, NULL);
   IF NOT public.is_delivery_staff() THEN RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501'; END IF;
+  IF EXISTS (SELECT 1 FROM public._e2e_scan_claims c WHERE c.run_id = p_run_id AND c.until > now()
+              AND (c.resting OR c.holder IS DISTINCT FROM p_holder)) THEN
+    RETURN jsonb_build_object('ok', false, 'busy', true);
+  END IF;
   IF NOT pg_try_advisory_xact_lock(hashtext('pental_e2e_scan:' || p_run_id::text)) THEN RETURN jsonb_build_object('ok', false, 'busy', true); END IF;
   PERFORM public._e2e_scan_hold(v_client, p_run_id, NULL);
   IF public._e2e_scan_sealed(v_client, p_run_id, NULL) THEN RETURN jsonb_build_object('ok', false, 'open', true, 'client_id', v_client); END IF;
   FOR q IN SELECT * FROM public._e2e_scan_queue WHERE run_id = p_run_id ORDER BY id FOR UPDATE LOOP
+    EXIT WHEN v_n > 0 AND (v_rows >= 100 OR clock_timestamp() - now() > interval '2 seconds');
     IF q.kind = 'results' THEN
+      v_rows := v_rows + COALESCE(CASE WHEN jsonb_typeof(q.args->'results') = 'array' THEN jsonb_array_length(q.args->'results') END, 0);
       v_final := COALESCE((q.args->>'final')::boolean, false);
       v_out := public._scan_import_core(p_run_id, q.args->'results', v_final, COALESCE((q.args->>'full')::boolean, false));
       IF v_out ? 'error' THEN
@@ -52215,10 +54265,15 @@ BEGIN
     DELETE FROM public._e2e_scan_queue WHERE id = q.id;
     v_n := v_n + 1;
   END LOOP;
-  RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client);
+  IF p_holder IS NOT NULL THEN
+    UPDATE public._e2e_scan_claims SET until = now() + interval '2 minutes', updated_at = now()
+     WHERE run_id = p_run_id AND holder = p_holder;
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client,
+                            'more', EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id));
 END $eesdrain$;
-REVOKE ALL ON FUNCTION public.rpc_e2e_scan_drain(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_drain(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_e2e_scan_drain(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_drain(uuid, text) TO authenticated;
 
 -- ── Sealing what was written in the clear ──────────────────────────────────
 -- What the database wrote itself (or held from before), a page at a time:
@@ -52256,19 +54311,184 @@ CREATE OR REPLACE FUNCTION public._e2e_may_seal(p_client uuid) RETURNS boolean
       OR (p_client IS NOT NULL AND public.current_user_role() IN ('standard', 'contractor') AND public.can_access_client(p_client)));
 $eemay$;
 REVOKE ALL ON FUNCTION public._e2e_may_seal(uuid) FROM PUBLIC, anon, authenticated;
-DROP FUNCTION IF EXISTS public.rpc_e2e_plain_rows(text, uuid, int);
-CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_rows(p_table text, p_after uuid DEFAULT NULL, p_limit int DEFAULT 100, p_client uuid DEFAULT NULL)
-  RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeplain$
-DECLARE v_cols text[] := public._e2e_columns(p_table); v_cond text; v_client text; v_sql text; v_out jsonb; c text; v_busy text := '';
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2200: WHAT IS STILL TO BE SEALED IS NOTED AS IT IS WRITTEN, NOT LOOKED FOR.
+--
+-- [stated] Arian, 4 December 2026: "Please also make sure end to end
+-- encrypted stuff didnt break anything else and fix it if so as this was
+-- something that was missed btw".
+--
+-- What the database writes with words in the clear (a scan's import, a signed
+-- proposal's sections, a timeline entry, a tool through the API) is sealed by
+-- the firm's next browser (rpc_e2e_plain_rows, rpc_e2e_seal_rows). It was
+-- found by reading every sealed column of every row of every table: in each
+-- administrator's and senior's browser every half hour, every five minutes
+-- after a sweep that sealed something (one timeline entry the database wrote
+-- was enough, and its own jobs write them all day), and five tables of it
+-- after every scan a browser imported. On a firm with a scanner, that is every
+-- scan result's evidence and output read again and again, from the disk the
+-- database's plan meters. Now each row written with words in the clear is
+-- noted as it is written (_e2e_plain_due, by a trigger every write of these
+-- columns goes through, and let go as it is sealed or removed), and the
+-- browsers read those rows alone (rpc_e2e_plain_due). What was there before
+-- this update is looked over once, a little at a time, by one browser
+-- (rpc_e2e_due_scan); a firm that turns encryption on from now has all of its
+-- work noted as it does, all of it then being in the clear.
+-- ═══════════════════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS public._e2e_plain_due (
+  tbl text NOT NULL,
+  id uuid NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tbl, id)
+);
+ALTER TABLE public._e2e_plain_due ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public._e2e_plain_due FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public._e2e_due_tables() RETURNS text[]
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $eedtabs$
+  SELECT ARRAY['findings', 'assessments', 'assessment_comments', 'qa_comments', 'timeline_events',
+               'tickets', 'assets', 'scan_results', 'scan_runs', 'co_live', 'assessment_qa'];
+$eedtabs$;
+REVOKE ALL ON FUNCTION public._e2e_due_tables() FROM PUBLIC, anon, authenticated;
+
+-- Whether a row, as to_jsonb gives it, still has words to seal: a sealed
+-- column with words in the clear, an engagement's phase with its scope in the
+-- clear, or (`p_parts`, as the browsers seal them since 2115) an engagement's
+-- own sections or its appendices under one seal, to be sealed again by part.
+CREATE OR REPLACE FUNCTION public._e2e_row_due(p_table text, v jsonb, p_parts boolean DEFAULT true) RETURNS boolean
+  LANGUAGE plpgsql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $eerowdue$
+DECLARE c text; x jsonb; v_due boolean;
 BEGIN
-  IF NOT public._e2e_active() THEN RETURN '[]'::jsonb; END IF;
-  IF p_client IS NULL AND NOT public.can_manage() THEN RETURN '[]'::jsonb; END IF;
-  IF p_client IS NOT NULL AND NOT public._e2e_may_seal(p_client) THEN RETURN '[]'::jsonb; END IF;
+  IF v IS NULL THEN RETURN false; END IF;
+  IF p_table = 'co_live' AND COALESCE(v ->> 'rec_table', '') NOT IN ('findings', 'assessments') THEN RETURN false; END IF;
+  FOREACH c IN ARRAY (CASE WHEN p_table = 'co_live' THEN ARRAY['value'] ELSE public._e2e_columns(p_table) END) LOOP
+    x := v -> c;
+    IF p_table = 'assessments' AND c IN ('summary_sections', 'appendices') THEN
+      v_due := CASE WHEN COALESCE(p_parts, true) THEN public._e2e_parts_due(c, x) ELSE NOT public._e2e_parts_ok(c, x) END;
+      IF v_due THEN RETURN true; END IF;
+      CONTINUE;
+    END IF;
+    IF NOT public._e2e_sealed_json(x) THEN RETURN true; END IF;
+  END LOOP;
+  RETURN p_table = 'assessments' AND public._e2e_phases_plain(v -> 'phases');
+END $eerowdue$;
+REVOKE ALL ON FUNCTION public._e2e_row_due(text, jsonb, boolean) FROM PUBLIC, anon, authenticated;
+
+-- Noted, or let go, as each row is written (any writer: the database's own
+-- functions, a tool through the API, a browser that wrote one seal over an
+-- engagement's sections), and let go as it is removed. Only a write of the
+-- sealed columns asks (UPDATE OF), so a status, a date or a count changed
+-- does not.
+CREATE OR REPLACE FUNCTION public._e2e_due_tg() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeduetg$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM public._e2e_plain_due WHERE tbl = TG_TABLE_NAME AND id = OLD.id;
+    RETURN NULL;
+  END IF;
+  IF NOT public._e2e_active() THEN RETURN NULL; END IF;
+  IF public._e2e_row_due(TG_TABLE_NAME, to_jsonb(NEW)) THEN
+    INSERT INTO public._e2e_plain_due (tbl, id) VALUES (TG_TABLE_NAME, NEW.id) ON CONFLICT (tbl, id) DO NOTHING;
+  ELSIF TG_OP = 'UPDATE' THEN
+    DELETE FROM public._e2e_plain_due WHERE tbl = TG_TABLE_NAME AND id = NEW.id;
+  END IF;
+  RETURN NULL;
+END $eeduetg$;
+REVOKE ALL ON FUNCTION public._e2e_due_tg() FROM PUBLIC, anon, authenticated;
+DO $eeduetgs$
+DECLARE t text; v_cols text;
+BEGIN
+  FOREACH t IN ARRAY public._e2e_due_tables() LOOP
+    SELECT string_agg(quote_ident(c.column_name), ', ' ORDER BY c.ordinal_position) INTO v_cols
+      FROM information_schema.columns c
+     WHERE c.table_schema = 'public' AND c.table_name = t
+       AND c.column_name = ANY (CASE WHEN t = 'co_live' THEN ARRAY['value', 'rec_table']
+                                     WHEN t = 'assessments' THEN public._e2e_columns(t) || ARRAY['phases']
+                                     ELSE public._e2e_columns(t) END);
+    EXECUTE format('DROP TRIGGER IF EXISTS zz_e2e_due ON public.%I', t);
+    -- 2202: a table with none of its sealed columns here has nothing to note
+    -- (and `UPDATE OF` with no column is not a statement).
+    CONTINUE WHEN v_cols IS NULL;
+    EXECUTE format('CREATE TRIGGER zz_e2e_due AFTER INSERT OR UPDATE OF %s OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public._e2e_due_tg()', v_cols, t);
+  END LOOP;
+END $eeduetgs$;
+
+-- Every row of every table noted, as encryption is turned on (all of the work
+-- is then in the clear), and each table taken as looked over.
+CREATE OR REPLACE FUNCTION public._e2e_due_seed_all() RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eedseed$
+DECLARE t text; v_scan jsonb := '{}'::jsonb;
+BEGIN
+  FOREACH t IN ARRAY public._e2e_due_tables() LOOP
+    EXECUTE format('INSERT INTO public._e2e_plain_due (tbl, id) SELECT %L, t.id FROM public.%I t%s ON CONFLICT (tbl, id) DO NOTHING', t, t,
+                   CASE WHEN t = 'co_live' THEN ' WHERE t.rec_table IN (''findings'', ''assessments'')' ELSE '' END);
+    v_scan := v_scan || jsonb_build_object(t, jsonb_build_object('done', true, 'at', now()));
+  END LOOP;
+  UPDATE public._e2e_state SET migration = COALESCE(migration, '{}'::jsonb) || jsonb_build_object('due_scan', v_scan), updated_at = now() WHERE id;
+END $eedseed$;
+REVOKE ALL ON FUNCTION public._e2e_due_seed_all() FROM PUBLIC, anon, authenticated;
+
+-- THE WORK FROM BEFORE THIS UPDATE, LOOKED OVER ONCE. A hundred rows of a
+-- table a call, the next hundred where the last call stopped (kept in
+-- _e2e_state.migration.due_scan), one browser at a time; each row with words
+-- in the clear is noted. Once a table has been looked over to its end, it is
+-- never looked over again: from this update on its rows are noted as they
+-- are written.
+CREATE OR REPLACE FUNCTION public.rpc_e2e_due_scan(p_table text) RETURNS jsonb
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eedscan$
+DECLARE v_st jsonb; v_after uuid; v_ids uuid[]; v_found int := 0; v_n int;
+BEGIN
+  IF NOT public._e2e_active() THEN RETURN jsonb_build_object('ok', true, 'done', true); END IF;
+  IF NOT public.can_manage() THEN RETURN jsonb_build_object('ok', false, 'done', true); END IF;
+  IF NOT (p_table = ANY (public._e2e_due_tables())) THEN RAISE EXCEPTION 'Not a table with sealed words.' USING ERRCODE = '22023'; END IF;
+  IF NOT pg_try_advisory_xact_lock(hashtext('pental.e2e.due_scan')) THEN RETURN jsonb_build_object('ok', true, 'done', false, 'busy', true); END IF;
+  SELECT migration -> 'due_scan' -> p_table INTO v_st FROM public._e2e_state WHERE id;
+  IF COALESCE((v_st ->> 'done')::boolean, false) THEN RETURN jsonb_build_object('ok', true, 'done', true); END IF;
+  v_after := NULLIF(v_st ->> 'after', '')::uuid;
+  EXECUTE format('SELECT array_agg(q.id ORDER BY q.id) FROM (SELECT t.id FROM public.%I t WHERE ($1::uuid IS NULL OR t.id > $1) ORDER BY t.id LIMIT 100) q', p_table)
+    INTO v_ids USING v_after;
+  v_n := COALESCE(array_length(v_ids, 1), 0);
+  IF v_n > 0 THEN
+    EXECUTE format('INSERT INTO public._e2e_plain_due (tbl, id) SELECT %L, t.id FROM public.%I t WHERE t.id = ANY ($1) AND public._e2e_row_due(%L, to_jsonb(t)) ON CONFLICT (tbl, id) DO NOTHING',
+                   p_table, p_table, p_table) USING v_ids;
+    GET DIAGNOSTICS v_found = ROW_COUNT;
+  END IF;
+  UPDATE public._e2e_state
+     SET migration = COALESCE(migration, '{}'::jsonb) || jsonb_build_object('due_scan', COALESCE(migration -> 'due_scan', '{}'::jsonb)
+           || jsonb_build_object(p_table, CASE WHEN v_n < 100 THEN jsonb_build_object('done', true, 'at', now())
+                                               ELSE jsonb_build_object('after', v_ids[v_n], 'at', now()) END)),
+         updated_at = now()
+   WHERE id;
+  RETURN jsonb_build_object('ok', true, 'done', v_n < 100, 'found', v_found);
+END $eedscan$;
+REVOKE ALL ON FUNCTION public.rpc_e2e_due_scan(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_due_scan(text) TO authenticated;
+
+-- THE ROWS NOTED AS STILL TO BE SEALED, a batch at a time: up to `p_limit` of
+-- the noted ids after `p_after`, each still with words to seal handed over as
+-- rpc_e2e_plain_rows hands them (its columns' words and their md5), one sealed
+-- since or removed let go. `next` is where the next batch starts, or null when
+-- there is no more. A client's (`p_client`): only that client's rows, by
+-- whoever may seal them. A scan still importing keeps its rows for later, as
+-- before.
+CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_due(p_table text, p_after uuid DEFAULT NULL, p_limit int DEFAULT 100, p_client uuid DEFAULT NULL,
+                                                    p_parts boolean DEFAULT true)
+  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eepdue$
+DECLARE v_cols text[] := public._e2e_columns(p_table); v_lim int := GREATEST(1, LEAST(COALESCE(p_limit, 100), 200));
+        v_ids uuid[]; v_n int; v_client text; v_busy text := ''; v_sql text; v_out jsonb;
+BEGIN
+  IF NOT public._e2e_active() THEN RETURN jsonb_build_object('rows', '[]'::jsonb, 'next', NULL); END IF;
+  IF p_client IS NULL AND NOT public.can_manage() THEN RETURN jsonb_build_object('rows', '[]'::jsonb, 'next', NULL); END IF;
+  IF p_client IS NOT NULL AND NOT public._e2e_may_seal(p_client) THEN RETURN jsonb_build_object('rows', '[]'::jsonb, 'next', NULL); END IF;
   IF p_table = 'co_live' THEN v_cols := ARRAY['value']; END IF;
-  IF cardinality(v_cols) = 0 THEN RAISE EXCEPTION 'Not a table with sealed words.' USING ERRCODE = '22023'; END IF;
-  v_cond := (SELECT string_agg(format('NOT public._e2e_sealed_json(to_jsonb(t.%I))', x), ' OR ') FROM unnest(v_cols) x);
-  -- 2021: and an engagement whose phases have a scope in the clear.
-  IF p_table = 'assessments' THEN v_cond := v_cond || ' OR public._e2e_phases_plain(t.phases)'; END IF;
+  IF cardinality(v_cols) = 0 OR NOT (p_table = ANY (public._e2e_due_tables())) THEN RAISE EXCEPTION 'Not a table with sealed words.' USING ERRCODE = '22023'; END IF;
+  SELECT array_agg(q.id ORDER BY q.id) INTO v_ids
+    FROM (SELECT d.id FROM public._e2e_plain_due d WHERE d.tbl = p_table AND (p_after IS NULL OR d.id > p_after) ORDER BY d.id LIMIT v_lim) q;
+  v_n := COALESCE(array_length(v_ids, 1), 0);
+  IF v_n = 0 THEN RETURN jsonb_build_object('rows', '[]'::jsonb, 'next', NULL); END IF;
+  -- One sealed since, or removed (a table emptied at once fires nothing), is let go.
+  EXECUTE format('DELETE FROM public._e2e_plain_due d WHERE d.tbl = %L AND d.id = ANY ($1) AND NOT EXISTS (SELECT 1 FROM public.%I t WHERE t.id = d.id AND public._e2e_row_due(%L, to_jsonb(t)))',
+                 p_table, p_table, p_table) USING v_ids;
   IF p_client IS NULL AND p_table = 'findings' THEN
     v_busy := 'AND NOT ((t.scan_fingerprint IS NOT NULL OR t.scan_run_id IS NOT NULL) AND EXISTS (SELECT 1 FROM public.scan_runs br WHERE br.client_id = '
               || public._e2e_client_expr('findings') || ' AND br.status IN (''starting'', ''running'', ''importing'') AND br.updated_at > now() - interval ''30 minutes''))';
@@ -52277,34 +54497,71 @@ BEGIN
   END IF;
   IF p_client IS NOT NULL THEN v_busy := v_busy || format(' AND (%s) = %L::uuid', public._e2e_client_expr(p_table), p_client); END IF;
   v_client := public._e2e_client_expr(p_table);
-  v_sql := format('SELECT COALESCE(jsonb_agg(r ORDER BY r->>''id''), ''[]''::jsonb) FROM (SELECT jsonb_build_object(''id'', t.id, ''client_id'', %s, ''cols'', jsonb_strip_nulls(jsonb_build_object(%s))) AS r FROM public.%I t WHERE (%s) %s %s %s ORDER BY t.id LIMIT %s) q',
+  v_sql := format('SELECT COALESCE(jsonb_agg(r ORDER BY r->>''id''), ''[]''::jsonb) FROM (SELECT jsonb_build_object(''id'', t.id, ''client_id'', %s, ''cols'', jsonb_strip_nulls(jsonb_build_object(%s))) AS r FROM public.%I t WHERE t.id = ANY ($1) AND public._e2e_row_due(%L, to_jsonb(t), %L) %s ORDER BY t.id) q',
     v_client,
-    (SELECT string_agg(format('%L, CASE WHEN public._e2e_sealed_json(to_jsonb(t.%I)) THEN NULL ELSE jsonb_build_object(''v'', to_jsonb(t.%I), ''md5'', md5(t.%I::text)) END', x, x, x, x), ', ') FROM unnest(v_cols) x)
+    (SELECT string_agg(format('%L, CASE WHEN %s THEN jsonb_build_object(''v'', to_jsonb(t.%I), ''md5'', md5(t.%I::text)) END', x, public._e2e_plain_expr(p_table, x, COALESCE(p_parts, true)), x, x), ', ') FROM unnest(v_cols) x)
       || CASE WHEN p_table = 'assessments' THEN ', ''phases'', CASE WHEN public._e2e_phases_plain(t.phases) THEN jsonb_build_object(''v'', t.phases, ''md5'', md5(t.phases::text)) END' ELSE '' END,
-    p_table, v_cond,
-    CASE WHEN p_after IS NOT NULL THEN format('AND t.id > %L::uuid', p_after) ELSE '' END,
-    CASE WHEN p_table = 'co_live' THEN 'AND t.rec_table IN (''findings'', ''assessments'')' ELSE '' END,
-    v_busy,
-    GREATEST(1, LEAST(COALESCE(p_limit, 100), 500)));
-  EXECUTE v_sql INTO v_out;
-  RETURN v_out;
+    p_table, p_table, COALESCE(p_parts, true), v_busy);
+  EXECUTE v_sql INTO v_out USING v_ids;
+  RETURN jsonb_build_object('rows', v_out, 'next', CASE WHEN v_n < v_lim THEN NULL ELSE to_jsonb(v_ids[v_n]) END);
+END $eepdue$;
+REVOKE ALL ON FUNCTION public.rpc_e2e_plain_due(text, uuid, int, uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_due(text, uuid, int, uuid, boolean) TO authenticated;
+
+DROP FUNCTION IF EXISTS public.rpc_e2e_plain_rows(text, uuid, int);
+-- 2115: `p_parts`, from a browser that seals an engagement's own sections and
+-- its appendices by part: it is handed one sealed whole as well, to seal again.
+-- A page from before this update asks without it, and is handed only words in
+-- the clear, as before.
+DROP FUNCTION IF EXISTS public.rpc_e2e_plain_rows(text, uuid, int, uuid);
+CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_rows(p_table text, p_after uuid DEFAULT NULL, p_limit int DEFAULT 100, p_client uuid DEFAULT NULL,
+                                                     p_parts boolean DEFAULT false)
+  RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeplain$
+BEGIN
+  -- 2200: a page from before this update asks here, and is handed the rows
+  -- noted as still to be sealed (rpc_e2e_plain_due), a batch at a time, where
+  -- it was handed what reading the whole table found.
+  RETURN COALESCE(public.rpc_e2e_plain_due(p_table, p_after, p_limit, p_client, COALESCE(p_parts, false)) -> 'rows', '[]'::jsonb);
 END $eeplain$;
-REVOKE ALL ON FUNCTION public.rpc_e2e_plain_rows(text, uuid, int, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_rows(text, uuid, int, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_e2e_plain_rows(text, uuid, int, uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_rows(text, uuid, int, uuid, boolean) TO authenticated;
 
 -- How much there is still to seal, for the progress the browser shows.
-CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_count() RETURNS jsonb
+-- 2200: TWO ANSWERS. `p_look` (the minute's look, _e2eDueSoon): whether
+-- anything is noted, table by table, as the list has it (a row sealed since,
+-- or one still to be sealed by part, the sweep that reads it lets go or
+-- seals), and the tables the work from before this update has not been
+-- looked over in yet (`looking_over`, so it is looked over within the minute
+-- of the update, as 2115 sealed an engagement's sections by part soon after
+-- its own); nothing of the work is read, and no file is counted. Otherwise
+-- (Settings, Security, and a page from before this update): how much is
+-- still in the clear, the rows noted that still hold words in the clear (an
+-- engagement under one seal is encrypted, still to be sealed by part, and is
+-- not counted), and the files. One signature only: a second, with no
+-- argument, would make a call with none ambiguous.
+DROP FUNCTION IF EXISTS public.rpc_e2e_plain_count();
+DROP FUNCTION IF EXISTS public.rpc_e2e_plain_count(boolean);
+CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_count(p_look boolean DEFAULT false) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eepc$
-DECLARE t text; v_cols text[]; v_n bigint; v_out jsonb := '{}'::jsonb;
+DECLARE r record; v_t text; v_n bigint; v_out jsonb := '{}'::jsonb; v_look jsonb;
 BEGIN
   IF NOT public.can_manage() THEN RETURN '{}'::jsonb; END IF;
-  FOREACH t IN ARRAY ARRAY['findings', 'assessments', 'assessment_comments', 'qa_comments', 'timeline_events',
-                           'tickets', 'assets', 'scan_results', 'scan_runs', 'assessment_qa'] LOOP   -- 2069: and the review
-    v_cols := public._e2e_columns(t);
-    EXECUTE format('SELECT count(*) FROM public.%I t WHERE %s', t,
-      (SELECT string_agg(format('NOT public._e2e_sealed_json(to_jsonb(t.%I))', x), ' OR ') FROM unnest(v_cols) x)
-        || CASE WHEN t = 'assessments' THEN ' OR public._e2e_phases_plain(t.phases)' ELSE '' END) INTO v_n;   -- 2021
-    IF v_n > 0 THEN v_out := v_out || jsonb_build_object(t, v_n); END IF;
+  IF COALESCE(p_look, false) THEN
+    FOR r IN SELECT d.tbl, count(*) AS n FROM public._e2e_plain_due d WHERE d.tbl <> 'co_live' GROUP BY d.tbl LOOP
+      v_out := v_out || jsonb_build_object(r.tbl, r.n);
+    END LOOP;
+    IF public._e2e_active() THEN
+      SELECT COALESCE(jsonb_agg(t.tbl ORDER BY t.tbl), '[]'::jsonb) INTO v_look
+        FROM unnest(public._e2e_due_tables()) AS t(tbl) CROSS JOIN public._e2e_state s
+       WHERE s.id AND t.tbl <> 'co_live' AND NOT COALESCE((s.migration -> 'due_scan' -> t.tbl ->> 'done')::boolean, false);
+      IF jsonb_array_length(v_look) > 0 THEN v_out := v_out || jsonb_build_object('looking_over', v_look); END IF;
+    END IF;
+    RETURN v_out;
+  END IF;
+  FOR v_t IN SELECT DISTINCT d.tbl FROM public._e2e_plain_due d WHERE d.tbl <> 'co_live' LOOP
+    EXECUTE format('SELECT count(*) FROM public._e2e_plain_due d JOIN public.%I t ON t.id = d.id WHERE d.tbl = %L AND public._e2e_row_due(%L, to_jsonb(t), false)',
+                   v_t, v_t, v_t) INTO v_n;
+    IF v_n > 0 THEN v_out := v_out || jsonb_build_object(v_t, v_n); END IF;
   END LOOP;
   SELECT count(*) INTO v_n FROM storage.objects o
    WHERE o.bucket_id = 'assessment-files' AND NOT public._e2e_file_open(o.name)
@@ -52312,8 +54569,8 @@ BEGIN
   IF v_n > 0 THEN v_out := v_out || jsonb_build_object('files', v_n); END IF;
   RETURN v_out;
 END $eepc$;
-REVOKE ALL ON FUNCTION public.rpc_e2e_plain_count() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_count() TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_e2e_plain_count(boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_count(boolean) TO authenticated;
 
 -- p_rows: [{ id, cols: { <column>: { md5, value } }, refs: { ... } }]. Each
 -- column is written only while it still holds what was read (its md5), and
@@ -52324,7 +54581,7 @@ DROP FUNCTION IF EXISTS public.rpc_e2e_seal_rows(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_e2e_seal_rows(p_table text, p_rows jsonb, p_client uuid DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeseal$
 DECLARE v_cols text[] := public._e2e_columns(p_table); v_r jsonb; c text; v_val jsonb; v_n int := 0; v_skipped int := 0;
-        v_type text; v_has_refs boolean; v_only text := '';
+        v_type text; v_has_refs boolean; v_only text := ''; v_types jsonb;
 BEGIN
   IF p_client IS NULL AND NOT public.can_manage() THEN RAISE EXCEPTION 'Only an administrator or a senior seals the firm''s work.' USING ERRCODE = '42501'; END IF;
   IF p_client IS NOT NULL AND NOT public._e2e_may_seal(p_client) THEN RAISE EXCEPTION 'Not a client of yours.' USING ERRCODE = '42501'; END IF;
@@ -52334,6 +54591,9 @@ BEGIN
   IF cardinality(v_cols) = 0 THEN RAISE EXCEPTION 'Not a table with sealed words.' USING ERRCODE = '22023'; END IF;
   IF jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) > 500 THEN RAISE EXCEPTION 'Up to 500 rows.' USING ERRCODE = '22023'; END IF;
   v_has_refs := p_table IN ('findings', 'assessments', 'qa_comments', 'assessment_comments');
+  -- 2199: each column's type read once a call.
+  SELECT COALESCE(jsonb_object_agg(column_name, data_type), '{}'::jsonb) INTO v_types
+    FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table;
   PERFORM set_config('pental.e2e_seal', 'on', true);
   FOR v_r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
     FOR c IN SELECT * FROM jsonb_object_keys(COALESCE(v_r->'cols', '{}'::jsonb)) LOOP
@@ -52347,8 +54607,10 @@ BEGIN
       END IF;
       IF NOT (c = ANY (v_cols)) THEN CONTINUE; END IF;
       v_val := v_r->'cols'->c->'value';
-      IF jsonb_typeof(v_val) <> 'string' OR NOT public._e2e_sealed_json(v_val) THEN CONTINUE; END IF;
-      SELECT data_type INTO v_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table AND column_name = c;
+      -- 2115: a seal, or (an engagement's own sections, its appendices) each part of it one.
+      IF NOT ((jsonb_typeof(v_val) = 'string' AND public._e2e_sealed_json(v_val))
+              OR (p_table = 'assessments' AND c IN ('summary_sections', 'appendices') AND public._e2e_sealed_parts(c, v_val))) THEN CONTINUE; END IF;
+      v_type := v_types ->> c;
       EXECUTE format('UPDATE public.%I t SET %I = %s WHERE t.id = $1 AND md5(t.%I::text) IS NOT DISTINCT FROM $2%s',
                      p_table, c, CASE WHEN v_type IN ('jsonb', 'json') THEN '$3' ELSE '($3 #>> ''{}'')' END, c, v_only)
         USING (v_r->>'id')::uuid, v_r->'cols'->c->>'md5', v_val;
@@ -52492,14 +54754,247 @@ UPDATE public.settings SET password_login_enabled = true, sso_google_enabled = f
 
 -- 2018: END
 
+-- 2115: the client's views once more, now that every column this file adds to
+-- an engagement or a finding is there (_client_views_make).
+SELECT public._client_views_make();
+
+
+-- ============================================================================
+-- 2092: SHARED WITH YOU. [stated] Arian, 25 November 2026: "when sharing
+-- there is no way to link to findings / assessments. i want a modern
+-- effective secure efficient beautiful solution for sharing to team members/
+-- clients etc". Asked, he chose: only people who can already see it; Copy
+-- link, or send it in Pental to the team members or the client's people
+-- chosen, with a note (an email, and in Pental).
+--
+-- A share is a line for one person: who sent it, what it points at (its kind
+-- and id, and for a document which one), the sender's note, when, and when
+-- it was seen. It holds nothing of what it points at, and opens nothing: the
+-- link opens only what the person's own rights already open, each table's
+-- rules unchanged. A person reads the ones sent to them and the ones they
+-- sent, marks theirs seen (rpc_share_seen) and puts theirs away. Only
+-- rpc_share_send writes one: the firm's people send, what they share must be
+-- something they can read themselves, and each person it goes to is one of
+-- the firm's people, or, for something of a client's, one of that client's
+-- own people.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.shares (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  to_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  -- Who sent it, as the database wrote them when it was sent: a client's page
+  -- reads none of the firm's people, and still says who it is from.
+  from_name text CHECK (from_name IS NULL OR char_length(from_name) <= 200),
+  kind text NOT NULL CHECK (kind IN ('engagement', 'finding', 'scan', 'client', 'proposal', 'invoice', 'document')),
+  record_id uuid NOT NULL,
+  slot text CHECK (slot IS NULL OR slot IN ('report', 'loa', 'proposal', 'invoice', 'vuln_report')),
+  note text CHECK (note IS NULL OR char_length(note) <= 2000),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  seen_at timestamptz,
+  CONSTRAINT shares_slot_is_a_document CHECK ((kind = 'document') = (slot IS NOT NULL))
+);
+ALTER TABLE public.shares ADD COLUMN IF NOT EXISTS from_name text;
+CREATE INDEX IF NOT EXISTS shares_to_at ON public.shares (to_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS shares_from_at ON public.shares (from_id, created_at DESC);
+ALTER TABLE public.shares ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS shares_read ON public.shares;
+CREATE POLICY shares_read ON public.shares FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND (to_id = public.current_profile_id() OR from_id = public.current_profile_id()));
+DROP POLICY IF EXISTS shares_put_away ON public.shares;
+CREATE POLICY shares_put_away ON public.shares FOR DELETE TO authenticated
+  USING (public.mfa_is_fresh() AND to_id = public.current_profile_id());
+REVOKE ALL ON public.shares FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON public.shares TO authenticated;
+GRANT ALL ON public.shares TO service_role;
+
+-- Sent: one line for each person chosen (50 at most), with the sender's note.
+CREATE OR REPLACE FUNCTION public.rpc_share_send(p_to uuid[], p_kind text, p_record uuid, p_slot text DEFAULT NULL, p_note text DEFAULT NULL)
+  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $shrsend$
+DECLARE
+  v_me uuid := public.current_profile_id();
+  v_role text := public.current_user_role();
+  v_note text := NULLIF(btrim(COALESCE(p_note, '')), '');
+  v_slot text := NULLIF(btrim(COALESCE(p_slot, '')), '');
+  v_client uuid;
+  v_ok boolean := false;
+  v_seen uuid[] := ARRAY[]::uuid[];
+  v_to uuid;
+  v_p record;
+  v_sent integer := 0;
+  v_from text;
+BEGIN
+  IF v_me IS NULL OR NOT public.mfa_is_fresh() THEN
+    RAISE EXCEPTION 'Sign in again to send it' USING ERRCODE = '42501';
+  END IF;
+  SELECT left(NULLIF(btrim(COALESCE(NULLIF(btrim(pr.name), ''), pr.email, '')), ''), 200) INTO v_from FROM public.profiles pr WHERE pr.id = v_me;
+  IF v_role IS NULL OR v_role NOT IN ('admin', 'senior', 'standard', 'sales', 'marketing', 'contractor') THEN
+    RAISE EXCEPTION 'Sending in Pental is for the firm''s people' USING ERRCODE = '42501';
+  END IF;
+  IF p_kind IS NULL OR p_kind NOT IN ('engagement', 'finding', 'scan', 'client', 'proposal', 'invoice', 'document') THEN
+    RAISE EXCEPTION 'That is not something that can be shared' USING ERRCODE = '22023';
+  END IF;
+  IF (p_kind = 'document') <> (v_slot IS NOT NULL)
+     OR (v_slot IS NOT NULL AND v_slot NOT IN ('report', 'loa', 'proposal', 'invoice', 'vuln_report')) THEN
+    RAISE EXCEPTION 'That is not a document that can be shared' USING ERRCODE = '22023';
+  END IF;
+  IF v_note IS NOT NULL AND char_length(v_note) > 2000 THEN
+    RAISE EXCEPTION 'A note is 2,000 characters at most' USING ERRCODE = '22023';
+  END IF;
+  IF p_to IS NULL OR cardinality(p_to) = 0 OR cardinality(p_to) > 50 THEN
+    RAISE EXCEPTION 'Choose between one and 50 people' USING ERRCODE = '22023';
+  END IF;
+  -- What it is, whose it is, and whether the sender can read it, by the same
+  -- rules their own reads are given.
+  IF p_kind = 'engagement' OR v_slot IN ('report', 'loa') THEN
+    SELECT a.client_id, public.can_access_assessment(a.id) INTO v_client, v_ok FROM public.assessments a WHERE a.id = p_record;
+  ELSIF p_kind = 'finding' THEN
+    SELECT COALESCE(a.client_id, r.client_id),
+           CASE WHEN f.assessment_id IS NOT NULL THEN public.can_access_assessment(f.assessment_id)
+                WHEN r.client_id IS NOT NULL THEN public.can_access_client(r.client_id)
+                ELSE false END
+      INTO v_client, v_ok
+      FROM public.findings f
+      LEFT JOIN public.assessments a ON a.id = f.assessment_id
+      LEFT JOIN public.scan_runs r ON r.id = f.scan_run_id
+     WHERE f.id = p_record;
+  ELSIF p_kind = 'scan' OR v_slot = 'vuln_report' THEN
+    SELECT r.client_id, public.can_access_client(r.client_id) INTO v_client, v_ok FROM public.scan_runs r WHERE r.id = p_record;
+  ELSIF p_kind = 'client' THEN
+    SELECT c.id, public.can_access_client(c.id) INTO v_client, v_ok FROM public.clients c WHERE c.id = p_record;
+  ELSIF p_kind = 'proposal' OR v_slot = 'proposal' THEN
+    SELECT p.client_id, public.can_access_client(p.client_id) INTO v_client, v_ok FROM public.proposals p WHERE p.id = p_record;
+  ELSIF p_kind = 'invoice' OR v_slot = 'invoice' THEN
+    SELECT i.client_id, public.can_access_client(i.client_id) INTO v_client, v_ok FROM public.invoices i WHERE i.id = p_record;
+  END IF;
+  IF NOT COALESCE(v_ok, false) THEN
+    RAISE EXCEPTION 'That is not something you can open, so it cannot be shared' USING ERRCODE = '42501';
+  END IF;
+  FOREACH v_to IN ARRAY p_to LOOP
+    IF v_to IS NULL OR v_to = v_me OR v_to = ANY (v_seen) THEN CONTINUE; END IF;
+    v_seen := v_seen || v_to;
+    SELECT pr.id, pr.role, pr.client_id, COALESCE(pr.active, true) AS active INTO v_p FROM public.profiles pr WHERE pr.id = v_to;
+    IF NOT FOUND OR NOT v_p.active THEN
+      RAISE EXCEPTION 'One of the people chosen is not here any more' USING ERRCODE = '22023';
+    END IF;
+    IF v_p.role = 'client' AND (v_client IS NULL OR v_p.client_id IS DISTINCT FROM v_client) THEN
+      RAISE EXCEPTION 'One of the people chosen is not one of this client''s' USING ERRCODE = '42501';
+    END IF;
+    INSERT INTO public.shares (from_id, from_name, to_id, kind, record_id, slot, note)
+    VALUES (v_me, v_from, v_to, p_kind, p_record, v_slot, v_note);
+    v_sent := v_sent + 1;
+  END LOOP;
+  RETURN jsonb_build_object('ok', true, 'sent', v_sent);
+END $shrsend$;
+REVOKE ALL ON FUNCTION public.rpc_share_send(uuid[], text, uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_share_send(uuid[], text, uuid, text, text) TO authenticated;
+
+-- Seen: the ones named, or all of this person's.
+CREATE OR REPLACE FUNCTION public.rpc_share_seen(p_ids uuid[] DEFAULT NULL)
+  RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $shrseen$
+DECLARE v_me uuid := public.current_profile_id(); v_n integer := 0;
+BEGIN
+  IF v_me IS NULL OR NOT public.mfa_is_fresh() THEN
+    RAISE EXCEPTION 'Sign in again' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.shares SET seen_at = now()
+   WHERE to_id = v_me AND seen_at IS NULL AND (p_ids IS NULL OR id = ANY (p_ids));
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n;
+END $shrseen$;
+REVOKE ALL ON FUNCTION public.rpc_share_seen(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_share_seen(uuid[]) TO authenticated;
+
+-- Heard as it is sent (the portal listens for its own, by to_id).
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN CREATE PUBLICATION supabase_realtime; END IF;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.shares; EXCEPTION WHEN duplicate_object THEN NULL; END;
+END $$;
+-- 2092: END
+
+
+-- ════════════════════════════════════════════════════════════════════════
+-- 2178: WHO HAS A RETEST. [stated] Arian, 29 November 2026: "also with retests,
+-- similar to qa, there should be an asisgn to me, with multi selectors as
+-- well"; "(obviously others can still do it, just a small way to manage it and
+-- organise it, then only appeasrs for that tester and goes away from others)".
+-- Asked, he chose: only a request nobody has can be taken; one somebody has
+-- says who, and an administrator can take it over; ticked several, the free
+-- ones are taken and the rest named.
+--   - `findings.retest_assignee` (above): whose it is, or nobody's;
+--   - tr_retest_assignee: a request asked for again is nobody's; a session may
+--     set it only to itself or to nobody, and only where it was nobody's or its
+--     own (an administrator, either way); the database's own work is not asked;
+--   - rpc_retest_assign(ids, 'take' | 'over' | 'give'): Assign to Me (those
+--     nobody has, and the caller's own), Take Over (an administrator's), and
+--     Unassign (the caller's own; an administrator's, anybody's), each only on
+--     a request still asked for that the caller may work on; says which were
+--     done and which are somebody else's.
+-- Anybody at the firm may still retest one somebody has (the finding's own
+-- rules are as they were).
+-- ════════════════════════════════════════════════════════════════════════
+CREATE OR REPLACE FUNCTION public._retest_assignee_rule() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
+DECLARE v_me uuid;
+BEGIN
+  IF NEW.retest_requested_at IS DISTINCT FROM OLD.retest_requested_at THEN
+    NEW.retest_assignee := NULL;
+    RETURN NEW;
+  END IF;
+  IF NEW.retest_assignee IS NOT DISTINCT FROM OLD.retest_assignee OR auth.uid() IS NULL THEN RETURN NEW; END IF;
+  IF public.current_user_role() = 'admin' THEN RETURN NEW; END IF;
+  v_me := public.current_profile_id();
+  IF v_me IS NOT NULL AND (NEW.retest_assignee IS NULL OR NEW.retest_assignee = v_me)
+     AND (OLD.retest_assignee IS NULL OR OLD.retest_assignee = v_me) THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'That retest is with somebody else' USING ERRCODE = '42501';
+END $$;
+DROP TRIGGER IF EXISTS tr_retest_assignee ON public.findings;
+CREATE TRIGGER tr_retest_assignee BEFORE UPDATE OF retest_assignee, retest_requested_at ON public.findings
+  FOR EACH ROW EXECUTE FUNCTION public._retest_assignee_rule();
+
+CREATE OR REPLACE FUNCTION public.rpc_retest_assign(p_ids uuid[], p_do text DEFAULT 'take') RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
+DECLARE
+  v_me uuid := public.current_profile_id();
+  v_role text := public.current_user_role();
+  v_done uuid[] := '{}';
+  v_held jsonb := '[]'::jsonb;
+  f record;
+BEGIN
+  IF v_me IS NULL OR v_role NOT IN ('admin', 'senior', 'standard', 'contractor') OR NOT public.mfa_is_fresh() THEN
+    RAISE EXCEPTION 'Only the firm''s people may assign a retest' USING ERRCODE = '42501';
+  END IF;
+  IF p_do NOT IN ('take', 'over', 'give') THEN RAISE EXCEPTION 'take, over or give' USING ERRCODE = '22023'; END IF;
+  IF p_do = 'over' AND v_role <> 'admin' THEN RAISE EXCEPTION 'Only an administrator may take a retest over' USING ERRCODE = '42501'; END IF;
+  FOR f IN SELECT id, assessment_id, retest_assignee FROM public.findings
+            WHERE id = ANY(COALESCE(p_ids, '{}'::uuid[])) AND retest_requested IS TRUE AND retest_status = 'requested'
+            ORDER BY id FOR UPDATE LOOP
+    IF NOT public.can_access_assessment(f.assessment_id) THEN CONTINUE; END IF;
+    IF p_do = 'give' THEN
+      IF f.retest_assignee IS NOT NULL AND (f.retest_assignee = v_me OR v_role = 'admin') THEN
+        UPDATE public.findings SET retest_assignee = NULL WHERE id = f.id;
+        v_done := v_done || f.id;
+      END IF;
+    ELSIF f.retest_assignee IS NULL OR f.retest_assignee = v_me OR p_do = 'over' THEN
+      UPDATE public.findings SET retest_assignee = v_me WHERE id = f.id;
+      v_done := v_done || f.id;
+    ELSE
+      v_held := v_held || jsonb_build_object('id', f.id, 'by', f.retest_assignee);
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('done', to_jsonb(v_done), 'held', v_held);
+END $$;
+REVOKE ALL ON FUNCTION public.rpc_retest_assign(uuid[], text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_retest_assign(uuid[], text) TO authenticated;
+REVOKE ALL ON FUNCTION public._retest_assignee_rule() FROM PUBLIC, anon, authenticated;
+
 -- 1806: the version stamp below is written by this file and read by anyone,
 -- never written by a session (a signed-in user could otherwise set it, and a
 -- re-run of this file skips work keyed on it).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._pental_schema_version FROM PUBLIC, anon, authenticated;
 
--- schema-fingerprint: 9f1f2bf8ca8eb6bf @ 2025112402
+-- schema-fingerprint: 25cd6a2b282b6bb4 @ 2025120505
 INSERT INTO public._pental_schema_version (id, version, applied_at)
-VALUES (1, 2025112402, now())
+VALUES (1, 2025120505, now())
 ON CONFLICT (id) DO UPDATE
   SET version = EXCLUDED.version, applied_at = now();
 
