@@ -8,16 +8,27 @@
 
 var _DASH_GROUPS = [];
 var _DASH_WIDGETS = {};
+var _E2E_GRC_WORDS = {};
+var _E2E_PUR_WORDS = {};
+var _GRC_PAGES = [];
+var _HPC_HELD = {};
+var _PHI_PAGES = [];
+var _PP_PROMPT_KEYS = [];
+var _PUR_PAGES = [];
 function _SCAN_FIELD_DEFS() { return []; }
 var _SCAN_GUIDE = '';
 var _SCAN_NOT_UPDATED = '';
 var _SCAN_PROVIDER_COLS = null;
 var _SCAN_SEV_ORDER = {};
+var _SOC_PAGES = [];
 var _TRACKER_COLS = '';
 function _aBillingHtml() { return ''; }
 function _aBillingRead() { return; }
 function _aBillingSaid() { return; }
 async function _aBillingSave() { return Promise.resolve(null); }
+function _aiHelperCardHtml() { return ''; }
+function _aiUseCardHtml() { return ''; }
+function _aiWifCardHtml() { return ''; }
 async function _arDelMeetings() { return Promise.resolve(null); }
 async function _arDelProposals() { return Promise.resolve(null); }
 function _assInvoiceOf() { return; }
@@ -56,9 +67,14 @@ function _docsSecHtml() { return ''; }
 function _docsTitleOf() { return ''; }
 async function _docsZip() { return Promise.resolve(null); }
 function _docsZipItems() { return; }
+function _draftsLeftOutSay() { return 0; }
 function _dsBackCheck() { return; }
 function _dsPaintLive() { return; }
 function _dsTabHtml() { return ''; }
+async function _e2eGrcFileClient() { return Promise.resolve(null); }
+async function _e2eSealGrc() { return Promise.resolve(null); }
+async function _e2eSealPhi() { return Promise.resolve(null); }
+async function _e2eSealPur() { return Promise.resolve(null); }
 async function _e2eTicketsDue() { return Promise.resolve(null); }
 function _emailSignatureHtml() { return ''; }
 function _engBilling() { return; }
@@ -67,6 +83,16 @@ function _engInvoices() { return []; }
 function _findingTicketsHtml() { return ''; }
 async function _finishDocsConnect() { return; }
 async function _finishXeroConnect() { return Promise.resolve(null); }
+function _grcClientHas() { return; }
+function _grcOffNote() { return ''; }
+function _grcPerson() { return; }
+function _grcSettingsHtml() { return ''; }
+function _grcStaff() { return; }
+function _heldBackSaid() { return ''; }
+function _hpEnsure() { return; }
+function _hpMay() { return false; }
+function _hpToggle() { return; }
+function _hpcIs() { return; }
 function _invAmountText() { return; }
 function _invGross() { return; }
 function _invMoney() { return; }
@@ -77,6 +103,9 @@ function _invStripeSends() { return false; }
 function _invTeamShown() { return; }
 function _invTotalText() { return; }
 function _isScanFinding() { return false; }
+function _itEngCardHtml() { return ''; }
+function _itMyWaysHtml() { return ''; }
+function _itSettingsHtml() { return ''; }
 function _kitMail() { return; }
 function _lbiCardHtml() { return ''; }
 function _lfPaintQa() { return; }
@@ -86,9 +115,26 @@ function _loadSubscriptionData() { return Promise.resolve(null); }
 async function _loadXeroExtras() { return Promise.resolve(null); }
 function _mayDeliver() { return false; }
 function _migPanelHtml() { return ''; }
+function _ntDockEnsure() { return; }
+function _ntDockHtml() { return ''; }
+function _ntKeepAfter() { return; }
+function _ntKeepBefore() { return; }
+function _ntKeyGet() { return; }
+function _ntKeyMatch() { return; }
+function _ntMay() { return; }
+function _ntPreload() { return; }
+function _ntShow() { return; }
+function _ntToggleNotes() { return; }
 function _onScanFindingPage() { return false; }
+function _ownMay() { return false; }
 async function _patchProposalAuth() { return Promise.resolve(null); }
 async function _payReturned() { return; }
+function _pdfHoldsDrafts() { return 0; }
+function _phdClientCard() { return ''; }
+async function _phdStandalone() { return Promise.resolve(null); }
+function _phiClientHas() { return; }
+function _phiSettingsHtml() { return ''; }
+function _phiWorker() { return; }
 function _pmBarHtml() { return ''; }
 function _pmDests() { return; }
 function _pmHash() { return; }
@@ -97,10 +143,19 @@ function _pmOpFlush() { return; }
 function _pmSettingsCardHtml() { return ''; }
 async function _pmStatusLoad() { return Promise.resolve(null); }
 async function _pmailCheck() { return; }
+function _ppOn() { return; }
+function _ppPrompt() { return; }
+function _ppScopeGenHtml() { return ''; }
 function _proposalFilename() { return; }
 function _pstCfg() { return {}; }
 function _pstClientCardHtml() { return ''; }
 function _pstMay() { return false; }
+function _purClientHas() { return; }
+function _purEngCardHtml() { return ''; }
+function _purSettingsHtml() { return ''; }
+function _purSocSide() { return; }
+function _purStaffPage() { return; }
+function _pvClientPdfs() { return false; }
 function _qaActs() { return; }
 function _qaActsFor() { return; }
 function _qaAppendixAt() { return; }
@@ -154,11 +209,16 @@ function _qaTypedOpen() { return; }
 function _qaUrlOk() { return ''; }
 function _qaWhere() { return; }
 function _qaWriteMarkup() { return; }
+function _rdClientsHtml() { return ''; }
 function _renderAttestationTemplateFields() { return; }
 function _renderInvoiceTemplateFields() { return; }
 function _renderProposalTemplateFields() { return; }
 function _rqHeadHtml() { return ''; }
 function _rqSummaryNoteHtml() { return ''; }
+function _scId() { return ''; }
+function _scMay() { return; }
+function _scPicked() { return; }
+function _scSettingsHtml() { return ''; }
 function _scanApplyFieldMap() { return; }
 async function _scanCap() { return Promise.resolve(null); }
 function _scanCapNow() { return; }
@@ -177,6 +237,11 @@ function _selfScanHolds() { return false; }
 function _selfScanModuleOn() { return false; }
 async function _showPushToken() { return Promise.resolve(null); }
 function _signatureOn() { return false; }
+function _socClientMonitored() { return; }
+function _socOffNote() { return ''; }
+function _socPerson() { return; }
+function _socSettingsHtml() { return ''; }
+function _socStaff() { return; }
 function _ssApplianceAdd() { return; }
 function _ssAppliancePicker() { return ''; }
 async function _ssApplianceRemove() { return Promise.resolve(null); }
@@ -233,12 +298,15 @@ function downloadInvoicePdf() { return Promise.resolve(null); }
 async function downloadProposal() { return; }
 function downloadProposalPdf() { return; }
 async function duplicateProposal() { return Promise.resolve(null); }
+async function genAttestationDOCX() { return null; }
 async function genAttestationPDF() { return null; }
+async function genInvoiceDOCX() { return Promise.resolve(null); }
 async function genInvoicePDF() { return null; }
 async function genProposalDOCX() { return Promise.resolve(null); }
 async function genProposalPDF() { return null; }
 function getClientUsers() { return []; }
 function getQAChanges() { return []; }
+function grcEnabled() { return false; }
 function hasBankPayment() { return false; }
 function hasStripe() { return; }
 function isContractor() { return; }
@@ -256,6 +324,7 @@ function payInvoice() { return; }
 function pdfFromDocxAttestation() { return null; }
 function pdfFromDocxInvoice() { return; }
 function pdfFromDocxProposal() { return; }
+function phishingEnabled() { return false; }
 async function pullInvoiceFromXeroNow() { return Promise.resolve(null); }
 async function pushInvoiceToXeroNow() { return Promise.resolve(null); }
 async function pushMissingToXero() { return Promise.resolve(null); }
@@ -273,6 +342,8 @@ function renderDashboard() { return ''; }
 function renderFeedbackModal() { return; }
 function renderFeedbackPage() { return ''; }
 function renderFeedbackStatus() { return ''; }
+function renderGrcClientPage() { return ''; }
+function renderGrcPage() { return ''; }
 function renderInvoiceModal() { return; }
 function renderInvoiceStatus() { return ''; }
 function renderInvoiceViewModal() { return ''; }
@@ -286,10 +357,14 @@ function renderMeetingsPage() { return ''; }
 function renderMigrateModal() { return ''; }
 function renderPaymentAllModal() { return ''; }
 function renderPaymentModal() { return ''; }
+function renderPhishingClientPage() { return ''; }
+function renderPhishingPage() { return ''; }
 function renderPosture() { return ''; }
 function renderProposalColumn() { return ''; }
 function renderProposalModal() { return; }
 function renderProposalsPage() { return ''; }
+function renderPurpleClientPage() { return ''; }
+function renderPurplePage() { return ''; }
 function renderPushTokenModal() { return; }
 function renderQACommentModal() { return; }
 function renderQAInlineCommentModal() { return; }
@@ -306,10 +381,16 @@ function renderScanPlanModal() { return; }
 function renderScanProviderModal() { return; }
 function renderScanTargetsModal() { return; }
 function renderScans() { return ''; }
+function renderScopePickModal() { return ''; }
+function renderScopeVersionsModal() { return ''; }
+function renderScopingPage() { return ''; }
 function renderSetupWizard() { return ''; }
 function renderSignModal() { return ''; }
 function renderSignatures() { return ''; }
+function renderSocClientPage() { return ''; }
+function renderSocPage() { return ''; }
 function renderSubscriptionPage() { return ''; }
+function renderTesterVpnPage() { return ''; }
 function renderTrackerModal() { return; }
 function renderWithdrawDeliveryModal() { return ''; }
 function reopenProposal() { return; }
@@ -326,11 +407,14 @@ async function savePaymentSettings() { return; }
 async function saveProposalSettings() { return Promise.resolve(null); }
 async function saveSelfScanSettings() { return Promise.resolve(null); }
 async function saveXeroSettings() { return Promise.resolve(null); }
+function scBack() { return; }
 async function sendInvoice() { return; }
 async function sendProposal() { return Promise.resolve(null); }
+function socEnabled() { return false; }
 async function startQAReview() { return Promise.resolve(null); }
 async function submitForQA() { return Promise.resolve(null); }
 function switchLoaSigTab() { return; }
 async function testStripeConnection() { return Promise.resolve(null); }
+function testerVpnEnabled() { return false; }
 function uploadLoASignature() { return; }
 function viewInvoiceInXero() { return; }

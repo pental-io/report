@@ -45,11 +45,14 @@ try {
   var _signedOutWhy = sessionStorage.getItem('pental_signed_out_why');
   if (_signedOutWhy) { sessionStorage.removeItem('pental_signed_out_why'); window._ssoError = _signedOutWhy; }
 } catch(e) {}
-function _testersLink(n) { return 'https://pental.io/manage' + (n > 0 ? '?testers=' + n : ''); }
-function _testersWord(n) { return n + (n === 1 ? ' tester' : ' testers'); }
-function _roleWord(r) { return r === 'contractor' ? 'External' : (r || 'user'); }
+function _testersLink(n) { return 'https://pental.io/manage' + (n > 0 ? '?seats=' + n : ''); }
+function _testersWord(n) { return n + (n === 1 ? ' seat' : ' seats'); }
+var _ROLE_NAMES = { admin: 'Admin', senior: 'Senior Penetration Tester', standard: 'Penetration Tester', contractor: 'External Penetration Tester', sales: 'Sales', marketing: 'Marketing', client: 'Client', soc_analyst: 'SOC Analyst', soc_senior: 'Senior SOC Analyst', grc_analyst: 'GRC Analyst', grc_senior: 'Senior GRC Analyst' };
+function _roleName(r) { return _ROLE_NAMES[r] || (r ? String(r).charAt(0).toUpperCase() + String(r).slice(1) : 'User'); }
+function _roleBadge(r) { return '<span class="badge badge-' + esc(String(r || '')) + '">' + esc(_roleName(r)) + '</span>'; }
+function _roleWord(r) { return _roleName(r); }
 function _testersFullLine(n) {
-  return n === 1 ? 'Your subscription is for 1 tester, already in use.' : 'Your subscription is for ' + n + ' testers, all in use.';
+  return n === 1 ? 'Your subscription is for 1 seat, already in use.' : 'Your subscription is for ' + n + ' seats, all in use.';
 }
 var _ENT_CONTACT = 'hello@pental.io';
 function _entTrial(t) {
@@ -826,6 +829,8 @@ var _LOAD_MIN_VISIBLE_MS = 320;
 var _loadShowTimer = null;
 var _loadVisible = false;
 function _showLoading(_maxMs) {
+
+  if (window._tplPvQuiet) return;
   _loadCount++;
 
   if (_loadCount === 1 && !_loadVisible && !_loadShowTimer) {
@@ -855,6 +860,7 @@ function _showLoading(_maxMs) {
   }, (typeof _maxMs === 'number' && _maxMs > 0) ? _maxMs : 60000);
 }
 function _hideLoading() {
+  if (window._tplPvQuiet) return;
   _loadCount = Math.max(0, _loadCount - 1);
   if (_loadCount !== 0) return;
 
@@ -1980,10 +1986,15 @@ function updatePhaseField(idx, field, value) {
   phases[idx][field] = value;
   _updatePhaseTotals();
 }
+function _propRepDays() {
+  var el = document.getElementById('pRepDays');
+  return el ? Math.max(0, parseFloat(el.value) || 0) : 0;
+}
 function _updatePhaseTotals(opts) {
   var phases = window._proposalPhases || [];
   var totalDays = 0;
   phases.forEach(function(ph) { totalDays += (parseFloat(ph.test_days) || 0); });
+  totalDays += _propRepDays();
   var _dtEl = document.getElementById('pDealType');
   var _dtVal = _dtEl ? _dtEl.value : 'standard';
 
@@ -2020,7 +2031,9 @@ function _updatePhaseTotals(opts) {
     if (typeof invoicesEnabled === 'function' && !invoicesEnabled()) {
       el.innerHTML = '<strong>Total: ' + totalDays + ' days</strong>';
     } else {
-      el.innerHTML = '<strong>Total: ' + totalDays + ' days &middot; ' + _curSym() + totalCost.toLocaleString() + ' (ex. VAT)</strong>' + _extra;
+      var _frEl = document.getElementById('pFullRate');
+      var _full = (_frEl && _frEl.checked) ? totalDays * (parseFloat(_frEl.getAttribute('data-rate')) || 0) : 0;
+      el.innerHTML = '<strong>Total: ' + totalDays + ' days &middot; ' + (_full > totalCost ? '<s style="color:var(--gray);font-weight:400">' + _curSym() + Math.round(_full).toLocaleString() + '</s> ' : '') + _curSym() + totalCost.toLocaleString() + ' (ex. VAT)</strong>' + _extra;
     }
   }
   var startEl = document.getElementById('pStart') || document.getElementById('aStart');
@@ -2062,9 +2075,9 @@ function _renderPhaseCards(viewOnly) {
     if (_phIsCustom) h += '<input type="text" class="form-input" id="phTypeCustom_' + idx + '" value="' + esc(ph.type || '') + '" placeholder="Enter custom type..." style="margin-top:0.25rem;height:30px;font-size:0.85rem" oninput="window._proposalPhases[' + idx + '].type=this.value"' + (viewOnly ? ' disabled' : '') + '>';
     h += '</div>';
     h += '<div class="form-group" style="max-width:120px"><label class="form-label" style="font-size:0.78rem">Charged Days</label>';
-    h += '<input type="number" class="form-input" id="phDays_' + idx + '" value="' + (ph.test_days || 5) + '" min="1" max="60" step="1" data-pidx="' + idx + '" data-pfield="test_days" oninput="_phUpdate(this)" onchange="_phUpdate(this)"' + (viewOnly ? ' disabled' : '') + '></div>';
+    h += '<input type="number" class="form-input" id="phDays_' + idx + '" value="' + (ph.test_days || 5) + '" min="0.25" max="60" step="0.25" data-pidx="' + idx + '" data-pfield="test_days" oninput="_phUpdate(this)" onchange="_phUpdate(this)"' + (viewOnly ? ' disabled' : '') + '></div>';
     h += '</div>';
-    h += '<div class="form-group" style="margin-bottom:0"><label class="form-label" style="font-size:0.78rem">Scope</label>';
+    h += '<div class="form-group" style="margin-bottom:0"><div class="pp-scope-head"><label class="form-label" style="font-size:0.78rem" for="phScope_' + idx + '">Scope</label>' + _ppScopeGenHtml(idx, viewOnly) + '</div>';
     h += '<textarea class="form-textarea" id="phScope_' + idx + '" rows="2" placeholder="Enter scope items, one per line..." data-pidx="' + idx + '" data-pfield="scope" oninput="_phUpdate(this)" onchange="_phUpdate(this)"' + (viewOnly ? ' disabled' : '') + '>' + esc(ph.scope || '') + '</textarea></div>';
 
     h += '<label class="ph-retest' + (viewOnly ? ' ro' : '') + '">';
@@ -2153,6 +2166,7 @@ function _getPhasesSummary() {
     }
     return DAY_RATE;
   })();
+  totalDays += _propRepDays();
   return {
     phases: phases.map(function(ph, idx) {
       var daysEl = document.getElementById('phDays_' + idx);
@@ -2494,10 +2508,15 @@ function _authLogo__portal() {
 }
 var IC={
 
+note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M15 3v4h4"/><line x1="8.5" y1="11" x2="15.5" y2="11"/><line x1="8.5" y1="14.5" x2="15.5" y2="14.5"/><line x1="8.5" y1="18" x2="12.5" y2="18"/></svg>',
+buddy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.2L18 9l-4.4 1.8L12 15l-1.6-4.2L6 9l4.4-1.8z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/><path d="M5 15.5l.6 1.4 1.4.6-1.4.6L5 19.5l-.6-1.4-1.4-.6 1.4-.6z"/></svg>',
+
 tune:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M16 6h4M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
 
 owner:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 17h18l-1.5-9-4.5 3.5L12 5l-3 6.5L4.5 8z"/><line x1="4" y1="20.5" x2="20" y2="20.5"/></svg>',
 home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+
+phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h3l1.5 4.5-2 1.5a11 11 0 006.5 6.5l1.5-2L21 15v3a2 2 0 01-2 2C10.7 20 4 13.3 4 5a2 2 0 012-2z"/></svg>',
 menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
 dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
 
@@ -4387,6 +4406,9 @@ function _sevStyleLayered() {
 
     if (!fd && fid && typeof _docxFileDesign === 'function') fd = _docxFileDesign('vuln_report', fid);
     if (fd && fd.severity_style) Object.assign(c, _sevStyleOwnOf(fd.severity_style));
+
+    var pv = window._tplPvDraft;
+    if (pv && pv.style) Object.assign(c, _sevStyleOwnOf(pv.style));
   } catch (e) {}
   return _sevStyleNorm(c);
 }
@@ -4636,6 +4658,7 @@ function applyFavicon(dataUrl) {
 }
 function esc(s){return s?String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"):""}
 function jsArg(v){return esc(JSON.stringify(v==null?'':String(v)))}
+function _b64Utf8(s){var b=new TextEncoder().encode(String(s)),o='';for(var i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)}
 function _errMsg(e){if(!e)return'Unknown error';if(typeof e==='string')return e;return e.message||JSON.stringify(e)||'Unknown error'}
 var _SEV_BADGE_KEYS=['critical','high','medium','low','info'];
 var _SLABEL_MAP={'contractor':'External','pending_signature':'Pending Signature','part_remediated':'Part Remediated','draft':'Pending','Draft':'Pending','in_progress':'In Progress','qa_review':'QA Review','remediation_test':'Remediation Test','past_due':'Past Due'};
@@ -4686,13 +4709,29 @@ window._conOnWork = _conOnWork;
 window._conTeamName = _conTeamName;
 var _ASSESS_PAGES = ['assessments', 'assessment-detail', 'finding-detail', 'retests'];
 var _CLIENT_PAGES = ['dashboard', 'scans', 'scan-detail', 'proposals', 'signatures', 'assessments', 'assessment-detail',
-  'finding-detail', 'findings', 'invoices', 'my-profile', 'posture', 'assets'];
+  'finding-detail', 'findings', 'invoices', 'my-profile', 'posture', 'assets', 'monitoring', 'compliance', 'purple-client', 'phishing-client'];
 function canAccessPage(page) {
   if (!S.profile) return page === 'dashboard';
 
   if (_PORTAL_PAGES.indexOf(page) < 0) return false;
 
   if (S.profile.role === 'client' && _CLIENT_PAGES.indexOf(page) < 0) return false;
+
+  if (page === 'notes') return _ownMay();
+
+  if (_socPerson()) return page === 'my-profile' || (socEnabled() && _SOC_PAGES.indexOf(page) >= 0) || (_PUR_PAGES.indexOf(page) >= 0 && _purSocSide());
+  if (_SOC_PAGES.indexOf(page) >= 0) return _socStaff();
+  if (page === 'monitoring') return S.profile.role === 'client' && _socClientMonitored();
+
+  if (_grcPerson()) return page === 'my-profile' || (grcEnabled() && _GRC_PAGES.indexOf(page) >= 0);
+  if (_GRC_PAGES.indexOf(page) >= 0) return _grcStaff();
+  if (page === 'compliance') return S.profile.role === 'client' && _grcClientHas();
+
+  if (_PUR_PAGES.indexOf(page) >= 0) return _purStaffPage();
+  if (page === 'purple-client') return S.profile.role === 'client' && _purClientHas();
+
+  if (_PHI_PAGES.indexOf(page) >= 0) return _phiWorker();
+  if (page === 'phishing-client') return S.profile.role === 'client' && _phiClientHas();
 
   if (page === 'settings') return S.profile.role === 'admin';
 
@@ -4701,6 +4740,10 @@ function canAccessPage(page) {
   if (page === 'users' || page === 'subscription') return canManage();
 
   if (page === 'contractors') return canManage() && contractorsEnabled();
+
+  if (page === 'scoping') return _scMay();
+
+  if (page === 'tester-vpn') return canManage() && testerVpnEnabled();
 
   if (page === 'dashboard' && !dashboardEnabled()) return false;
   if ((page === 'proposals' || page === 'signatures') && !proposalsEnabled()) return false;
@@ -4761,6 +4804,8 @@ function canAccessPage(page) {
 function _mayOpenWork() { return !!S.profile && !isSales() && !isMarketing(); }
 function _mayOpenEng() { return _mayOpenWork() && assessmentsEnabled(); }
 function _defaultPage() {
+  if (_socPerson()) return socEnabled() ? 'soc' : 'my-profile';
+  if (_grcPerson()) return grcEnabled() ? 'grc' : 'my-profile';
   if (dashboardEnabled()) return 'dashboard';
   var order = ['assessments', 'proposals', 'invoices', 'clients', 'feedback', 'meetings', 'contacts', 'library', 'my-profile'];
   for (var i = 0; i < order.length; i++) {
@@ -4808,7 +4853,7 @@ function _financeOn(){return proposalsEnabled() || invoicesEnabled()}
 function _andList(arr) { return arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1]; }
 var _SET_GROUPS = [
   { t: 'Look and feel', ids: ['login', 'branding', 'pdf_templates', 'filenames'] },
-  { t: 'Your work', ids: ['modules', 'assessments', 'findings', 'library', 'checklists', 'attestation', 'proposals', 'scanning', 'dashboard', 'feedback'] },
+  { t: 'Your work', ids: ['modules', 'assessments', 'findings', 'library', 'checklists', 'attestation', 'proposals', 'scoper', 'scanning', 'internal', 'soc', 'phishing', 'dashboard', 'feedback'] },
   { t: 'Your company', ids: ['company', 'finance', 'bank', 'signature', 'sig_box'] },
   { t: 'Email', ids: ['notifications', 'email', 'templates'] },
   { t: 'Connections', ids: ['integrations', 'docsync', 'ai', 'automation', 'api'] },
@@ -4822,6 +4867,11 @@ function _setGrouped(list) {
 }
 window._setGrouped = _setGrouped;
 var _SET_MOVED = { report_templates: 'pdf_templates', invoices: 'modules', contractors: 'modules', meetings: 'modules', contacts: 'modules', calendar: 'modules' };
+function _betaPill() {
+  if (S.profile && S.profile.role === 'client') return '';
+  return '<span class="nav-badge beta">' + 'BETA' + '</span>';
+}
+window._betaPill = _betaPill;
 function dashboardEnabled(){return _modOn('dashboard_enabled')}
 function _firstAdminId() {
   var admins = (S.data.users || []).filter(function(u) { return u.role === 'admin' && u.active !== false; });
@@ -6910,6 +6960,8 @@ var _VENDOR = {
 
   pdfjs: '/assets/vendor/pdfjs-4.10.38/pdf.min.js',
   pdfjsWorker: '/assets/vendor/pdfjs-4.10.38/pdf.worker.min.js',
+
+  twilio: '/assets/vendor/twilio-voice-sdk-2.19.0/twilio.min.js',
 };
 var _EXCELJS_URL = _VENDOR.exceljs;
 async function _ensureExcelJs() {
@@ -8952,7 +9004,7 @@ function _renderFindingRow(f, a, isClient, opts) {
 
   if (!isClient && !(opts && opts.affected)) {
 
-    r += '<td><div class="fd-draft-cell">' + _draftSwitchHtml(f, { label: false, chip: 'short' }) + '</div></td>';
+    r += '<td><div class="fd-draft-cell">' + _draftSwitchHtml(f, { label: false, chip: 'track' }) + '</div></td>';
 
     var _fToggle = f.client_visible ? ' checked' : '';
     r += '<td><label class="tpl-toggle" style="margin:0"><input type="checkbox"' + _fToggle
@@ -10679,6 +10731,7 @@ function _rtHandleChange(payload) {
       var _rtSafe = Object.assign({}, payload.new);
       delete _rtSafe.smtp_pass; delete _rtSafe.stripe_secret_key; delete _rtSafe.stripe_webhook_secret;
       delete _rtSafe.ai_api_key; delete _rtSafe.ai_custom_headers; delete _rtSafe.teams_client_secret;
+      delete _rtSafe.ai_wif; delete _rtSafe.ai_wif_secret; delete _rtSafe.ai_wif_secret_enc;
 
       try { _setSavedTake(_rtSafe); } catch (e) {}
       try { _setKeepEditing(_rtSafe, _setEditing()); } catch (e) {}
@@ -10834,6 +10887,14 @@ function _rtAfterLoad() {
   if (put) { _rtDueTheirs = true; _rtRender(); }
   return put;
 }
+function _rtPutBackHeard() {
+  var heard = _rtInLoad, put = 0;
+  if (!heard.length || !S.data) return 0;
+  for (var i = 0; i < heard.length; i++) {
+    try { if (_rtPutBack(heard[i])) put++; } catch (e) {}
+  }
+  return put;
+}
 async function _ensureActiveTenant() {
   if (!supabaseClient || !TENANT_ID) return false;
   try {
@@ -10924,8 +10985,6 @@ async function _setupRealtime() {
     _realtimeChannel = _realtimeChannel.on('postgres_changes', opts, _e2eRtWrap(_rtHandleChange));
   });
   if (_rtPings) _realtimeChannel = _realtimeChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'client_pings' }, _clientPingHeard);
-
-  if (S.profile && S.profile.id && _dbAtLeast(_SHR_SINCE)) _realtimeChannel = _realtimeChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'shares', filter: 'to_id=eq.' + S.profile.id }, _shrHeard);
 
   var _rtMine = _realtimeChannel;
   _realtimeChannel.subscribe(function(status, err) {
@@ -13237,7 +13296,7 @@ function _rbAiConnected() {
   var st = (S.data || {}).settings || {};
   var p = st.ai_provider || 'groq';
   if (p === 'ollama' || p === 'custom') return !!String(st.ai_custom_url || '').trim();
-  return !!S._hasAiKey;
+  return !!S._hasAiKey || (p === 'anthropic' && !!S._hasAiWif);
 }
 function _rbAiWho() {
   var st = (S.data || {}).settings || {};
@@ -18177,7 +18236,7 @@ function _rbConfirmAi() {
 window._rbConfirmAi = _rbConfirmAi;
 function _rbAiOpts() {
   var x = (S.rb && S.rb.aiExtra) || '';
-  return x ? { extra: x } : undefined;
+  return x ? { extra: x, purpose: 'documents' } : { purpose: 'documents' };
 }
 async function _rbAiBuild() {
   if (!((S.data.settings || {}).ai_provider || S._hasAiKey)) {
@@ -20760,6 +20819,175 @@ var _COL_GRANTED = ['settings', 'profiles'];
 function _writeSelect(table) {
   return _COL_GRANTED.indexOf(String(table)) >= 0 ? 'id' : '*';
 }
+var _DBG = { cap: 6, lo: 2, hi: 12, busy: 0, q: [], held: 0, since: 0 };
+var _DBG_UNSENT = { PGRST000: 1, PGRST001: 1, PGRST002: 1, PGRST003: 1 };
+var _DBG_WAITS = [900, 2200, 5000];
+function _dbgWhere(url) { var m = /\/(rest|storage)\/v1\/([^?#]*)/.exec(String(url || '')); return m ? m : null; }
+function _dbgHolding() {
+  if (!(_DBG.q.length || _DBG.held)) { _DBG.since = 0; return false; }
+  if (!_DBG.since) _DBG.since = Date.now();
+  return Date.now() - _DBG.since < 60000;
+}
+window._dbgHolding = _dbgHolding;
+function _dbgRoom() { return Math.max(_DBG.lo, Math.floor(_DBG.cap)); }
+function _dbgTurn() {
+  if (_DBG.busy < _dbgRoom()) { _DBG.busy++; return null; }
+  return new Promise(function (go) { _DBG.q.push(go); });
+}
+function _dbgDone() {
+  if (_DBG.busy > 0) _DBG.busy--;
+  while (_DBG.q.length && _DBG.busy < _dbgRoom()) { _DBG.busy++; (_DBG.q.shift())(); }
+}
+function _dbgSaw(how) {
+  if (how === 'refused') _DBG.cap = Math.max(_DBG.lo, _DBG.cap / 2);
+  else if (how === 'slow') _DBG.cap = Math.max(_DBG.lo, _DBG.cap - 1);
+  else if (how === 'quick') _DBG.cap = Math.min(_DBG.hi, _DBG.cap + 0.25);
+  while (_DBG.q.length && _DBG.busy < _dbgRoom()) { _DBG.busy++; (_DBG.q.shift())(); }
+}
+function _dbgBusyStatus(st) { return st === 429 || st === 500 || st === 502 || st === 503 || st === 504 || (st >= 520 && st <= 527) || st === 544; }
+function _dbgJit(ms) { return Math.round(ms * (0.75 + Math.random() * 0.5)); }
+function _dbgRetryAfter(res) {
+  try { var s = parseInt(res.headers.get('retry-after') || '', 10); if (s > 0) return Math.min(10000, s * 1000); } catch (e) {}
+  return 0;
+}
+function _dbgSleep(ms, signal) {
+  _DBG.held++;
+  return new Promise(function (go, no) {
+    var over = false;
+    var t = setTimeout(function () { if (over) return; over = true; _DBG.held--; go(); }, ms);
+    if (signal && typeof signal.addEventListener === 'function') signal.addEventListener('abort', function () {
+      if (over) return; over = true; clearTimeout(t); _DBG.held--;
+      var e = new Error('The request was stopped'); e.name = 'AbortError'; no(e);
+    }, { once: true });
+  });
+}
+function _dbgReads(m, method) {
+  if (method === 'GET' || method === 'HEAD') return true;
+  return method === 'POST' && m[1] === 'rest' && /^rpc\//.test(m[2]) && _RPC_READ_PREFIX.test(m[2].slice(4));
+}
+function _dbgCanResend(input, body) {
+  if (typeof input !== 'string' && !(typeof URL !== 'undefined' && input instanceof URL)) return false;
+  if (body == null || typeof body === 'string') return true;
+  return (typeof Blob !== 'undefined' && body instanceof Blob) || (typeof FormData !== 'undefined' && body instanceof FormData)
+    || (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams)
+    || (typeof ArrayBuffer !== 'undefined' && (body instanceof ArrayBuffer || ArrayBuffer.isView(body)));
+}
+function _dbgWrap(base) {
+  return function (input, init) {
+    var url = typeof input === 'string' ? input : ((input && input.url) || String(input || ''));
+    var m = _dbgWhere(url);
+    if (!m) return base(input, init);
+    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var reads = _dbgReads(m, method);
+    var signal = init && init.signal;
+    var again = _dbgCanResend(input, init && init.body);
+    return (async function () {
+      for (var n = 0; ; n++) {
+        if (reads) { var turn = _dbgTurn(); if (turn) await turn; }
+        var t0 = Date.now(), res = null, err = null;
+        try { res = await base(input, init); } catch (e) { err = e; }
+        if (reads) _dbgDone();
+        var last = n >= _DBG_WAITS.length || !again || !!(signal && signal.aborted);
+        if (err) {
+          if (err && err.name === 'AbortError') throw err;
+          _dbgSaw('refused');
+          if (!reads || last) throw err;
+          await _dbgSleep(_dbgJit(_DBG_WAITS[n]), signal);
+          continue;
+        }
+        var st = res.status;
+        if (st < 500 && st !== 429) {
+          if (reads) { var dt = Date.now() - t0; _dbgSaw(dt < 1500 ? 'quick' : dt > 5000 ? 'slow' : ''); }
+          return res;
+        }
+        if (st === 540 || !_dbgBusyStatus(st)) return res;
+        _dbgSaw('refused');
+        var unsent = false;
+        if ((st === 503 || st === 504) && m[1] === 'rest') {
+          try { var b = await res.clone().json(); unsent = !!(b && _DBG_UNSENT[b.code]); } catch (e) {}
+        }
+        if (!(reads || unsent) || last) return res;
+        await _dbgSleep((st === 429 && _dbgRetryAfter(res)) || _dbgJit(_DBG_WAITS[n]), signal);
+      }
+    })();
+  };
+}
+function _dbgInstallFetch(opts) {
+  opts.global = opts.global || {};
+  var base = opts.global.fetch || (typeof fetch === 'function' ? fetch.bind(window) : null);
+  if (base) opts.global.fetch = _dbgWrap(base);
+  return opts;
+}
+function _dbgBusyAnswer(v) {
+  if (v === null || v === undefined) return true;
+  if (Array.isArray(v) || typeof v !== 'object' || !v.error) return false;
+  var e = v.error, st = Number(v.status || e.status || 0), code = String(e.code || '');
+  if (_DBG_UNSENT[code] || code === '57014' || code === '53300' || code === '57P03' || /^08/.test(code)) return true;
+  if (_dbgBusyStatus(st)) return true;
+  return /timed out|timeout|failed to fetch|networkerror|network error|load failed|fetch failed|no answer|AbortError/i.test(String(e.message || '') + ' ' + String(e.details || ''));
+}
+var _READ_FAILED = {};
+function _readFailed(t) { _READ_FAILED[t] = Date.now(); }
+function _readOk(t) { if (_READ_FAILED[t]) delete _READ_FAILED[t]; }
+function _readsFailed(list) { return (list || Object.keys(_READ_FAILED)).filter(function (t) { return !!_READ_FAILED[t]; }); }
+var _LOAD_KEPT = { who: null };
+var _LOAD_ALIAS = { conClients: 'clients', comments: 'assessment_comments' };
+var _LOAD_SKIP = { settings: 1, finding_fields: 1, summary_fields: 1, report_templates: 1, crb: 1, secret_flags: 1, my_role: 1, my_team: 1, scan_capability: 1, scan_servable_types: 1 };
+var _LOAD_API = { clients: 'clients', assessments: 'assessments', proposals: 'proposals', invoices: 'invoices', library: 'kb_entries', contractor_payments: 'contractor_payments' };
+function _loadHeld() {
+  if (!S.profile || !_LOAD_KEPT.who || _LOAD_KEPT.who !== _sync.who) return null;
+  return { data: Object.assign({}, S.data || {}) };
+}
+function _loadKeep(r, held, t0, own) {
+  Object.keys(r || {}).forEach(function (k) {
+    if (_LOAD_SKIP[k]) return;
+    var v = r[k], name = _LOAD_ALIAS[k] || k;
+    var busy = v == null && _LOAD_API[name] ? (_READ_FAILED[_LOAD_API[name]] || 0) >= t0 : _dbgBusyAnswer(v);
+    if (!busy) {
+      if (v != null && !v.error) { _readOk(name); if (_LOAD_API[name]) _readOk(_LOAD_API[name]); }
+      return;
+    }
+    _readFailed(name);
+    var keep = null;
+    try { keep = held ? (own && own[k] ? own[k](held) : (Array.isArray(held.data[name]) ? held.data[name] : null)) : null; } catch (e) { keep = null; }
+    if (keep) r[k] = { data: keep.slice(), error: null, count: null, status: 200, statusText: 'OK', kept: true };
+  });
+}
+function _loadKeepOwn2() {
+  var lt = function (x) { return typeof _workRowLight === 'function' && _workRowLight(x); };
+  var of = function (list, f) { return (Array.isArray(list) ? list : []).filter(f); };
+  return {
+    timeline: function (h) { var out = []; (h.data.assessments || []).forEach(function (a) { (a && a._timeline || []).forEach(function (t) { out.push(t); }); }); return out; },
+    findings: function (h) { return of(h.data.findings, function (f) { return f && f.assessment_id && !lt(f); }); },
+    findings_light: function (h) { return of(h.data.findings, lt); },
+    scan_findings: function (h) { return of(h.data.findings, function (f) { return f && f.scan_run_id && !f.assessment_id; }); },
+    comments: function (h) { return of(h.data.assessment_comments, function (c) { return !lt(c); }); },
+    comments_light: function (h) { return of(h.data.assessment_comments, lt); },
+    qa_comments: function (h) { return of(h.data.qa_comments, function (c) { return !lt(c); }); },
+    qa_comments_light: function (h) { return of(h.data.qa_comments, lt); },
+    assessment_qa: function (h) { return Array.isArray(h.data.assessment_qa) && h.data.assessment_qa.length ? h.data.assessment_qa : null; },
+    team_people: function () { return null; },
+  };
+}
+var _HEAL = { t: null, n: 0 };
+var _HEAL_WAITS = [4000, 10000, 20000, 40000, 60000];
+function _loadHealSoon() {
+  if (_HEAL.t) return;
+  if (!_readsFailed().length) { _HEAL.n = 0; return; }
+  var wait = _HEAL_WAITS[Math.min(_HEAL.n, _HEAL_WAITS.length - 1)];
+  _HEAL.n++;
+  _HEAL.t = setTimeout(function () {
+    _HEAL.t = null;
+    if (!S.user || !S.profile) { _HEAL.n = 0; return; }
+
+    if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || (typeof _isOnline !== 'undefined' && !_isOnline)) { _HEAL.n = Math.max(0, _HEAL.n - 1); _loadHealSoon(); return; }
+    Promise.resolve(loadAllData()).then(function () {
+      if (!_readsFailed().length) _HEAL.n = 0;
+      if (!S.modal && !S.wizard && S._bootReady) { try { render(); } catch (e) {} }
+    }).catch(function () {});
+  }, _dbgJit(wait));
+}
+window._loadHealSoon = _loadHealSoon;
 async function api(table, method, data, match, opts) {
   if (!supabaseClient) {
     console.error('Supabase not initialized');
@@ -20799,6 +21027,7 @@ async function api(table, method, data, match, opts) {
           setTimeout(function() {
             if (settled) return;
             if (_isRead && typeof _e2eHolding === 'function' && _e2eHolding()) { held = true; return arm(250); }
+            if (typeof _dbgHolding === 'function' && _dbgHolding()) { held = true; return arm(250); }
             if (held) { held = false; return arm(OP_TIMEOUT); }
             reject(new Error('Operation timed out'));
           }, ms);
@@ -20908,6 +21137,8 @@ async function api(table, method, data, match, opts) {
         _apiFailCount++;
         _apiLastFail = Date.now();
 
+        if ((normalizedMethod === 'GET' || method === 'select') && _dbgBusyAnswer(result)) _readFailed(table);
+
         if (normalizedMethod !== 'GET') {
           toast('Database error: ' + (_errMsg(result.error)), 'error');
         }
@@ -20915,6 +21146,7 @@ async function api(table, method, data, match, opts) {
       }
 
       _apiFailCount = 0;
+      if (normalizedMethod === 'GET' || method === 'select') _readOk(table);
 
       if (normalizedMethod !== 'GET') _mClearDirtyAfterWrite();
 
@@ -20932,9 +21164,13 @@ async function api(table, method, data, match, opts) {
       _apiLastFail = Date.now();
 
       if (attempt < maxRetries) {
-        try { await _quickRefresh(); } catch(x) {}
+
+        if (/timed out/i.test(String((e && e.message) || ''))) await new Promise(function (r) { setTimeout(r, _dbgJit(1500)); });
+        else { try { await _quickRefresh(); } catch(x) {} }
         continue;
       }
+
+      if (normalizedMethod === 'GET' || method === 'select') _readFailed(table);
 
       if (e.message && (e.message.indexOf('fetch') !== -1 || e.message.indexOf('network') !== -1 || e.message.indexOf('Failed to fetch') !== -1)) {
         toast('Network error - check your connection and try again', 'error');
@@ -20998,7 +21234,19 @@ var _SHELL_KEYS = [
 
   'testing_calendar_enabled', 'scanning_enabled', 'enable_checklists_runbooks',
 
-  'posture_enabled', 'assets_enabled'
+  'posture_enabled', 'assets_enabled',
+
+  'scoper_enabled',
+
+  'tester_vpn_enabled',
+
+  'soc_enabled',
+
+  'grc_enabled',
+
+  'purple_enabled',
+
+  'phishing_enabled'
 ];
 function _shellCacheKey() {
   var uid = (S.profile && (S.profile.id || S.profile.auth_user_id)) || (S.user && S.user.id) || '';
@@ -21071,6 +21319,8 @@ async function loadAllData() {
   _loadAllDataPromise = _loadAllDataSince().finally(function() {
     _loadAllDataPromise = null;
 
+    try { if (S.profile && _sync.who) _LOAD_KEPT.who = _sync.who; _loadHealSoon(); } catch (e) {}
+
     try {
       E2E.loadedAt = Date.now();
       if (E2E.sweepAfterLoad) { E2E.sweepAfterLoad = false; setTimeout(function () { try { _e2eSweepSoon(); } catch (e) {} }, _E2E_SWEEP_SETTLE_MS + 50); }
@@ -21084,6 +21334,11 @@ async function loadAllData() {
 
     setTimeout(function () { try { _sgrHeldSoon(); } catch (e) {} }, 6000);
     if (!window._sgrTick) window._sgrTick = setInterval(function () { try { _sgrHeldSoon(); } catch (e) {} }, 60000);
+
+    if (S._bootReady && S._bootBySafety) {
+      S._bootBySafety = false;
+      if (!S.modal && !S.wizard) { try { render(); } catch (e) {} }
+    }
 
     if (S._bootReady) return;
 
@@ -21155,6 +21410,7 @@ function _syncRead(q) {
     (function arm(ms) {
       timer = setTimeout(function () {
         if (typeof _e2eHolding === 'function' && _e2eHolding()) { held = true; return arm(250); }
+        if (typeof _dbgHolding === 'function' && _dbgHolding()) { held = true; return arm(250); }
         if (held) { held = false; return arm(_SYNC_WAIT_MS); }
         rej(new Error('no answer in ' + (_SYNC_WAIT_MS / 1000) + 's'));
       }, ms);
@@ -21713,13 +21969,19 @@ async function _loadAllDataInner() {
   _e2eReady();
   var isClient = S.profile.role === 'client';
   var isCon = isContractor();
-  var isStaff = !isClient && !isCon;
+
+  var isSoc = _socPerson();
+
+  var isGrc = _grcPerson();
+  var isStaff = !isClient && !isCon && !isSoc && !isGrc;
   var canMgr = canManage() || isSales();
 
   var _commercialOnly = isSales() || isMarketing();
   var db = supabaseClient;
   _syncBegin();
   var _setAt = _setWriteMark();
+
+  var _held = _loadHeld(), _loadT0 = Date.now();
 
   var _tailSessions = _prefetchSessionsForDash().catch(function() {});
   var _tailPdfs = _prefetchAllFinalPdfs().catch(function(e) { console.debug('[loadAllData] PDF prefetch failed (non-fatal):', e && e.message); });
@@ -21729,7 +21991,7 @@ async function _loadAllDataInner() {
 
   var p1 = {};
 
-  var _settingsCols_base = 'id,company_name,company_email,company_phone,company_address,company_number,company_ending,company_website,accent_color,theme_mode,refcode_bold,severity_colors,severity_style,notification_color,toast_success_color,logo_url,logo_url_light,pdf_logo_variant,email_logo_variant,password_login_enabled,font_display,font_body,font_mono,pdf_font_body,pdf_font_heading,email_font,portal_title,login_title,login_subtitle,login_support_email,login_button_text,login_custom_text,login_show_logo,login_show_company_name,login_show_title,sso_google_enabled,sso_google_client_id,sso_ms_client_id,sso_ms_tenant,sso_microsoft_enabled,proposals_enabled,invoices_enabled,feedback_enabled,meet_calendar_enabled,testing_calendar_enabled,meetings_enabled,contacts_enabled,contractors_enabled,contractors_library,dashboard_enabled,qa_enabled,assessments_enabled,library_enabled,dashboard_layouts,posture_enabled,assets_enabled,trackers_enabled,posture_config,theme_dark,theme_light,currency_code,currency_symbol,day_rate,vat_rate,vat_number,sig_name,sig_title,sig_email,sig_phone,sig_teams,sig_slack,sig_html,assessment_types,session_timeout_minutes,session_timeout_action,session_signout_minutes,session_refresh_buffer_minutes,show_tester_teams,show_tester_slack,feedback_mode,google_review_url,loa_visibility,email_enabled,email_signature_enabled,notify_test_started,notify_test_ended,notify_critical_finding,notify_proposal_sent,notify_invoice_sent,notify_invoice_paid,notify_tester_assigned,notify_credentials_submitted,notify_comment_reply,notify_report_delivered,notify_new_sign_in,notify_new_device_sign_in,notify_mfa_changed,notify_role_changed,notify_user_created,notify_session_revoked,bank_account_name,bank_name,bank_sort_code,bank_account_number,bank_iban,bank_bic,stripe_enabled,stripe_publishable_key,stripe_success_url,favicon_url,created_at,updated_at,pdf_templates,loa_signatory_name,loa_signatory_title,loa_signature_data,filename_templates,mfa_methods_allowed,mfa_methods_required,notify_reply_to_email'
+  var _settingsCols_base = 'id,company_name,company_email,company_phone,company_address,company_number,company_ending,company_website,accent_color,theme_mode,refcode_bold,severity_colors,severity_style,notification_color,toast_success_color,logo_url,logo_url_light,pdf_logo_variant,email_logo_variant,password_login_enabled,font_display,font_body,font_mono,pdf_font_body,pdf_font_heading,email_font,portal_title,login_title,login_subtitle,login_support_email,login_button_text,login_custom_text,login_show_logo,login_show_company_name,login_show_title,sso_google_enabled,sso_google_client_id,sso_ms_client_id,sso_ms_tenant,sso_microsoft_enabled,proposals_enabled,invoices_enabled,feedback_enabled,meet_calendar_enabled,testing_calendar_enabled,meetings_enabled,contacts_enabled,contractors_enabled,contractors_library,dashboard_enabled,qa_enabled,assessments_enabled,library_enabled,dashboard_layouts,posture_enabled,assets_enabled,trackers_enabled,posture_config,theme_dark,theme_light,currency_code,currency_symbol,day_rate,vat_rate,vat_number,sig_name,sig_title,sig_email,sig_phone,sig_teams,sig_slack,sig_html,assessment_types,session_timeout_minutes,session_timeout_action,session_signout_minutes,session_refresh_buffer_minutes,show_tester_teams,show_tester_slack,feedback_mode,google_review_url,loa_visibility,email_enabled,email_signature_enabled,notify_test_started,notify_test_ended,notify_critical_finding,notify_proposal_sent,notify_invoice_sent,notify_invoice_paid,notify_tester_assigned,notify_credentials_submitted,notify_comment_reply,notify_report_delivered,notify_new_sign_in,notify_new_device_sign_in,notify_mfa_changed,notify_role_changed,notify_user_created,notify_session_revoked,bank_account_name,bank_name,bank_sort_code,bank_account_number,bank_iban,bank_bic,stripe_enabled,stripe_publishable_key,stripe_success_url,favicon_url,created_at,updated_at,pdf_templates,loa_signatory_name,loa_signatory_title,loa_signature_data,filename_templates,mfa_methods_allowed,mfa_methods_required,notify_reply_to_email,internal_testing_enabled,soc_enabled,grc_enabled,purple_enabled,phishing_enabled'
 
     + ',final_pdf_names'
 
@@ -21744,9 +22006,9 @@ async function _loadAllDataInner() {
   + ',self_scan_default_cooldown_hours,self_scan_window_start,self_scan_window_end'
   + ',self_scan_notify,self_scan_report';
 
-  var _settingsCols_staff = _settingsCols_base + ',session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules';
+  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules';
 
-  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules' : _settingsCols_staff);
+  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules' : _settingsCols_staff);
 
   p1.settings = _syncApi('1:settings', 'settings', _settingsCols);
 
@@ -21867,9 +22129,15 @@ async function _loadAllDataInner() {
     p1.finding_tickets = _readPaged(db.from('finding_tickets').select('*'), Infinity);
 
     p1.assessment_billing = _readPaged(db.from('assessment_billing').select('*'), Infinity);
+  } else if (isSoc || isGrc) {
+    p1.users = _readPaged(db.from('profiles').select('id,auth_user_id,email,name,role,client_id,active,is_test,created_at,updated_at,phone,contractor_company,teams_link,slack_link,job_title,avatar_url').neq('role', 'client'), Infinity);
+
+    p1.my_role = supabaseClient.rpc('current_user_role');
   }
 
   if (!_commercialOnly && (isStaff || isCon || isClient)) p1.assets = _readPaged(db.from('assets').select('*'), Infinity);
+
+  if (!_commercialOnly && (isStaff || isCon || isClient)) p1.posture_marks = _readPaged(db.from('posture_marks').select('*'), Infinity);
 
   var keys1 = Object.keys(p1);
   var vals1 = await Promise.all(keys1.map(function(k) {
@@ -21886,6 +22154,7 @@ async function _loadAllDataInner() {
       console.warn('[loadAllData] Phase 1 "' + k + '" returned error:', vals1[i].error.message || vals1[i].error.code || vals1[i].error);
     }
   });
+  _loadKeep(r1, _held, _loadT0);
 
   var settingsArr = r1.settings;
 
@@ -21968,7 +22237,7 @@ async function _loadAllDataInner() {
 
   if (_setEd && S.data.settings) Object.keys(_setEd).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(S.data.settings, k)) S.data.settings[k] = _setEd[k]; });
 
-  S._hasAiKey = false; S._hasStripeKey = false; S._hasStripeWhsec = false;
+  S._hasAiKey = false; S._hasAiWif = false; S._hasStripeKey = false; S._hasStripeWhsec = false;
   S._hasSmtpPass = false; S._hasTeamsSecret = false; S._hasZoomSecret = false;
   S._hasSlackToken = false; S._hasGoogleApiKey = false;
   try {
@@ -21977,6 +22246,8 @@ async function _loadAllDataInner() {
     if (_flagsRes === null || _flagsRes === undefined) throw new Error('rpc_check_settings_secrets did not answer');
     var _flags = _flagsRes && _flagsRes.data ? _flagsRes.data : {};
     S._hasAiKey = !!_flags.has_ai_key;
+
+    S._hasAiWif = !!_flags.has_ai_wif;
 
     S._hasAiHeaders = !!_flags.has_ai_custom_headers;
     S._hasStripeKey = !!_flags.has_stripe_secret;
@@ -22161,14 +22432,24 @@ async function _loadAllDataInner() {
     S.data.clients = []; S.data.assessments = []; S.data.proposals = [];
     S.data.invoices = []; S.data.library = []; S.data.contractor_payments = [];
     S.data.meetings = []; S.data.meeting_attendees = [];
-    S.data.contact_requests = []; S.data.feedback = []; S.data.users = [];
+    S.data.contact_requests = []; S.data.feedback = []; S.data.users = (isSoc || isGrc) ? _d(r1.users) : [];
     S.data.clientUsers = [];
+
+    if ((isSoc || isGrc) && r1.my_role && !r1.my_role.error && r1.my_role.data === 'none') {
+      if (!S.data.settings) S.data.settings = {};
+      if (isSoc) S.data.settings.soc_enabled = false;
+      if (isGrc) S.data.settings.grc_enabled = false;
+      try { _saveShellCache(); } catch (e) {}
+    }
   }
 
   S.data.assets = _d(r1.assets);
   if (r1.assets && !r1.assets.error) _rtTableMap.assets = 'assets'; else delete _rtTableMap.assets;
+  S.data.posture_marks = _d(r1.posture_marks);
 
   S.data.assessment_billing = _d(r1.assessment_billing);
+
+  try { _rtPutBackHeard(); } catch (e) {}
 
   var assessmentIds = S.data.assessments.map(function(a) { return a.id; });
 
@@ -22224,6 +22505,7 @@ async function _loadAllDataInner() {
     var vals2 = await Promise.all(keys2.map(function(k) { return Promise.resolve(p2[k]).catch(function() { return null; }); }));
     var r2 = {};
     keys2.forEach(function(k, i) { r2[k] = vals2[i]; });
+    _loadKeep(r2, _held, _loadT0, _loadKeepOwn2());
 
     var timelineData = _d(r2.timeline);
     var _tlByA = new Map();
@@ -22306,6 +22588,8 @@ async function _loadAllDataInner() {
     }
   }
 
+  try { _rtPutBackHeard(); } catch (e) {}
+
   if (typeof _avatarsP !== 'undefined' && _avatarsP) { try { await _avatarsP; } catch (_e) {} }
 
   if (!isClient) setTimeout(function () { try { _tlMarkInternal(); } catch (e) {} }, 4000);
@@ -22328,7 +22612,8 @@ async function _loadAllDataInner() {
         var arr = S.data[t];
         if (Array.isArray(arr) && arr.length === 0) _emptyHits++;
       });
-      if (_emptyHits === _checkTables.length) {
+
+      if (_emptyHits === _checkTables.length && !_readsFailed(_checkTables).length) {
         console.warn('[loadAllData] All sentinel tables empty, confirming MFA freshness with server');
 
         if (await _mfaFreshnessGuard('load')) return;
@@ -22816,8 +23101,16 @@ function _docFindings(assessmentId, docType) {
   }
 
   var rep = all.filter(function(f) { return !_isScanFinding(f); });
-  return docType === 'report' ? rep.filter(function (f) { return !_findingIsDraftSafe(f); }) : rep;
+  return docType === 'report' ? rep.filter(function (f) { return !_draftLeftOut(f, assessmentId); }) : rep;
 }
+function _draftsOutFor(aid) {
+  return !!((S.profile && S.profile.role === 'client') || (aid && typeof _docDeliveringId !== 'undefined' && _docDeliveringId && _docDeliveringId === aid));
+}
+function _draftLeftOut(f, aid) {
+  return _draftsOutFor(aid || (f && f.assessment_id)) && _findingIsDraftSafe(f);
+}
+window._draftsOutFor = _draftsOutFor;
+window._draftLeftOut = _draftLeftOut;
 function _findingIsDraftSafe(f) {
   try { return _findingIsDraft(f); } catch (e) { return false; }
 }
@@ -23869,6 +24162,7 @@ function _bootSafetyArm(ms) {
     if (!S._bootReady) {
       console.warn('[boot] revealing after safety timeout, initial load did not complete');
       S._bootReady = true;
+      S._bootBySafety = true;
     }
     document.body.classList.add('loaded');
   }, ms);
@@ -23948,6 +24242,14 @@ async function init() {
   } else {
     try { window._pendingDocs = JSON.parse(sessionStorage.getItem('pental_docs_back') || 'null'); } catch (e) { window._pendingDocs = null; }
   }
+
+  window._pendingPhiDir = null;
+  if (_hashParams && (_hashParams.get('phish-dir') || _hashParams.get('dir_state'))) {
+    window._pendingPhiDir = _hashParams.get('phish-dir') ? { link: _hashParams.get('phish-dir') }
+      : { state: _hashParams.get('dir_state'), p: _hashParams.get('dir_p') === 'google' ? 'google' : 'microsoft', id_token: _hashParams.get('id_token') || null,
+          consent: _hashParams.get('consent') === '1', code: _hashParams.get('code') || null, error: _hashParams.get('dir_error') || null, done: _hashParams.get('dir_done') === '1' };
+    try { window.history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) {}
+  }
   if (window._ssoError) {
     window.history.replaceState({}, '', window.location.pathname + window.location.hash);
   }
@@ -24007,6 +24309,8 @@ async function init() {
     sessionStorage.setItem('pental_db_key', EFFECTIVE_SUPABASE_KEY || '');
   } catch(e) {}
 
+  _dbgInstallFetch(_clientOpts);
+
   _e2eInstallFetch(_clientOpts);
   supabaseClient = window.supabase.createClient(EFFECTIVE_SUPABASE_URL, EFFECTIVE_SUPABASE_KEY, _clientOpts);
 
@@ -24025,6 +24329,14 @@ async function init() {
     window.history.replaceState({}, '', window.location.pathname + window.location.hash);
     _suppressRender = true;
     renderSetPassword(_pwTok);
+    return;
+  }
+
+  if (window._pendingPhiDir) {
+    var _pd = window._pendingPhiDir;
+    window._pendingPhiDir = null;
+    _suppressRender = true;
+    _phdStandalone(_pd);
     return;
   }
 
@@ -24087,10 +24399,10 @@ async function init() {
         + '</div>'
         + '<p style="color:#666;max-width:480px;margin:0 auto;font-size:0.78rem;line-height:1.55">Or email <a href="mailto:' + _ENT_CONTACT + '" style="color:' + _ac2 + ';text-decoration:none">' + _ENT_CONTACT + '</a></p>';
       else _blockMsg = '<h2 style="margin-bottom:0.5rem;color:#fff">Trial Expired</h2>'
-        + '<p style="color:#ddd;max-width:480px;margin:0 auto;margin-bottom:0.5rem">Your free trial of Pental ended' + (_trialEndDate ? ' on ' + _trialEndDate : '') + '. Choose your testers to continue using ' + _coName + '.</p>'
-        + '<p style="color:#999;max-width:480px;margin:0 auto;margin-bottom:1.5rem;font-size:0.85rem">Your data is safe and intact. Choosing your testers and adding payment opens the portal again straight away.</p>'
+        + '<p style="color:#ddd;max-width:480px;margin:0 auto;margin-bottom:0.5rem">Your free trial of Pental ended' + (_trialEndDate ? ' on ' + _trialEndDate : '') + '. Choose your seats to continue using ' + _coName + '.</p>'
+        + '<p style="color:#999;max-width:480px;margin:0 auto;margin-bottom:1.5rem;font-size:0.85rem">Your data is safe and intact. Choosing your seats and adding payment opens the portal again straight away.</p>'
         + '<div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-bottom:1rem">'
-        + '<button id="_trialExpiredAddPay" onclick="_trialExpiredAddPayment(\'plan\')" style="background:' + _ac2 + ';color:' + _btnTextOn(_ac2) + ';border:none;padding:0.75rem 1.5rem;border-radius:8px;font-weight:700;font-size:0.95rem;cursor:pointer">Choose Your Testers</button>'
+        + '<button id="_trialExpiredAddPay" onclick="_trialExpiredAddPayment(\'plan\')" style="background:' + _ac2 + ';color:' + _btnTextOn(_ac2) + ';border:none;padding:0.75rem 1.5rem;border-radius:8px;font-weight:700;font-size:0.95rem;cursor:pointer">Choose Your Seats</button>'
         + '</div>'
         + '<p style="color:#666;max-width:480px;margin:0 auto;font-size:0.78rem;line-height:1.55">Questions? Contact <a href="mailto:hello@pental.io" style="color:' + _ac2 + ';text-decoration:none">hello@pental.io</a></p>';
     } else if (TENANT_INFO.status === 'past_due') {
@@ -24124,7 +24436,7 @@ async function init() {
           + '<p style="color:#999;max-width:480px;margin:0 auto;margin-bottom:1rem;font-size:0.85rem">'
           + 'Your data has not been touched. It is in your own database and is exactly as you left it.</p>'
           + '<p style="color:#999;max-width:480px;margin:0 auto;margin-bottom:1.5rem;font-size:0.85rem">'
-          + 'Access is restored as soon as you are back within it, or once you add testers at '
+          + 'Access is restored as soon as you are back within it, or once you add seats at '
           + '<a href="https://pental.io/manage" target="_blank" rel="noopener" style="color:'
           + (TENANT_INFO.accent_color || '#b71c1c') + ';text-decoration:none;font-weight:700">'
           + 'pental.io/manage</a>. If you believe this is wrong, email '
@@ -24536,7 +24848,7 @@ function restoreNavState() {
 }
 function applyPendingRestore() {
 
-  setTimeout(function () { try { _lnkOpenKept(); } catch (e) {} try { _shrLoad(); } catch (e) {} }, 0);
+  setTimeout(function () { try { _lnkOpenKept(); } catch (e) {} }, 0);
   var state = S._pendingRestore;
 
   if (!state) { try { _scrFirst(true); } catch (e) {} try { _rtKeepResume(); } catch (e) {} try { _mkResume(); } catch (e) {} return; }
@@ -25349,6 +25661,7 @@ function _doRender() {
   try { if (typeof _pkBeforeSwap === 'function') { _pkBeforeSwap(); _pkAsked = _pkPageAsked(); } } catch (e) {}
   try { if (typeof _rtKeepBefore === 'function') _rtKeepBefore(); } catch (e) {}
   try { if (typeof _fdKeepBefore === 'function') _fdKeepBefore(); } catch (e) {}
+  try { if (typeof _ntKeepBefore === 'function') _ntKeepBefore(); } catch (e) {}
   var _editSnap = (typeof _qaEditorSnapshot === 'function') ? _qaEditorSnapshot() : null;
   if (_editSnap) {
 
@@ -25525,6 +25838,10 @@ function _doRender() {
   try { if (typeof _lfPaint === 'function') _lfPaint(); } catch (e) {}
   try { if (typeof _pkAfterSwap === 'function') _pkAfterSwap(_pkAsked); } catch (e) {}
   try { if (typeof _rtKeepAfter === 'function') _rtKeepAfter(); } catch (e) {}
+  try { if (typeof _ntKeepAfter === 'function') _ntKeepAfter(); } catch (e) {}
+  try { if (typeof _hpEnsure === 'function') _hpEnsure(); } catch (e) {}
+  try { if (typeof _ntPreload === 'function') _ntPreload(); } catch (e) {}
+  try { if (typeof _ntDockEnsure === 'function') _ntDockEnsure(); } catch (e) {}
   try { if (typeof _fdGenAfterDraw === 'function') _fdGenAfterDraw(); } catch (e) {}
   try { if (typeof _tblCardsAfterDraw === 'function') _tblCardsAfterDraw(); } catch (e) {}
   try { if (typeof _apxAfterDraw === 'function') _apxAfterDraw(); } catch (e) {}
@@ -25546,6 +25863,8 @@ function _doRender() {
   try { _qaStickSync(); } catch (e) {}
 
   try { _floatAfterDraw(); } catch (e) {}
+
+  try { if (S.modal && S.modal.type === 'templateeditor' && _tplPv.pages) _tplPvAttach(); } catch (e) {}
   try { _setBarSync(); if (S.wizard) _wizKeepAfter(null); } catch (e) {}
 
   if (typeof S._stabsScrollLeft === 'number') {
@@ -28115,8 +28434,50 @@ function renderMobBottomNav() {
 function renderMainRegion() {
 
   var _under = !!(S.wizard && (S.page === 'settings' || S.page === 'contractors'));
-  return '<main class="main"><header class="header"><button class="mob-toggle" onclick="toggleMobileMenu()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><h2>' + getTitle() + '</h2>' + (_under ? '' : renderHeaderSearch() + _shrInboxHtml()) + '</header><div class="content">' + (_under ? '' : renderMoveBanner() + renderOverLimitBanner() + renderMailboxStoppedBanner() + renderSchemaUpdateBanner() + renderBreadcrumbs() + _rtPageDraw()) + '</div></main>';
+
+  var _trail = _under ? '' : renderBreadcrumbs();
+  return '<main class="main"><header class="header' + (_trail ? ' has-trail' : '') + '"><button class="mob-toggle" onclick="toggleMobileMenu()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>' + (_trail || '<h2>' + getTitle() + _headBeta() + '</h2>') + (_under ? '' : renderHeaderSearch() + _ntDockHtml()) + '</header><div class="content">' + (_under ? '' : renderMoveBanner() + renderReadsShortBanner() + renderOverLimitBanner() + renderMailboxStoppedBanner() + renderSchemaUpdateBanner() + _rtPageDraw()) + '</div></main>';
 }
+async function _dashReadAgain() {
+  toast('Reading your work again\u2026', 'info');
+  try { await loadAllData(); } catch (e) {  }
+
+  if (!_readsFailed(_READS_MAIN).length) toast('Your work is up to date', 'success');
+  render();
+}
+window._dashReadAgain = _dashReadAgain;
+var _READS_MAIN = ['settings', 'clients', 'assessments', 'findings', 'proposals', 'invoices', 'library', 'kb_entries', 'assessment_comments', 'files', 'timeline', 'users'];
+function _readsShortHtml(big, loading) {
+  var client = !!(S.profile && S.profile.role === 'client');
+  var said = loading
+    ? (client ? 'The portal is slow to answer just now. Your work appears here by itself as soon as it is read.'
+      : 'Your firm\u2019s database is slow to answer just now. Your work appears here by itself as soon as it is read.')
+    : client
+    ? 'The portal did not get an answer in time. Nothing is lost: it is read again by itself and appears here as soon as it is.'
+    : 'Your firm\u2019s database did not answer in time. Nothing is lost: it is read again by itself and appears here as soon as it answers.';
+  if (big) {
+    var h = '<div class="card mb-4" style="padding:2.5rem 1.5rem;text-align:center">';
+    h += '<div style="margin-bottom:1rem;display:flex;justify-content:center"><div style="width:56px;height:56px;border-radius:14px;background:rgba(var(--accent-rgb),0.12);color:var(--accent);display:flex;align-items:center;justify-content:center">' + (loading ? '<span class="spinner reads-spin" aria-hidden="true"></span>' : IC.alert) + '</div></div>';
+    h += '<div role="status" style="font-size:1.15rem;font-weight:600;margin-bottom:0.4rem">' + (loading ? 'Your work is still being read' : 'Your work could not be read just now') + '</div>';
+    h += '<p style="color:var(--gray);font-size:0.88rem;max-width:520px;margin:0 auto 1.25rem">' + said
+      + (client || loading ? '' : ' If this goes on, your database may be overloaded or too small: its own dashboard (Supabase\u2019s, where it is there) says whether it is healthy.') + '</p>';
+    if (!loading) h += '<button class="btn btn-primary btn-sm" onclick="_dashReadAgain()">' + IC.refresh + ' Read It Again</button>';
+    return h + '</div>';
+  }
+  return '<div class="reads-short" role="status"><div class="reads-short-text"><strong>' + (loading ? 'Your work is still being read' : 'Some of your work is still being read') + '</strong>'
+    + '<span>' + (loading ? said : client ? 'The portal is slow to answer just now. What you see is what was last read; the rest appears by itself.'
+      : 'Your firm\u2019s database is slow to answer just now. What you see is what was last read; the rest appears by itself.') + '</span></div>'
+    + (loading ? '' : '<button class="btn btn-ghost btn-sm" onclick="_dashReadAgain()">' + IC.refresh + ' Read It Again</button>') + '</div>';
+}
+function _readsLoading() {
+  return !!(typeof _loadAllDataPromise !== 'undefined' && _loadAllDataPromise) && _LOAD_KEPT.who !== _sync.who;
+}
+function renderReadsShortBanner() {
+  if (!S.profile || !S._bootReady || S.page === 'dashboard') return '';
+  if (_readsFailed(_READS_MAIN).length) return _readsShortHtml(false);
+  return _readsLoading() ? _readsShortHtml(false, true) : '';
+}
+window.renderReadsShortBanner = renderReadsShortBanner;
 function renderOverLimitBanner() {
   var ol = TENANT_INFO && TENANT_INFO.over_limit;
   if (!ol || !S.profile || S.profile.role === 'client') return '';
@@ -28138,15 +28499,15 @@ function renderOverLimitBanner() {
     + 'border-radius:8px">'
     + '<div style="flex:1;min-width:0">'
     + '<div style="font-weight:600;font-size:0.82rem;color:var(--text)">'
-    + (usersOver ? 'More internal users than testers' : 'Your account is over its plan') + '</div>'
+    + (usersOver ? 'More internal users than seats' : 'Your account is over its plan') + '</div>'
     + '<div style="font-size:0.74rem;color:var(--gray);margin-top:1px">'
-    + esc(what) + '. ' + (usersOver ? 'Add testers or remove the extra users' : 'Remove the extras or add testers')
+    + esc(what) + '. ' + (usersOver ? 'Add seats or remove the extra users' : 'Remove the extras or add seats')
     + ' and this clears on the next sign-in, '
     + 'otherwise the portal will be suspended ' + esc(when) + '. '
     + 'Your data is in your own database and is not affected.</div></div>'
     + '<a href="' + esc(_testersLink(usersOver ? Number(ol.users) : 0)) + '" target="_blank" rel="noopener" '
     + 'style="flex:0 0 auto;font-size:0.74rem;font-weight:600;padding:0.35rem 0.7rem;'
-    + 'border-radius:6px;background:var(--accent);color:#fff;text-decoration:none">Add testers</a>'
+    + 'border-radius:6px;background:var(--accent);color:#fff;text-decoration:none">Add seats</a>'
     + '</div>';
 }
 window.renderOverLimitBanner = renderOverLimitBanner;
@@ -28157,7 +28518,11 @@ function renderApp() {
 function getTitle() {
 
   if (S.page === 'scan-detail') return _ssRunName(S.currentScanRun).toUpperCase();
-  return { dashboard: 'DASHBOARD', assessments: 'ASSESSMENTS', 'assessment-detail': 'ASSESSMENT', 'finding-detail': 'FINDING', clients: 'CLIENTS', 'client-detail': 'CLIENT', users: 'USERS', library: 'LIBRARY', settings: 'SETTINGS', qa: 'QA', signatures: 'SIGN PROPOSALS', assign: 'ASSIGN TESTERS', findings: 'FINDINGS', retests: 'RETESTS', invoices: 'INVOICES', feedback: 'FEEDBACK', proposals: 'PROPOSALS', calendar: 'CALENDAR', 'meet-calendar': 'SALES CALENDAR', meetings: 'MEETINGS', contacts: 'CONTACTS', 'my-profile': 'PROFILE', subscription: 'SUBSCRIPTION', contractors: 'EXTERNAL', scans: 'SCANS', 'scan-detail': 'SCAN', 'qa-review': 'QA REVIEW', 'report-builder': 'DOCUMENT BUILDER', 'all-findings': 'FINDINGS', posture: 'RISK REGISTER', assets: 'ASSETS' }[S.page] || 'DASHBOARD';
+  return { dashboard: 'DASHBOARD', assessments: 'ASSESSMENTS', 'assessment-detail': 'ASSESSMENT', 'finding-detail': 'FINDING', clients: 'CLIENTS', 'client-detail': 'CLIENT', users: 'USERS', library: 'LIBRARY', settings: 'SETTINGS', qa: 'QA', signatures: 'SIGN PROPOSALS', assign: 'ASSIGN TESTERS', findings: 'FINDINGS', retests: 'RETESTS', invoices: 'INVOICES', feedback: 'FEEDBACK', proposals: 'PROPOSALS', calendar: 'CALENDAR', 'meet-calendar': 'SALES CALENDAR', meetings: 'MEETINGS', contacts: 'CONTACTS', scoping: 'SCOPING', 'my-profile': 'PROFILE', subscription: 'SUBSCRIPTION', contractors: 'EXTERNAL', scans: 'SCANS', 'scan-detail': 'SCAN', 'qa-review': 'QA REVIEW', 'report-builder': 'DOCUMENT BUILDER', 'all-findings': 'FINDINGS', posture: 'RISK REGISTER', assets: 'ASSETS', 'tester-vpn': 'TESTER VPN', soc: 'SOC', 'soc-alerts': 'SOC', 'soc-incidents': 'SOC', 'soc-incident': 'SOC', 'soc-responses': 'SOC', 'soc-monitoring': 'SOC', 'soc-rules': 'SOC', 'soc-reports': 'SOC', monitoring: 'SECURITY MONITORING', grc: 'GRC', 'grc-programmes': 'GRC', 'grc-programme': 'GRC', 'grc-frameworks': 'GRC', compliance: 'COMPLIANCE', purple: 'PURPLE TEAM', 'purple-exercise': 'PURPLE TEAM', 'purple-client': 'PURPLE TEAM', phishing: 'PHISHING', 'phishing-campaign': 'PHISHING', 'phishing-client': 'PHISHING', notes: 'NOTES' }[S.page] || 'DASHBOARD';
+}
+function _headBeta() {
+  var p = S.page || '';
+  return (p === 'tester-vpn' || /^soc(-|$)/.test(p) || /^grc(-|$)/.test(p) || p === 'purple' || p === 'purple-exercise' || p === 'phishing' || p === 'phishing-campaign') ? ' ' + _betaPill() : '';
 }
 function renderHeaderSearch() {
 
@@ -28171,12 +28536,10 @@ function renderHeaderSearch() {
   return '<div class="header-search"><input type="text" class="search-input" placeholder="Search..." value="' + esc(S.searchQuery) + '" oninput="setSearch(this.value)">' + IC.search + '</div>';
 }
 function setSearch(q) { S.searchQuery = q; var el = document.querySelector('.search-input'); if (el) S._searchCaret = el.selectionStart; render(); }
-var _SHR_SINCE = 2025112902;
 var _LNK_KINDS = { engagement: 'Engagement', finding: 'Finding', scan: 'Scan', client: 'Client', proposal: 'Proposal', invoice: 'Invoice', document: 'Document' };
 var _LNK_SLOTS = { report: 1, loa: 1, proposal: 1, invoice: 1, vuln_report: 1 };
 var _LNK_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 IC.share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>';
-IC.inbox = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>';
 function _lnkUrl(kind, id, slot) {
   return window.location.origin + '/#/open/' + kind + '/' + (kind === 'document' ? slot + '/' : '') + String(id).toLowerCase();
 }
@@ -28275,18 +28638,6 @@ function _lnkWhat(l, rec) {
   var A = { engagement: 'an engagement', finding: 'a finding', scan: 'a scan', client: 'a client', proposal: 'a proposal', invoice: 'an invoice' };
   return { kind: _LNK_KINDS[k] || 'Item', name: name, a: A[k] || 'something' };
 }
-function _lnkClientOf(l, rec) {
-  if (!rec) return null;
-  var k = l.kind === 'document' ? _lnkDocKind(l.slot) : l.kind;
-  if (k === 'client') return rec.id;
-  if (k === 'finding') {
-    var a = rec.assessment_id ? (S.data.assessments || []).find(function (x) { return x.id === rec.assessment_id; }) : null;
-    if (a) return a.client_id || null;
-    var r = rec.scan_run_id ? (S.data.scan_runs || []).find(function (x) { return x.id === rec.scan_run_id; }) : null;
-    return r ? (r.client_id || null) : null;
-  }
-  return rec.client_id || null;
-}
 function _shrBtnHtml(kind, id, slot, o) {
   o = o || {};
   if (!S.profile || !id || !_LNK_KINDS[kind]) return '';
@@ -28298,51 +28649,11 @@ function _shrOpen(kind, id, slot) {
   if (!_LNK_KINDS[kind] || !_LNK_UUID.test(String(id || ''))) return;
   if (kind === 'document' && !_LNK_SLOTS[slot]) return;
   var back = (S.modal && S.modal.type !== 'share') ? S.modal : null;
-  S._shrPick = {}; S._shrQ = '';
   S.modal = { type: 'share', id: String(id).toLowerCase(), extra: { kind: kind, slot: kind === 'document' ? slot : null }, back: back };
   render();
   setTimeout(function () { var b = document.querySelector('.shr-modal .shr-copy'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } }, 0);
 }
 window._shrOpen = _shrOpen;
-function _shrMaySend() { return !!(S.profile && S.profile.role !== 'client' && _dbAtLeast(_SHR_SINCE)); }
-function _shrStaffCan(u, l, rec) {
-  if (!u || !rec) return false;
-  var k = l.kind === 'document' ? _lnkDocKind(l.slot) : l.kind;
-  var role = u.role;
-  var work = k === 'engagement' || k === 'finding';
-  if (role === 'admin' || role === 'senior' || role === 'standard') return true;
-  if (role === 'sales' || role === 'marketing') return !work && k !== 'scan';
-  if (role === 'contractor') {
-    if (!work) return false;
-    var a = k === 'engagement' ? rec : (rec.assessment_id ? (S.data.assessments || []).find(function (x) { return x.id === rec.assessment_id; }) : null);
-    if (!a) return false;
-    if (a.lead_id === u.id) return true;
-    var tl = (S.data.team_links || []).find(function (x) { return x && x.id === u.id; });
-    return !!(a.contractor_team_id && tl && tl.contractor_team_id === a.contractor_team_id);
-  }
-  return false;
-}
-function _shrClientSees(l, rec) {
-  if (!rec) return false;
-  var k = l.kind === 'document' ? _lnkDocKind(l.slot) : l.kind;
-  if (k === 'client') return false;
-  if (l.kind === 'document' && (l.slot === 'report' || l.slot === 'loa')) return !!(rec.delivered_at || rec.status === 'delivered');
-  if (k === 'finding') {
-    var a = rec.assessment_id ? (S.data.assessments || []).find(function (x) { return x.id === rec.assessment_id; }) : null;
-    return rec.client_visible === true || !!(a && typeof isDeliveredApproved === 'function' && isDeliveredApproved(a));
-  }
-  if (k === 'proposal' || k === 'invoice') return rec.status !== 'draft';
-  return true;
-}
-function _shrPeople(l, rec) {
-  var me = S.profile.id;
-  var team = (S.data.users || []).filter(function (u) { return u && u.id !== me && u.active !== false && u.role !== 'client' && _shrStaffCan(u, l, rec); });
-  var cid = _lnkClientOf(l, rec);
-  var cl = cid ? (S.data.clients || []).find(function (c) { return c.id === cid; }) : null;
-  var people = (cid && _shrClientSees(l, rec)) ? (S.data.clientUsers || []).filter(function (u) { return u && u.client_id === cid && u.active !== false; }) : [];
-  var byName = function (x, y) { return String(x.name || x.email || '').localeCompare(String(y.name || y.email || '')); };
-  return { team: team.sort(byName), client: people.sort(byName), clientName: cl ? (cl.name || '') : '' };
-}
 function _shrModalHtml() {
   var m = S.modal, x = m.extra || {};
   var l = { kind: x.kind, id: m.id, slot: x.slot };
@@ -28354,73 +28665,9 @@ function _shrModalHtml() {
   h += '<div class="shr-link"><input id="shrUrl" class="form-input" readonly value="' + esc(url) + '" onfocus="this.select()" aria-describedby="shrSafe">'
     + '<button type="button" class="btn btn-primary shr-copy" onclick="_shrCopy(this)">' + IC.link + ' Copy link</button></div>';
   h += '<p class="hint shr-safe" id="shrSafe">It opens only for somebody who can open it already: they sign in, and see what their own account shows them.</p>';
-  if (_shrMaySend()) h += _shrSendHtml(l, rec, w);
   h += '</div>';
   return h;
 }
-function _shrSendHtml(l, rec, w) {
-  var P = _shrPeople(l, rec), pick = S._shrPick || {}, q = String(S._shrQ || '').trim().toLowerCase();
-  var n = Object.keys(pick).filter(function (k) { return pick[k]; }).length;
-  var all = P.team.length + P.client.length;
-  var h = '<div class="shr-send"><div class="shr-send-t">Send it in Pental</div>';
-  h += '<p class="hint">Each person chosen finds it under Shared with you, and is emailed the link.</p>';
-  if (!all) {
-    h += '<p class="shr-none">Nobody else here can open ' + esc(w.a === 'a document' ? 'this document' : 'it') + ' yet.</p></div>';
-    return h;
-  }
-  if (all > 8) h += '<input type="search" class="form-input shr-q" id="shrQ" placeholder="Find a person" aria-label="Find a person" value="' + esc(S._shrQ || '') + '" oninput="_shrFind(this.value)">';
-  var group = function (title, list) {
-    var shown = list.filter(function (u) { return !q || String(u.name || '').toLowerCase().indexOf(q) >= 0 || String(u.email || '').toLowerCase().indexOf(q) >= 0; });
-    if (!shown.length) return '';
-    var g = '<div class="shr-group" role="group" aria-label="' + esc(title) + '"><div class="shr-group-t">' + esc(title) + '</div>';
-    shown.forEach(function (u) {
-      var on = !!pick[u.id];
-      g += '<label class="shr-person' + (on ? ' is-on' : '') + '"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="_shrPickOne(\'' + esc(u.id) + '\', this.checked, this)">'
-        + '<span class="shr-av" aria-hidden="true">' + esc(_shrInitials(u)) + '</span>'
-        + '<span class="shr-pn"><span class="shr-pname">' + esc(u.name || u.email || 'Someone') + '</span>'
-        + '<span class="shr-pmail">' + esc(u.email || '') + '</span></span></label>';
-    });
-    return g + '</div>';
-  };
-  h += '<div class="shr-people" id="shrPeople">' + group('Your team', P.team) + group(P.clientName ? P.clientName + '’s people' : 'The client’s people', P.client) + '</div>';
-  h += '<label class="form-label" for="shrNote">Note</label>';
-  h += '<textarea class="form-textarea shr-note-in" id="shrNote" rows="3" maxlength="2000" placeholder="Anything they should know, if you like"></textarea>';
-  h += '<div class="shr-foot"><button type="button" class="btn btn-primary shr-go" id="shrGo" onclick="_shrSend()"' + (n ? '' : ' disabled') + '>' + IC.send + ' ' + (n ? 'Send to ' + n + (n === 1 ? ' person' : ' people') : 'Send') + '</button></div>';
-  return h + '</div>';
-}
-function _shrInitials(u) {
-  var s = String(u.name || u.email || '?').trim();
-  var p = s.split(/\s+/).filter(Boolean);
-  return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
-}
-function _shrPeoplePaint() {
-  var m = S.modal;
-  if (!m || m.type !== 'share') return;
-  var l = { kind: m.extra.kind, id: m.id, slot: m.extra.slot }, rec = _lnkRecordNow(l);
-  var el = document.getElementById('shrPeople');
-  if (el) {
-    var tmp = document.createElement('div');
-    tmp.innerHTML = _shrSendHtml(l, rec, _lnkWhat(l, rec));
-    var fresh = tmp.querySelector('#shrPeople');
-    if (fresh) el.innerHTML = fresh.innerHTML;
-  }
-  _shrGoPaint();
-}
-function _shrGoPaint() {
-  var go = document.getElementById('shrGo'), pick = S._shrPick || {};
-  var n = Object.keys(pick).filter(function (k) { return pick[k]; }).length;
-  if (go) { go.disabled = !n; go.innerHTML = IC.send + ' ' + (n ? 'Send to ' + n + (n === 1 ? ' person' : ' people') : 'Send'); }
-}
-function _shrPickOne(id, on, el) {
-  S._shrPick = S._shrPick || {};
-  S._shrPick[id] = !!on;
-  var row = el && el.closest ? el.closest('.shr-person') : null;
-  if (row) row.classList.toggle('is-on', !!on);
-  _shrGoPaint();
-}
-function _shrFind(q) { S._shrQ = String(q || ''); _shrPeoplePaint(); }
-window._shrPickOne = _shrPickOne;
-window._shrFind = _shrFind;
 async function _shrCopy(btn) {
   var el = document.getElementById('shrUrl');
   var v = el ? el.value : '';
@@ -28433,159 +28680,6 @@ async function _shrCopy(btn) {
   } else toast('Select the link and copy it', 'info');
 }
 window._shrCopy = _shrCopy;
-async function _shrSend() {
-  var m = S.modal;
-  if (!m || m.type !== 'share' || !_shrMaySend()) return;
-  var l = { kind: m.extra.kind, id: m.id, slot: m.extra.slot }, rec = _lnkRecordNow(l), w = _lnkWhat(l, rec);
-  var pick = S._shrPick || {}, ids = Object.keys(pick).filter(function (k) { return pick[k]; });
-  if (!ids.length) { toast('Choose who to send it to', 'info'); return; }
-  var noteEl = document.getElementById('shrNote');
-  var note = String((noteEl && noteEl.value) || '').trim().slice(0, 2000);
-  var go = document.getElementById('shrGo');
-  if (go) go.disabled = true;
-  _showLoading();
-  try {
-    var r = await supabaseClient.rpc('rpc_share_send', { p_to: ids, p_kind: l.kind, p_record: l.id, p_slot: l.slot, p_note: note || null });
-    if (r && r.error) throw r.error;
-    var sent = (r && r.data && typeof r.data.sent === 'number') ? r.data.sent : ids.length;
-
-    var url = _lnkUrl(l.kind, l.id, l.slot), from = (S.profile.name || S.profile.email || 'Someone');
-    var people = (S.data.users || []).concat(S.data.clientUsers || []);
-    var nameBlock = w.name ? '<p><strong>' + esc(w.kind) + ':</strong> ' + esc(w.name) + '</p>' : '';
-    var noteBlock = note ? '<blockquote>' + esc(note).replace(/\n/g, '<br>') + '</blockquote>' : '';
-    var mails = await Promise.all(ids.map(function (id) {
-      var p = people.find(function (u) { return u && u.id === id; });
-      if (!p || !p.email) return 'skipped';
-      var mail = _kitMail('item_shared', { sender_name: from, what: w.a, name: w.name || '', note: note }, { actionUrl: url, blocks: { name_block: nameBlock, note_block: noteBlock } });
-      if (!mail) return 'skipped';
-      return queueEmail(p.email, mail.subject, mail.html, 'item_shared', l.id, null, mail.pental, null, mail.named).catch(function () { return 'failed'; });
-    }));
-    var mailed = mails.filter(function (x) { return x === 'sent' || x === 'pental' || x === 'queued'; }).length;
-    _mClearDirty();
-    closeM();
-    toast('Sent to ' + sent + (sent === 1 ? ' person' : ' people') + ': ' + (sent === 1 ? 'it is' : 'they find it') + ' under Shared with you' + (mailed ? ', and emailed the link' : '') + '.', 'success', 7000);
-  } catch (e) {
-    if (go) go.disabled = false;
-    toast('It was not sent: ' + _friendlyErrorText((e && e.message) || String(e)), 'error', 9000);
-  } finally { _hideLoading(); }
-}
-window._shrSend = _shrSend;
-function _shrOn() { return !!(S.profile && S.data && _dbAtLeast(_SHR_SINCE)); }
-async function _shrLoad() {
-  if (!S.profile || !S.data) return;
-
-  if (!_dbAtLeast(_SHR_SINCE) && typeof _sync !== 'undefined' && _sync && _sync.probe) { try { await _sync.probe; } catch (e) {} }
-  if (!_shrOn()) return;
-  try {
-    var r = await supabaseClient.from('shares').select('*').eq('to_id', S.profile.id).order('created_at', { ascending: false }).limit(50);
-    if (r && !r.error && Array.isArray(r.data)) {
-      S.data.shares = r.data;
-      if (document.getElementById('shrInbox')) _shrPaint(); else render();
-    }
-  } catch (e) {}
-}
-window._shrLoad = _shrLoad;
-function _shrUnseen() { return (S.data.shares || []).filter(function (x) { return x && !x.seen_at; }).length; }
-function _shrInboxHtml() {
-  if (!_shrOn()) return '';
-  var n = _shrUnseen(), open = !!S._shrTray;
-  return '<div class="shr-inbox" id="shrInbox"><button type="button" class="shr-inbox-btn" id="shrInboxBtn" aria-haspopup="dialog" aria-expanded="' + open + '" onclick="_shrTray()" title="Shared with you" aria-label="Shared with you' + (n ? ', ' + n + ' new' : '') + '">'
-    + IC.inbox + (n ? '<span class="shr-count" aria-hidden="true">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</button>'
-    + (open ? _shrTrayHtml() : '') + '</div>';
-}
-function _shrFromOf(s) {
-  var u = (S.data.users || []).concat(S.data.clientUsers || []).find(function (x) { return x && s && x.id === s.from_id; });
-  return u ? (u.name || u.email || 'Someone') : ((s && s.from_name) || 'Someone');
-}
-function _shrAgo(at) {
-  var t = new Date(at).getTime();
-  if (!isFinite(t)) return '';
-  var s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (s < 60) return 'Just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + (Math.floor(s / 3600) === 1 ? ' hour ago' : ' hours ago');
-  if (s < 7 * 86400) return Math.floor(s / 86400) + (Math.floor(s / 86400) === 1 ? ' day ago' : ' days ago');
-  try { return fmtDate(at); } catch (e) { return ''; }
-}
-function _shrTrayHtml() {
-  var list = (S.data.shares || []).slice(0, 50), n = _shrUnseen();
-  var h = '<div class="shr-tray" id="shrTray" role="dialog" aria-label="Shared with you"><div class="shr-tray-head"><span class="shr-tray-t">Shared with you</span>'
-    + (n ? '<button type="button" class="btn btn-ghost btn-sm" onclick="_shrSeenAll()">Mark all as seen</button>' : '') + '</div>';
-  if (!list.length) return h + '<p class="shr-empty">Nothing has been shared with you yet. What your team shares with you is here, newest first.</p></div>';
-  h += '<ul class="shr-list">';
-  list.forEach(function (s) {
-    var l = { kind: s.kind, id: s.record_id, slot: s.slot }, rec = _lnkRecordNow(l), w = _lnkWhat(l, rec);
-    h += '<li class="shr-item' + (s.seen_at ? '' : ' is-new') + '"><button type="button" class="shr-open" onclick="_shrOpenItem(\'' + esc(s.id) + '\')">'
-      + '<span class="shr-from">' + esc(_shrFromOf(s)) + (s.seen_at ? '' : '<span class="shr-dot" aria-label="New"></span>') + '</span>'
-      + '<span class="shr-line">' + (rec ? esc(w.kind) + ': ' + esc(w.name || 'Untitled') : esc(w.kind) + ' you cannot open, or that is no longer here') + '</span>'
-      + (s.note ? '<span class="shr-note">' + esc(s.note) + '</span>' : '')
-      + '<span class="shr-when">' + esc(_shrAgo(s.created_at)) + '</span></button>'
-      + '<button type="button" class="shr-x" onclick="_shrPutAway(\'' + esc(s.id) + '\')" title="Remove" aria-label="Remove this">' + IC.x + '</button></li>';
-  });
-  return h + '</ul></div>';
-}
-function _shrPaint() {
-  var el = document.getElementById('shrInbox');
-  if (!el) return;
-  var tmp = document.createElement('div');
-  tmp.innerHTML = _shrInboxHtml();
-  var fresh = tmp.firstElementChild;
-  if (fresh) el.replaceWith(fresh); else el.remove();
-}
-function _shrTray(open) {
-  S._shrTray = open === undefined ? !S._shrTray : !!open;
-  _shrPaint();
-  if (S._shrTray) setTimeout(function () { var f = document.querySelector('#shrTray .shr-open, #shrTray button'); if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} } }, 0);
-}
-window._shrTray = _shrTray;
-document.addEventListener('mousedown', function (e) {
-  if (!S || !S._shrTray) return;
-  var box = document.getElementById('shrInbox');
-  if (box && !box.contains(e.target)) _shrTray(false);
-}, true);
-document.addEventListener('keydown', function (e) {
-  if (e.key !== 'Escape' || !S || !S._shrTray) return;
-  _shrTray(false);
-  var b = document.getElementById('shrInboxBtn');
-  if (b) { try { b.focus(); } catch (x) {} }
-}, true);
-async function _shrSeen(ids) {
-  try { await supabaseClient.rpc('rpc_share_seen', { p_ids: ids || null }); } catch (e) {}
-}
-async function _shrOpenItem(id) {
-  var s = (S.data.shares || []).find(function (x) { return x && x.id === id; });
-  if (!s) return;
-  if (!s.seen_at) { s.seen_at = new Date().toISOString(); _shrSeen([id]); }
-  S._shrTray = false;
-  _shrPaint();
-  await _lnkOpen({ kind: s.kind, id: s.record_id, slot: s.slot });
-}
-window._shrOpenItem = _shrOpenItem;
-async function _shrSeenAll() {
-  var now = new Date().toISOString();
-  (S.data.shares || []).forEach(function (x) { if (x && !x.seen_at) x.seen_at = now; });
-  _shrPaint();
-  await _shrSeen(null);
-}
-window._shrSeenAll = _shrSeenAll;
-async function _shrPutAway(id) {
-  var was = S.data.shares || [];
-  S.data.shares = was.filter(function (x) { return x && x.id !== id; });
-  _shrPaint();
-  try {
-    var r = await supabaseClient.from('shares').delete().eq('id', id);
-    if (r && r.error) throw r.error;
-  } catch (e) { S.data.shares = was; _shrPaint(); toast('It could not be removed: ' + _friendlyErrorText((e && e.message) || String(e)), 'error'); }
-}
-window._shrPutAway = _shrPutAway;
-function _shrHeard(p) {
-  var s = p && p.new;
-  _shrLoad().then(function () {
-    if (!s || !s.from_id) return;
-    var l = { kind: s.kind, id: s.record_id, slot: s.slot }, w = _lnkWhat(l, _lnkRecordNow(l));
-    toast(_shrFromOf(s) + ' shared ' + w.a + ' with you' + (w.name ? ': ' + w.name : ''), 'info', 7000);
-  });
-}
 function _getReadNotifIds() {
   try { return JSON.parse(localStorage.getItem('pental_notif_read') || '[]'); } catch(e) { return []; }
 }
@@ -28674,7 +28768,7 @@ var _wizSteps = [
   { id: 'integrations', title: 'Integrations',         desc: 'Email, calendar, password managers, issue trackers, and card payments if you invoice.',                  tab: 'integrations',icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>' },
   { id: 'ai',           title: 'AI Assist',            desc: 'Optional AI-generated summaries and content.',                    tab: 'ai',          icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 00-4 4v1H6a2 2 0 00-2 2v3H3a1 1 0 00-1 1v2a1 1 0 001 1h1v3a2 2 0 002 2h2v1a4 4 0 008 0v-1h2a2 2 0 002-2v-3h1a1 1 0 001-1v-2a1 1 0 00-1-1h-1V9a2 2 0 00-2-2h-2V6a4 4 0 00-4-4z"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></svg>' },
   { id: 'security',     title: 'Security',             desc: 'The second step at sign-in, and how long a session lasts.',                                icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' },
-  { id: 'plan',         title: 'Subscription & Data',  desc: 'Your testers and your data.',                                    icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>' },
+  { id: 'plan',         title: 'Subscription & Data',  desc: 'Your seats and your data.',                                    icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>' },
   { id: 'email',        title: 'Email Templates',      desc: 'Customise the wording of system emails.',                         icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' },
   { id: 'done',         title: 'Setup Complete',       desc: 'Your portal is ready.',                                             icon: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' }
 ];
@@ -28865,7 +28959,23 @@ var _FEATURE_MODULES = [
     { key: 'assets_enabled',       label: 'Assets', desc: 'Each client\u2019s hosts, ranges, domains and cloud resources with their owners, imported from Nmap, masscan, subfinder, amass, httpx and the cloud inventories. Every finding is paired with its asset and owner.', def: false },
     { key: 'scanning_enabled',     label: 'Scans', desc: 'Connect your own scanner (Burp, Nessus, Tenable and others), import results, and let clients run scans against assets you approve. Off hides the area and its navigation for everyone.', def: false, beta: true },
 
-    { key: 'trackers_enabled',     label: 'Issue Trackers', desc: 'Send findings to a client\u2019s own Jira, ServiceNow or another tracker, by hand or as they are released, and read the tickets back. Off hides the tracker cards and buttons, and nothing is sent; the connections are kept.', def: false }
+    { key: 'trackers_enabled',     label: 'Issue Trackers', desc: 'Send findings to a client\u2019s own Jira, ServiceNow or another tracker, by hand or as they are released, and read the tickets back. Off hides the tracker cards and buttons, and nothing is sent; the connections are kept.', def: false },
+
+    { key: 'scoper_enabled',       label: 'Scoper', desc: 'Turn a scoping call\u2019s notes or a questionnaire into the tests, their days and a price, with options, assumptions and the questions still open, then into a proposal. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120508' },
+
+    { key: 'internal_testing_enabled', label: 'Internal Testing', desc: 'Test a client\u2019s internal network remotely: a testing appliance for each engagement, built on a tester\u2019s PC, runs inside their network and connects out to your firm\u2019s own hub, through which the engagement\u2019s testers reach it. Set up in Settings, Internal Testing.', def: false, beta: true, needsCol: '2025120510' },
+
+    { key: 'tester_vpn_enabled',   label: 'Tester VPN', desc: 'A VPN for each of your testers through your firm\u2019s own hub, made and watched on a page of its own: all of their traffic goes out from the hub\u2019s address, so a client can allow one fixed IP for your testing. Each tester downloads theirs from My Profile. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120512' },
+
+    { key: 'soc_enabled',          label: 'SOC', desc: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
+
+    { key: 'grc_enabled',          label: 'GRC', desc: 'Governance, risk and compliance for your clients and your own firm: frameworks (NIST CSF 2.0, ISO/IEC 27001, SOC 2, PCI DSS, Cyber Essentials, UK GDPR, NIS2 and DORA built in, or your own) and how far each control is met, evidence and policies, the risk register and vendor risk, audits and questionnaires. Each client sees theirs, and does their part, on a Compliance page. Comes with two roles: GRC Analyst and Senior GRC Analyst.', def: false, beta: true, needsCol: '2025120515' },
+
+    { key: 'purple_enabled',       label: 'Purple Team', desc: 'Purple team exercises on your engagements: your testers run MITRE ATT&CK techniques against a client, by hand, from Pental\u2019s library of Atomic Red Team\u2019s tests or their own, and the defenders, the client\u2019s own team on their Purple Team page or your SOC, say what each one raised. The results by tactic, and each technique nobody saw a finding on the engagement. Needs Assessments.', def: false, beta: true, needsCol: '2025120517' },
+
+    { key: 'phishing_enabled',     label: 'Phishing', desc: 'Phishing campaigns on your engagements, held to what each engagement\u2019s scope names and to its dates. Your firm\u2019s own hub sends each person their email from your own domains, and serves the pages their link leads to: a landing page, and an awareness page in the client\u2019s branding. Texts and calls go from your firm\u2019s own Twilio account, sent by your hub or by Pental\u2019s servers, as you choose; a tester calls from the portal. What a page is given, what a reply says and a call\u2019s recording are kept encrypted with your firm\u2019s key. Each client sees their people\u2019s results on a page of their own, and marks who reported it. Set up in Settings, Phishing. Needs Assessments.', def: false, beta: true, needsCol: '2025120518' },
+
+    { key: 'ai_phishing_enabled',  label: 'AI Phishing', desc: 'AI writes and runs a phishing campaign on an engagement: it reads the engagement and the client\u2019s own website, chooses one pretext from the client\u2019s own teams, writes each email, text, automated call and page and one follow-up, launches it inside the engagement\u2019s scope and dates, and drafts its report by department once it is finished. Your firm\u2019s own AI writes each step, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own; a person can pause it, ask again with a note, or write a step themselves. Needs Phishing.', def: false, beta: true, needsCol: '2025121104', needsVer: 2025121104 },
   ];
 var _MOD_GO = {
   proposals_enabled: ['proposals', 'Its settings'],
@@ -28880,8 +28990,22 @@ var _MOD_GO = {
   assessments_enabled: ['assessments', 'Its settings'],
   library_enabled: ['library', 'Pental\u2019s finding library'],
   scanning_enabled: ['scanning', 'Its settings'],
+  scoper_enabled: ['scoper', 'Its rate card and rules'],
+  tester_vpn_enabled: ['@tester-vpn', 'Open Tester VPN'],
+  soc_enabled: ['soc', 'Its settings'],
+  grc_enabled: ['grc', 'Its settings'],
+  purple_enabled: ['purple', 'Its settings'],
+  phishing_enabled: ['phishing', 'Its settings'],
+  ai_phishing_enabled: ['phishing', 'Its prompts, under Phishing'],
+  internal_testing_enabled: ['internal', 'Its settings'],
   trackers_enabled: ['@clients', 'Open Clients'],
 };
+function _modNoCol(m) {
+  var s = S.data && S.data.settings;
+
+  if (m && m.needsVer && typeof _sync !== 'undefined' && _sync && typeof _sync.lastVer === 'number' && _sync.lastVer > 0 && _sync.lastVer < m.needsVer) return true;
+  return !!(m && m.needsCol && s && s.id && !Object.prototype.hasOwnProperty.call(s, m.key));
+}
 function wizStep_features() {
   var s = (S.data && S.data.settings) || {};
 
@@ -28893,13 +29017,16 @@ function wizStep_features() {
   var _card = function(m) {
     var cur = s[m.key];
     var on = m.key === 'trackers_enabled' ? trackersEnabled() : (cur === undefined ? m.def : !!cur);
+
+    var _noCol = _modNoCol(m);
+    if (_noCol) on = false;
     h += '<label class="mod-row' + (on ? ' is-on' : '') + '">';
-    h += '<input type="checkbox" class="mod-sw" id="wiz_feat_' + esc(m.key) + '"' + (on ? ' checked' : '') + ' onchange="this.parentNode.classList.toggle(\'is-on\',this.checked)">';
+    h += '<input type="checkbox" class="mod-sw" id="wiz_feat_' + esc(m.key) + '"' + (on ? ' checked' : '') + (_noCol ? ' disabled' : '') + ' onchange="this.parentNode.classList.toggle(\'is-on\',this.checked)">';
     h += '<div class="mod-main"><div class="mod-t">' + esc(m.label)
 
       + (m.beta ? '<span class="mod-beta">BETA</span>' : '')
       + '</div>';
-    h += '<div class="mod-d">' + esc(m.desc) + '</div>';
+    h += '<div class="mod-d">' + esc(m.desc) + (_noCol ? ' Your database needs the update to ' + esc(m.needsCol) + ' first: Settings, Data.' : '') + '</div>';
 
     var _go = _MOD_GO[m.key];
     if (_go && on && S.page === 'settings' && !S.wizard && !S._embedSettings && (m.key === 'trackers_enabled' || _modOn(m.key))) {
@@ -28947,7 +29074,8 @@ async function wizSave_features() {
 
   (typeof _FEATURE_MODULES !== 'undefined' ? _FEATURE_MODULES : []).forEach(function (m) {
     var el = document.getElementById('wiz_feat_' + m.key);
-    if (el) p[m.key] = !!el.checked;
+
+    if (el && !_modNoCol(m)) p[m.key] = !!el.checked;
   });
   if (!Object.keys(p).length) return;
 
@@ -29015,10 +29143,6 @@ function renderBreadcrumbs() {
   if (S.page === 'client-detail' && S.currentClient) crumbs = [{ label: 'Clients', onclick: "nav('clients')" }, { label: S.currentClient.name, active: true }];
   if (S.page === 'qa') crumbs = [{ label: 'QA', active: true }];
   if (S.page === 'all-findings') crumbs = [{ label: 'Findings', active: true }];
-  if (S.page === 'qa-review') {
-    var _qaA = S.currentAssessment || (S.qa_review_id ? (S.data.assessments || []).find(function(a) { return a.id === S.qa_review_id; }) : null);
-    crumbs = [{ label: 'QA', onclick: "nav('qa')" }, { label: _qaA ? _qaA.name : 'Review', active: true }];
-  }
   if (S.page === 'library') crumbs = [{ label: 'Library', active: true }];
   if (S.page === 'posture') crumbs = [{ label: 'Risk Register', active: true }];
   if (S.page === 'assets') crumbs = [{ label: 'Assets', active: true }];
@@ -29045,6 +29169,8 @@ function renderBreadcrumbs() {
   if (S.page === 'invoices') crumbs = [{ label: 'Invoices', active: true }];
   if (S.page === 'feedback') crumbs = [{ label: 'Feedback', active: true }];
   if (S.page === 'proposals') crumbs = [{ label: 'Proposals', active: true }];
+
+  if (S.page === 'scoping' && S._sc && S._sc.cur) crumbs = [{ label: 'Scoping', onclick: 'scBack()' }, { label: S._sc.cur.client_name || 'New Scope', active: true }];
   if (S.page === 'my-profile') crumbs = [{ label: 'Profile', active: true }];
 
   if (S.page === 'report-builder') {
@@ -29063,16 +29189,17 @@ function renderBreadcrumbs() {
 
   if (!crumbs.length || crumbs.length < 2) return '';
 
-  var h = '<nav class="breadcrumbs">';
+  var h = '<nav class="breadcrumbs" aria-label="Where you are">';
   crumbs.forEach(function(c, i) {
-    if (i > 0) h += '<span class="bc-sep">' + IC.chevron + '</span>';
+    var far = i < crumbs.length - 2 ? ' bc-far' : '';
+    if (i > 0) h += '<span class="bc-sep' + (i < crumbs.length - 1 ? ' bc-far' : '') + '" aria-hidden="true">' + IC.chevron + '</span>';
     if (c.active) {
-      h += '<span class="bc-item bc-active">' + esc(c.label) + '</span>';
+      h += '<span class="bc-item bc-active" aria-current="page">' + esc(c.label) + '</span>';
 
       if (c.rename) h += c.rename;
     }
-    else if (c.onclick) h += '<span class="bc-item bc-link" onclick="_scrUp();' + c.onclick + '">' + esc(c.label) + '</span>';
-    else h += '<span class="bc-item">' + esc(c.label) + '</span>';
+    else if (c.onclick) h += '<button type="button" class="bc-item bc-link' + far + '" onclick="_scrUp();' + c.onclick + '">' + esc(c.label) + '</button>';
+    else h += '<span class="bc-item' + far + '">' + esc(c.label) + '</span>';
   });
   h += '</nav>';
   return h;
@@ -29119,7 +29246,19 @@ function renderPage() {
     case 'proposals': return renderProposalsPage();
     case 'meetings': return renderMeetingsPage();
     case 'contacts': return renderContactsPage();
-    case 'my-profile': return renderMyProfile();
+    case 'scoping': return renderScopingPage();
+    case 'tester-vpn': return renderTesterVpnPage();
+    case 'soc': case 'soc-alerts': case 'soc-incidents': case 'soc-incident': case 'soc-responses':
+    case 'soc-monitoring': case 'soc-rules': case 'soc-reports': return renderSocPage();
+    case 'monitoring': return renderSocClientPage();
+    case 'grc': case 'grc-programmes': case 'grc-programme': case 'grc-frameworks': return renderGrcPage();
+    case 'compliance': return renderGrcClientPage();
+    case 'purple': case 'purple-exercise': return renderPurplePage();
+    case 'purple-client': return renderPurpleClientPage();
+    case 'phishing': case 'phishing-campaign': return renderPhishingPage();
+    case 'phishing-client': return renderPhishingClientPage();
+    case 'my-profile': return _socOffNote() + _grcOffNote() + renderMyProfile();
+    case 'notes': S.page = 'dashboard'; setTimeout(function () { _ntShow(); }, 0); return renderDashboard();
     case 'subscription': return renderSubscriptionPage();
     case 'contractors': return renderContractorsPage();
     default: return renderDashboard();
@@ -29397,7 +29536,7 @@ window._scrUp = _scrUp;
 window._scrApply = _scrApply;
 window._scrKey = _scrKey;
 var _navSuppressHistory = false;
-async function nav(p) { if (p !== 'report-builder') S._rbForRt = undefined;  try { if (typeof _dashEdUndoPreview === 'function') _dashEdUndoPreview(); } catch (e) {}  if (p !== S.page && typeof _pageLeaving === 'function' && _pageLeaving(function () { nav(p); })) return;  if (S.page === 'settings' && p !== 'settings' && !S.wizard && typeof _setIsDirty === 'function' && _setIsDirty()) { _setLeaveAsk(function () { nav(p); }); return; } if (!canAccessPage(p)) { toast('You do not have access to that area', 'error'); return; } try { if (p !== 'qa-review') _coLeave(); } catch (e) {} try { _lfLeftPage(p); } catch (e) {} S.page = p; try { _coWhere({ page: p, aid: p === 'qa-review' ? (S.qa_review_id || '') : '' }); } catch (e) {} S.currentAssessment = null; S.currentFinding = null; S.currentClient = null; S.currentScanRun = null; S.searchQuery = '';
+async function nav(p) { if (p === 'notes') { _ntShow(); return; }  if (p !== 'report-builder') S._rbForRt = undefined;  try { if (typeof _dashEdUndoPreview === 'function') _dashEdUndoPreview(); } catch (e) {}  if (p !== S.page && typeof _pageLeaving === 'function' && _pageLeaving(function () { nav(p); })) return;  if (S.page === 'settings' && p !== 'settings' && !S.wizard && typeof _setIsDirty === 'function' && _setIsDirty()) { _setLeaveAsk(function () { nav(p); }); return; } if (!canAccessPage(p)) { toast('You do not have access to that area', 'error'); return; } try { if (p !== 'qa-review') _coLeave(); } catch (e) {} try { _lfLeftPage(p); } catch (e) {} S.page = p; try { _coWhere({ page: p, aid: p === 'qa-review' ? (S.qa_review_id || '') : '' }); } catch (e) {} S.currentAssessment = null; S.currentFinding = null; S.currentClient = null; S.currentScanRun = null; S.searchQuery = '';
 
   S._ffOpen = null; if (!_navSuppressHistory) pushNavHistory(); saveNavState(); closeMobileMenu(); render(); }
 function toggleMobileMenu() { var sb = document.querySelector('.sidebar'); var ov = document.getElementById('mobOverlay'); if (sb) sb.classList.toggle('open'); if (ov) ov.classList.toggle('open'); }
@@ -29531,6 +29670,15 @@ async function openM(t, id, extra) {
     }
   } catch (e) {}
   if (t === 'sign') { S._sigTab = 'draw'; S._sigFont = 'dancing'; S._sigName = ''; } if (t === 'invoiceview' || t === 'sign') { _showLoading(); try { await _ensurePdfTemplates(); } finally { _hideLoading(); } } S.modal = { type: t, id: id || null, extra: extra || null }; document.body.style.overflow = 'hidden'; render(); }
+async function _mReady(test, ms) {
+  var find = typeof test === 'function' ? test : function () { return document.getElementById(test); };
+  var t0 = Date.now(), el;
+  while (!(el = find())) {
+    if (Date.now() - t0 > (ms || 3000)) return null;
+    await new Promise(function (r) { setTimeout(r, 16); });
+  }
+  return el;
+}
 var _mDirty = false;
 var _mTyped = [];
 var _mPaint = null;
@@ -30410,7 +30558,7 @@ async function _e2eHoldKeys() {
 }
 window._e2eHoldKeys = _e2eHoldKeys;
 function _e2eStashHas() { return !!(E2E.stash && E2E.stash.pw); }
-function _e2eNoKeysToHold() { var r = E2E.st && E2E.st.role; return r === 'sales' || r === 'marketing' || r === 'none'; }
+function _e2eNoKeysToHold() { var r = E2E.st && E2E.st.role; return r === 'sales' || r === 'marketing' || r === 'none' || r === 'soc_analyst' || r === 'soc_senior'; }
 async function _e2eFactorsUp() {
   var stash = E2E.stash; E2E.stash = null;
   if (!stash) return;
@@ -31174,8 +31322,11 @@ async function _e2eFileClient(path) {
   }
   return null;
 }
-function _e2eNoteSealed(path, kid) {
-  E2E.noted.push({ path: path, key_id: kid });
+Object.keys(_E2E_GRC_WORDS).concat(['rpc_client_grc_policy', 'rpc_client_grc_answer']).forEach(function (fn) {
+  _E2E_RPC[fn] = function (args) { return _e2eSealGrc(fn, args); };
+});
+function _e2eNoteSealed(path, kid, bucket) {
+  E2E.noted.push(bucket && bucket !== 'assessment-files' ? { path: path, key_id: kid, bucket: bucket } : { path: path, key_id: kid });
   if (E2E.noteT) return;
   E2E.noteT = setTimeout(function () {
     var batch = E2E.noted.splice(0, 500); E2E.noteT = null;
@@ -31184,11 +31335,15 @@ function _e2eNoteSealed(path, kid) {
 }
 async function _e2eStorage(base, input, init, method, rest) {
 
-  var up = /^object\/(assessment-files)\/(.+)$/.exec(rest);
-  var down = /^object\/(?:authenticated\/)?(assessment-files)\/(.+)$/.exec(rest);
-  if (E2E.on && up && (method === 'POST' || method === 'PUT') && init && init.body && !_e2eFileOpen(up[2])) {
-    var path = up[2];
-    var k = await _e2eKeyForClient(await _e2eFileClient(path));
+  var up = /^object\/(assessment-files|grc-evidence)\/(.+)$/.exec(rest);
+  var down = /^object\/(?:authenticated\/)?(assessment-files|grc-evidence)\/(.+)$/.exec(rest);
+  if (E2E.on && up && (method === 'POST' || method === 'PUT') && init && init.body && (up[1] === 'grc-evidence' || !_e2eFileOpen(up[2]))) {
+    var path = up[2], bucket = up[1], k;
+    if (bucket === 'grc-evidence') {
+      var gc = await _e2eGrcFileClient(path);
+      if (!gc.found) return _e2eRefused('This file was not saved: its programme could not be read. Reload the page and try again.');
+      k = await _e2eKeyForClient(gc.client);
+    } else k = await _e2eKeyForClient(await _e2eFileClient(path));
     if (!k) return _e2eRefused('This file was not saved: its key could not be found. Reload the page and try again.');
     var pub = k.key ? null : await k.pub;
     var body = init.body, sealed;
@@ -31213,7 +31368,7 @@ async function _e2eStorage(base, input, init, method, rest) {
       sealed = _e2eIsSealedFile(raw) ? raw : await _e2eSealFile(raw, mime, k.kid, k.key, pub);
     }
     var res = await base(input, Object.assign({}, init, { body: sealed }));
-    if (res.ok) _e2eNoteSealed(path, k.kid);
+    if (res.ok) _e2eNoteSealed(path, k.kid, bucket);
     return res;
   }
   var res2 = await base(input, init);
@@ -31371,11 +31526,11 @@ async function _e2eSweep(only) {
     if (!files.length) break;
     var progressed = 0;
     for (var fi = 0; fi < files.length; fi++) {
-      var f = files[fi];
+      var f = files[fi], fbk = f.bucket || 'assessment-files';
       try {
-        var dl = await supabaseClient.storage.from('assessment-files').download(f.path);
-        if (dl.error || !dl.data) { _e2eNoteSealed(f.path, null); continue; }
-        var up = await supabaseClient.storage.from('assessment-files').upload(f.path, dl.data, { upsert: true, contentType: dl.data.type || f.mime || 'application/octet-stream' });
+        var dl = await supabaseClient.storage.from(fbk).download(f.path);
+        if (dl.error || !dl.data) { _e2eNoteSealed(f.path, null, fbk); continue; }
+        var up = await supabaseClient.storage.from(fbk).upload(f.path, dl.data, { upsert: true, contentType: dl.data.type || f.mime || 'application/octet-stream' });
         if (!up.error) { sealedFiles++; progressed++; }
       } catch (e) {  }
       await _e2eBreath(80);
@@ -31402,10 +31557,10 @@ async function _e2eClientKeysUp() {
   if (made) await _e2eStatus();
   return made;
 }
-var _E2E_RAW = { 'rpc/rpc_e2e_scan_scope': 1 };
-async function _e2eScanOpen(scope) {
+var _E2E_RAW = { 'rpc/rpc_e2e_scan_scope': 1, 'rpc/rpc_e2e_scan_titles': 1, 'rpc/rpc_e2e_scan_rows': 1 };
+async function _e2eScanOpen(scope, only) {
   if (!E2E.on) return 0;
-  var n = 0, tables = scope.run ? ['findings', 'scan_results'] : ['findings'];
+  var n = 0, tables = only || (scope.run ? ['findings', 'scan_results'] : ['findings']);
   for (var t = 0; t < tables.length; t++) {
     var after = null;
     for (var guard = 0; guard < 2000; guard++) {
@@ -31433,6 +31588,113 @@ async function _e2eScanOpen(scope) {
     }
   }
   return n;
+}
+var _E2E_LEAN_SINCE = 2025120511;
+function _e2eLean() { return typeof _dbAtLeast === 'function' && _dbAtLeast(_E2E_LEAN_SINCE); }
+var _E2E_TK = new Map();
+function _e2eTkKeep(seal, key) { if (_E2E_TK.size >= 50000) _E2E_TK.clear(); _E2E_TK.set(seal, key); }
+function _e2eScanState(runId) { return { run: runId, rows: null, checked: new Set(), blind: 0, hosts: '' }; }
+async function _e2eHex256(text) {
+  var h = new Uint8Array(await crypto.subtle.digest('SHA-256', _e2eTE.encode(text))), out = '';
+  for (var i = 0; i < h.length; i++) out += (h[i] < 16 ? '0' : '') + h[i].toString(16);
+  return out;
+}
+async function _e2eScanTitles(st) {
+  var rows = new Map(), odd = [], after = null, blind = 0;
+  for (var guard = 0; guard < 10000; guard++) {
+    var r = await supabaseClient.rpc('rpc_e2e_scan_titles', { p_run_id: st.run, p_after: after, p_limit: 500 });
+    if (r.error) throw r.error;
+    var list = (r.data && r.data.rows) || [];
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i], k = _E2E_TK.has(x.t) ? _E2E_TK.get(x.t) : undefined;
+      if (k === undefined) {
+        var t = null;
+        try { t = await _e2eOpen(x.t); } catch (e) { t = null; }
+        if (typeof t !== 'string') { blind++; k = null; }
+        else if (/[^\x00-\x7f]/.test(t)) { odd.push({ seal: x.t, title: t }); k = null; }
+        else { k = _e2eTitleKey(t); _e2eTkKeep(x.t, k); }
+      }
+      rows.set(x.id, { seal: x.t, key: k });
+    }
+    if (list.length < 500) break;
+    after = list[list.length - 1].id;
+  }
+  for (var j = 0; j < odd.length; j += 200) {
+    var part = odd.slice(j, j + 200);
+    var kr = await supabaseClient.rpc('rpc_e2e_title_keys', { p_titles: part.map(function (o) { return o.title; }) });
+    if (kr.error) throw kr.error;
+    for (var p = 0; p < part.length; p++) if (Array.isArray(kr.data) && typeof kr.data[p] === 'string') _e2eTkKeep(part[p].seal, kr.data[p]);
+  }
+  rows.forEach(function (v) { if (v.key === null && _E2E_TK.has(v.seal)) v.key = _E2E_TK.get(v.seal); });
+  st.rows = rows; st.blind = blind; st.checked = new Set();
+}
+async function _e2eScanDigest(st) {
+  if (!st.rows || !st.rows.size) return '';
+  var ids = Array.from(st.rows.keys()).sort();
+  return _e2eHex256(ids.map(function (id) { return id + ':' + st.rows.get(id).seal; }).join('\n'));
+}
+async function _e2eScanArg(st) {
+  if (st.checked.size > 4000) st.checked = new Set();
+  return { v: 1, digest: await _e2eScanDigest(st), keys: Array.from(st.checked), hosts: st.hosts || '' };
+}
+async function _e2eScanHosts(runId, ids, assets) {
+  var keep = [], open = [];
+  for (var i = 0; i < ids.length; i += 100) {
+    var r = await supabaseClient.rpc('rpc_e2e_scan_rows', { p_run_id: runId, p_ids: ids.slice(i, i + 100), p_cols: ['affected_hosts'] });
+    if (r.error) throw r.error;
+    var rows = (r.data && r.data.rows) || [];
+    for (var j = 0; j < rows.length; j++) {
+      var seal = rows[j].cols && rows[j].cols.affected_hosts;
+      if (typeof seal !== 'string') continue;
+      var h = null;
+      try { h = await _e2eOpen(seal); } catch (e) { h = null; }
+      if (typeof h !== 'string') throw new Error('some of this client’s scan findings cannot be opened in this browser');
+      var low = h.toLowerCase();
+      if (/[^\x00-\x7f]/.test(h) || assets.some(function (a) { return a && low.indexOf(a) >= 0; })) open.push({ id: rows[j].id, cols: { affected_hosts: h } });
+      else keep.push({ id: rows[j].id, seal: seal });
+    }
+  }
+  for (var k = 0; k < open.length; k += 100) {
+    var w = await supabaseClient.rpc('rpc_e2e_scan_open', { p_table: 'findings', p_run_id: runId, p_assessment_id: null, p_rows: open.slice(k, k + 100) });
+    if (w.error) throw w.error;
+  }
+  keep.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+  return _e2eHex256(keep.map(function (x) { return x.id + ':' + x.seal; }).concat(['#']).concat(assets).join('\n'));
+}
+async function _e2eScanOpenIds(runId, ids, cols) {
+  var titled = [];
+  for (var i = 0; i < ids.length; i += 100) {
+    var r = await supabaseClient.rpc('rpc_e2e_scan_rows', { p_run_id: runId, p_ids: ids.slice(i, i + 100), p_cols: cols || null });
+    if (r.error) throw r.error;
+    var rows = (r.data && r.data.rows) || [], out = [];
+    for (var j = 0; j < rows.length; j++) {
+      var row = rows[j], open = {}, any = false;
+      for (var c in (row.cols || {})) {
+        try { open[c] = await _e2eOpen(row.cols[c]); any = true; } catch (e) {  }
+      }
+      if (!any) continue;
+      out.push({ id: row.id, cols: open });
+      if (Object.prototype.hasOwnProperty.call(open, 'title')) titled.push(row.id);
+    }
+    if (out.length) {
+      var w = await supabaseClient.rpc('rpc_e2e_scan_open', { p_table: 'findings', p_run_id: runId, p_assessment_id: null, p_rows: out });
+      if (w.error) throw w.error;
+    }
+  }
+  return titled;
+}
+async function _e2eScanMeet(st, need) {
+  need = need || {};
+  if (need.titles || !st.rows) await _e2eScanTitles(st);
+  if (st.blind) throw new Error('some of this client’s scan findings cannot be opened in this browser');
+  if (need.results) await _e2eScanOpen({ run: st.run }, ['scan_results']);
+  var keys = Array.isArray(need.keys) ? need.keys : [], want = new Set(keys), full = new Set(Array.isArray(need.ids) ? need.ids : []);
+  if (want.size) st.rows.forEach(function (v, id) { if (v.key !== null && want.has(v.key)) full.add(id); });
+  if (full.size) (await _e2eScanOpenIds(st.run, Array.from(full), null)).forEach(function (id) { st.rows.delete(id); });
+  var hosts = (Array.isArray(need.hosts) ? need.hosts : []).filter(function (id) { return !full.has(id); });
+  if (hosts.length) st.hosts = await _e2eScanHosts(st.run, hosts, Array.isArray(need.assets) ? need.assets : []);
+  if (st.checked.size > 4000) st.checked = new Set();
+  keys.forEach(function (k) { st.checked.add(k); });
 }
 function _e2eRefsCols(table, c, v, refs) {
   if (!_E2E_REFS[table]) return;
@@ -31547,6 +31809,8 @@ async function _e2eSealClient(clientId, tables) {
 }
 window._e2eScanOpen = _e2eScanOpen;
 window._e2eSealClient = _e2eSealClient;
+window._e2eScanState = _e2eScanState;
+window._e2eLean = _e2eLean;
 window._e2eSweepDue = _e2eSweepDue;
 var _E2E_DRAIN_SINCE = 2025120401;
 var _E2E_DRAIN_BUDGET_MS = 120000;
@@ -31572,6 +31836,8 @@ async function _e2eScanWaiting() {
     var run = r.data[i];
     if (run.held || _e2eResting(run.run_id)) continue;
     var took = false, opened = 0, read = 0, failed = null;
+
+    var lean = _e2eLean(), est = lean ? _e2eScanState(run.run_id) : null, rounds = 0;
     try {
       if (claims) {
         var c = await supabaseClient.rpc('rpc_e2e_scan_claim', { p_run_id: run.run_id, p_holder: holder, p_state: 'take' });
@@ -31581,10 +31847,19 @@ async function _e2eScanWaiting() {
       }
       var began = Date.now();
       for (var step = 0; step < 500 && Date.now() - began < _E2E_DRAIN_BUDGET_MS; step++) {
-        var d = await supabaseClient.rpc('rpc_e2e_scan_drain', claims ? { p_run_id: run.run_id, p_holder: holder } : { p_run_id: run.run_id });
+        var dargs = claims ? { p_run_id: run.run_id, p_holder: holder } : { p_run_id: run.run_id };
+        if (lean) dargs.p_e2e = await _e2eScanArg(est);
+        var d = await supabaseClient.rpc('rpc_e2e_scan_drain', dargs);
         if (d.error) throw d.error;
         var dd = d.data || {};
         if (dd.busy) break;
+        if (dd.open && lean && dd.need) {
+
+          if (++rounds > 5) throw new Error('some of this client\u2019s scan findings cannot be opened in this browser');
+          opened++;
+          await _e2eScanMeet(est, dd.need);
+          continue;
+        }
         if (dd.open) {
 
           if (opened >= 3) throw new Error('some of this client\u2019s scan findings cannot be opened in this browser');
@@ -31592,6 +31867,7 @@ async function _e2eScanWaiting() {
           await _e2eScanOpen({ run: run.run_id });
           continue;
         }
+        rounds = 0;
         read += dd.done || 0;
         if (!dd.more) break;
         await _e2eBreath(typeof document !== 'undefined' && document && document.hidden ? 50 : 150);
@@ -32254,7 +32530,7 @@ function _e2eProgressHtml(left, mig) {
       ? done.toLocaleString() + ' of ' + was.toLocaleString() + ' items'
       : left.toLocaleString() + ' item' + (left === 1 ? '' : 's') + ' to go') + '</span></div>'
     + '<div class="e2e-meter' + (done ? '' : ' is-starting') + '" role="progressbar" aria-label="Encrypting the work saved before" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + Math.max(pct, 3) + '%"></span></div>'
-    + '<span class="e2e-progress-sub">It carries on in the background in an administrator’s or a senior’s browser while the portal is open. Everything saved from now on is encrypted as it is saved.</span>';
+    + '<span class="e2e-progress-sub">It carries on in the background in an administrator’s or a Senior Penetration Tester’s browser while the portal is open. Everything saved from now on is encrypted as it is saved.</span>';
 }
 function _e2eProgressWatch() {
   if (E2E.progT) return;
@@ -32458,6 +32734,8 @@ function closeM() {
   try { if (typeof _edPopEl !== 'undefined' && _edPopEl) _edClosePop(); S._cvssKept = null; } catch (e) {}
 
   try { if (S._scanImport && typeof _fsiAiStop === 'function') _fsiAiStop(S._scanImport); } catch (e) {}
+
+  try { if (S.modal && S.modal.type === 'scope-pick' && S.modal.done) { var _scDone = S.modal.done; S.modal.done = null; setTimeout(function () { _scDone(null); }, 0); } } catch (e) {}
 
   try { if (S.modal && S.modal.type === 'rt-made' && typeof _rtMadeLetGo === 'function') _rtMadeLetGo(S.modal); } catch (e) {}
   _mDirty = false; _mTyped = []; _mPaint = null;
@@ -35163,7 +35441,7 @@ function renderAssessmentDetail() {
   var h = '<div style="margin-bottom:0.75rem">';
 
   h += '<div style="display:flex;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.15rem">';
-  h += '<div style="flex:1">';
+  h += '<div class="ad-head-main" style="flex:1 1 32rem">';
   h += '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.15rem">';
   h += '<h1 class="page-title" style="margin:0;display:inline-flex;align-items:center;gap:0.5rem">' + (_aJobCode ? '<span class="mono refcode" style="margin-right:0.5rem">' + esc(_aJobCode) + '</span>' : '') + '<span id="aNameText">' + esc(a.name) + '</span>';
 
@@ -35174,7 +35452,7 @@ function renderAssessmentDetail() {
 
   if (!isClient && canEdit()) {
 
-    h += '<p class="page-sub" style="margin-bottom:0">' + esc(clName) + ' &bull; <span style="white-space:nowrap"><input type="date" class="form-input date-picker" value="' + (a.start_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'start_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"></span> - <span style="white-space:nowrap"><input type="date" class="form-input date-picker" value="' + (a.end_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'end_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"></span>' + _leadChip + '</p>';
+    h += '<p class="page-sub" style="margin-bottom:0">' + esc(clName) + ' &bull; <span style="white-space:nowrap"><input type="date" class="form-input date-picker" value="' + (a.start_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'start_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"> - <input type="date" class="form-input date-picker" value="' + (a.end_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'end_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"></span>' + _leadChip + '</p>';
   } else {
     h += '<p class="page-sub" style="margin-bottom:0">' + (isClient ? '' : esc(clName) + ' &bull; ') + esc(fmtDate(a.start_date)) + ' - ' + esc(fmtDate(a.end_date)) + _leadChip + '</p>';
   }
@@ -35641,6 +35919,10 @@ function renderAssessmentDetail() {
 
   if (!isClient) { try { h += _docCtlCardHtml(a); } catch (e) { try { console.warn('[history] its card was not drawn', e); } catch (e2) {} } }
 
+  try { h += _itEngCardHtml(a, isClient); } catch (e) { try { console.warn('[internal testing] its card was not drawn', e); } catch (e2) {} }
+
+  try { h += _purEngCardHtml(a, isClient); } catch (e) { try { console.warn('[purple team] its card was not drawn', e); } catch (e2) {} }
+
   {
   var _assessNotes = (a.notes != null && a.notes !== '') ? a.notes : '';
   var _proposalNotesForDoc = (!_assessNotes && proposal) ? (proposal.notes || '') : '';
@@ -35936,6 +36218,8 @@ function renderAssessmentDetail() {
       if (_scSw) h += '<tr class="sc-sw-tr"><td colspan="4">' + _scSwH + '</td></tr>';
     });
     h += '</tbody></table>';
+
+    if ((parseFloat(a.reporting_days) || 0) > 0) h += '<div class="eng-rep">Reporting and QA: ' + esc(String(parseFloat(a.reporting_days))) + (parseFloat(a.reporting_days) === 1 ? ' day' : ' days') + ', for the whole engagement</div>';
 
     if (_detailIP) h += '<div style="display:flex;align-items:center;gap:0.5rem;padding:0.6rem 0.75rem;font-size:0.8rem;color:var(--gray);border-top:1px solid var(--border);background:var(--surface)"><span style="flex-shrink:0;opacity:0.6">' + IC.globe + '</span><span>' + esc(_detailIPLead) + '<span class="mono" style="font-weight:600;color:var(--text)">' + esc(_detailIP) + '</span></span></div>';
     h += '</div>';
@@ -36429,11 +36713,13 @@ function renderAssessmentDetail() {
 
     if (_detMultiPhase) {
 
-    if (_findingsToShow.length && (_canExportFindings() || _canExportFindingsDoc())) {
-      h += '<div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem">';
-      h += '<button class="btn btn-ghost btn-sm" onclick="exportFindingsCsv(\'' + a.id + '\',\'*ALL*\')" title="Export every phase: one Excel file with a tab per phase, or one PDF">' + IC.dl + ' Export All Phases</button>';
+    var _egaTop = _findingsToShow.length ? _egaButton(a.id, '', _findingsToShow) : '';
+    if (_findingsToShow.length && (_canExportFindings() || _canExportFindingsDoc() || _egaTop)) {
+      h += '<div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.5rem">';
+      h += _egaTop;
+      if (_canExportFindings() || _canExportFindingsDoc()) h += '<button class="btn btn-ghost btn-sm" onclick="exportFindingsCsv(\'' + a.id + '\',\'*ALL*\')" title="Export every phase: one Excel file with a tab per phase, or one PDF">' + IC.dl + ' Export All Phases</button>';
 
-      if (canEdit()) h += '<button class="btn btn-ghost btn-sm" onclick="openFindingsImportModal(\'' + a.id + '\')" title="Bring an edited sheet back in">' + IC.upload + ' Import</button>';
+      if (canEdit() && (_canExportFindings() || _canExportFindingsDoc())) h += '<button class="btn btn-ghost btn-sm" onclick="openFindingsImportModal(\'' + a.id + '\')" title="Bring an edited sheet back in">' + IC.upload + ' Import</button>';
       h += '</div>';
     }
 
@@ -36449,6 +36735,7 @@ function renderAssessmentDetail() {
         if (_libUseOn()) h += '<button class="btn btn-secondary btn-sm" onclick="S._newFindingPhase=' + jsArg(phType) + ';openM(\'import\',\'' + a.id + '\')">' + IC.library + ' Import from Library</button>';
 
         h += _fsiButton(a.id, phType);
+        h += _egaButton(a.id, phType, phFindings);
 
         var _tkey = function(t) {
           return String(t == null ? '' : t).toLowerCase()
@@ -36539,6 +36826,7 @@ function renderAssessmentDetail() {
       if (_libUseOn()) h += '<button class="btn btn-secondary btn-sm" onclick="openM(\'import\',\'' + a.id + '\')">' + IC.library + ' Import from Library</button>';
 
       h += _fsiButton(a.id, '');
+      h += _egaButton(a.id, '', _findingsToShow);
 
       var _tk2 = function(t) {
         return String(t == null ? '' : t).toLowerCase()
@@ -36675,7 +36963,7 @@ function renderAssessmentDetail() {
 
   var _isStaffComment = S.profile && S.profile.role !== 'client';
   h += '<div style="margin-top:1rem;border-top:1px solid var(--border);padding-top:1rem">';
-  h += '<textarea class="form-textarea" id="newComment_' + a.id + '" data-page-edit rows="3" placeholder="Add a comment..." style="margin-bottom:0.5rem"></textarea>';
+  h += _cmtEditorHtml('newComment_' + a.id, 'Add a comment...');
   h += '<div style="display:flex;justify-content:flex-end;align-items:center;gap:0.75rem;flex-wrap:wrap">';
   if (_isStaffComment) {
     h += '<label class="tpl-toggle-row" style="display:flex;align-items:center;gap:0.5rem;font-size:0.68rem;color:var(--gray);white-space:nowrap;cursor:pointer;margin:0" title="When off, this comment is internal only and clients cannot see it.">' +
@@ -36701,6 +36989,45 @@ function renderAssessmentDetail() {
 
   return _reorderAssessmentSections(h);
 }
+function _cmtToolbar(id) {
+  var h = '<div class="editor-toolbar cmt-tb">';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'bold\')" title="Bold"><b>B</b></button>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'italic\')" title="Italic"><i>I</i></button>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'underline\')" title="Underline"><u>U</u></button>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'strikeThrough\')" title="Strikethrough"><s>S</s></button>';
+  h += '<span class="ed-tb-sep"></span>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'insertUnorderedList\')" title="Bullet List">\u2022 List</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'insertOrderedList\')" title="Numbered List">1. List</button>';
+  h += '<button type="button" class="ed-pop-btn" onmousedown="event.preventDefault()" onclick="linkPop(this)" title="Link">&#128279;</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();insertInlineCode()" title="Inline Code"><code style="font-size:0.75em;background:rgba(255,255,255,0.08);padding:0 3px;border-radius:6px">cd</code></button>';
+  h += '<button type="button" onmousedown="event.preventDefault();insertCodeBlock(\'' + id + '\')" title="Code Block">&lt;/&gt;</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();insertTable(\'' + id + '\')" title="Table">&#9638; Table</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();clearFormatCmd()" title="Clear formatting">T&#8617;</button>';
+  return h + '</div>';
+}
+function _cmtEditorHtml(id, placeholder, small) {
+  return '<div class="cmt-ed-wrap' + (small ? ' cmt-ed-sm' : '') + '">' + _cmtToolbar(id)
+    + '<div class="rich-editor cmt-ed" id="' + id + '" contenteditable="true" data-page-edit role="textbox" aria-multiline="true"'
+    + ' aria-label="' + esc(placeholder.replace(/\.+$/, '')) + '" data-placeholder="' + esc(placeholder) + '"></div></div>';
+}
+function _cmtTake(el) {
+  var html = sanitizeHtml(String(el.innerHTML || ''));
+  return _phSumHas(html) ? html.trim() : '';
+}
+function _cmtIsHtml(content) {
+  return /<\/?(?:p|div|br|ul|ol|li|strong|em|b|i|u|s|code|pre|table|thead|tbody|tr|td|th|a|img|h[1-6]|blockquote|span)\b[^>]*>/i.test(String(content || ''));
+}
+function _cmtBodyHtml(content) {
+  var c = String(content || '');
+  if (_cmtIsHtml(c)) return '<div class="cmt-body">' + renderHtmlContent(c) + '</div>';
+  return '<div class="cmt-body cmt-plain">' + esc(c) + '</div>';
+}
+function _cmtPlain(content) {
+  var c = String(content || '');
+  if (!_cmtIsHtml(c)) return c;
+  try { return _fsTextOfHtml(c).replace(/\n{3,}/g, '\n\n').trim(); } catch (e) { return c.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+}
+window._cmtPlain = _cmtPlain;
 function renderCommentThread(comment, allComments, assessmentId, depth, unreadSet) {
   var maxDepth = 3;
   var indent = Math.min(depth, maxDepth) * 1.5;
@@ -36741,7 +37068,7 @@ function renderCommentThread(comment, allComments, assessmentId, depth, unreadSe
   }
   h += '<span style="font-size:0.75rem;color:var(--gray)">' + timeAgo + '</span>';
   h += '</div>';
-  h += '<div style="font-size:0.9rem;line-height:1.5;white-space:pre-wrap;color:var(--text)">' + esc(comment.content || '') + '</div>';
+  h += _cmtBodyHtml(comment.content);
 
   h += '<div style="display:flex;gap:0.75rem;margin-top:0.3rem">';
   h += '<button class="btn btn-ghost" style="font-size:0.75rem;padding:0.15rem 0.4rem;color:var(--gray)" onclick="showReplyBox(\'' + assessmentId + '\',\'' + comment.id + '\')">' + IC.reply + ' Reply</button>';
@@ -36750,7 +37077,7 @@ function renderCommentThread(comment, allComments, assessmentId, depth, unreadSe
 
   var _isStaffReply = S.profile && S.profile.role !== 'client';
   h += '<div id="replyBox_' + comment.id + '" style="display:none;margin-top:0.5rem">';
-  h += '<textarea class="form-textarea" id="replyText_' + comment.id + '" data-page-edit rows="2" placeholder="Reply..." style="margin-bottom:0.4rem;font-size:0.85rem"></textarea>';
+  h += _cmtEditorHtml('replyText_' + comment.id, 'Reply...', true);
   h += '<div style="display:flex;gap:0.5rem;justify-content:flex-end;align-items:center;flex-wrap:wrap">';
   if (_isStaffReply) {
     h += '<label style="display:flex;align-items:center;gap:0.5rem;font-size:0.68rem;color:var(--gray);white-space:nowrap;cursor:pointer;margin:0">' +
@@ -36795,7 +37122,7 @@ function showReplyBox(assessmentId, commentId) {
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
     if (box.style.display === 'block') {
       var ta = document.getElementById('replyText_' + commentId);
-      if (ta) ta.focus();
+      if (ta) { try { ta.focus(); } catch (e) {} }
     }
   }
 }
@@ -36805,7 +37132,8 @@ async function postComment(assessmentId, parentId) {
   var textareaId = parentId ? 'replyText_' + parentId : 'newComment_' + assessmentId;
   var el = document.getElementById(textareaId);
   if (!el) return;
-  var content = el.value.trim();
+
+  var content = el.isContentEditable ? _cmtTake(el) : String(el.value || '').trim();
   if (!content) { toast('Comment cannot be empty', 'error'); return; }
 
   var userName = S.profile ? S.profile.name : 'Unknown';
@@ -36849,13 +37177,13 @@ async function postComment(assessmentId, parentId) {
       S.data.assessment_comments.push(data[0]);
     }
 
-    el.value = '';
+    if (el.isContentEditable) el.innerHTML = ''; else el.value = '';
 
     if (_visEl) _visEl.checked = true;
     if (_emailEl) _emailEl.checked = true;
     toast('Comment posted', 'success');
 
-    if (_email) { try { notifyComment(assessmentId, parentId, content, userName, userRole, _clientVisible); } catch(ne) { console.warn('Comment notify error:', ne); } }
+    if (_email) { try { notifyComment(assessmentId, parentId, _cmtPlain(content), userName, userRole, _clientVisible); } catch(ne) { console.warn('Comment notify error:', ne); } }
 
     render();
   } catch(e) {
@@ -37026,12 +37354,14 @@ function _draftSwitchHtml(f, o) {
   var on = !!(live.is_draft || miss.length);
   var stop = o.stop ? 'event.stopPropagation();' : '';
   var tip = miss.length ? _mMissingWords(names) + '. It is a draft until they are filled in: turning this off opens the first.'
-    : on ? 'A draft: it stays out of the report until this is turned off.' : 'Final. Turn this on to make it a draft again.';
+    : on ? 'A draft: printed in the report as written. Turn this off once it is finished.' : 'Final. Turn this on to make it a draft again.';
+
+  var inTrack = o.chip === 'track' && miss.length > 0;
   var h = '<label class="tpl-toggle fd-draft' + (o.cls ? ' ' + o.cls : '') + (miss.length ? ' fd-draft-miss' : '') + '" style="margin:0" title="' + esc(tip) + '"'
     + (o.stop ? ' onclick="event.stopPropagation()"' : '') + '>'
-    + '<input type="checkbox" data-fd-draft' + (on ? ' checked' : '') + ' aria-label="Draft" onchange="' + stop + '_draftSwitched(\'' + esc(live.id) + '\',this)">'
-    + '<span class="tpl-toggle-track"></span>' + (o.label === false ? '' : '<span class="fd-switch-label">Draft</span>') + '</label>';
-  if (miss.length) {
+    + '<input type="checkbox" data-fd-draft' + (on ? ' checked' : '') + ' aria-label="Draft' + (inTrack ? ', ' + miss.length + ' to fill' : '') + '" onchange="' + stop + '_draftSwitched(\'' + esc(live.id) + '\',this)">'
+    + '<span class="tpl-toggle-track"' + (inTrack ? ' data-n="' + (miss.length > 9 ? '9+' : miss.length) + '"' : '') + '></span>' + (o.label === false ? '' : '<span class="fd-switch-label">Draft</span>') + '</label>';
+  if (miss.length && !inTrack) {
     h += '<button type="button" class="fd-fill-chip" onclick="' + stop + '_draftFillFirst(\'' + esc(live.id) + '\')" title="' + esc(_mMissingWords(names) + '. Click to fill in the first.') + '">'
       + miss.length + (o.chip === 'short' ? '' : ' to fill') + '</button>';
   }
@@ -38528,7 +38858,7 @@ function _apxPlanOf(a, ov, o) {
     if (!fields) fields = _apxFieldsFor(f);
     var ids = _apxFindingIds(f, fields, ov);
 
-    if (doc && _findingIsDraftSafe(f)) {
+    if (doc && _draftLeftOut(f, a.id)) {
       ids.forEach(function (id) { if ((id in at) && !outOnly[id]) outOnly[id] = f.id; });
       return;
     }
@@ -42677,7 +43007,7 @@ async function _sgrPageRun(runId, o) {
       start: function () { return _sgrRpc('rpc_scan_group_start', { p_run_id: runId }); },
       ask: function (sys, um, maxTokens, kind) {
 
-        var opts = kind === 'words' ? { maxWaitMs: 5 * 60 * 1000 } : { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000 };
+        var opts = kind === 'words' ? { maxWaitMs: 5 * 60 * 1000, purpose: 'scans' } : { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000, purpose: 'scans' };
         if (o.extra && kind === 'group') opts.extra = o.extra;
         return callAI(um, sys, maxTokens, opts);
       },
@@ -42862,7 +43192,7 @@ async function _sgrRegroup(fid) {
     var lib = _fsiAiLibrary(issues);
     var sys = _sgrSys(_FSI_AI_GROUP_PROMPT, _fsiAiFirm()) + '\n\n' + _SGR_GROUPS_CONTRACT;
     var q = _sgrQuestion(issues, lib, existing, [{ title: f.title, issues: issues, kb: null }]);
-    var raw = await callAI(q, sys, Math.min(8000, 800 + issues.length * 40), { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000, extra: extra });
+    var raw = await callAI(q, sys, Math.min(8000, 800 + issues.length * 40), { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000, extra: extra, purpose: 'scans' });
     var groups = _fsiAiGroupsFrom(raw, issues, lib, existing);
     if (!groups) throw new Error('its answer could not be read as findings');
     var tk = _scanTitleKey(f.title), stay = -1;
@@ -42898,10 +43228,10 @@ async function _sgrRegroup(fid) {
 }
 window._sgrRegroup = _sgrRegroup;
 function _sgrPageAsk(sys, um, maxTokens) {
-  return callAI(um, sys, maxTokens, { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000 });
+  return callAI(um, sys, maxTokens, { responseFormat: 'json', maxWaitMs: 5 * 60 * 1000, purpose: 'scans' });
 }
 function _sgrPageWordsAsk(sys, um, maxTokens) {
-  return callAI(um, sys, maxTokens, { maxWaitMs: 5 * 60 * 1000 });
+  return callAI(um, sys, maxTokens, { maxWaitMs: 5 * 60 * 1000, purpose: 'scans' });
 }
 function _sgrStyle() {
   return _rtPromptsBase(function () {
@@ -43369,6 +43699,8 @@ function renderClientDetail() {
 
   if (canManage() && scanningEnabled()) h += _ssClientScopeCard(c.id);
 
+  if (phishingEnabled() && !isClient()) h += _phdClientCard(c.id);
+
   var _cdAssOn = c.assessments_enabled !== false;
 
   if (assessmentsEnabled()) {
@@ -43618,13 +43950,22 @@ function renderClientDetail() {
 
   return h;
 }
+function _ownerBadgeTitle() {
+  var d = window._subData;
+  if (!d || !d.is_owner) return 'The portal\u2019s owner';
+  return d.portal_owner_email ? 'The portal\u2019s first administrator, named when it was set up' : 'Holds the subscription for this portal';
+}
 function handOverAccount(userId) {
   var u = (S.data.users || []).find(function (x) { return String(x.id) === String(userId); });
   if (!canHandOverTo(u)) return;
   var who = u.name ? esc(u.name) + ' (' + esc(u.email) + ')' : esc(u.email);
+
+  var named = (window._subData && window._subData.portal_owner_email) || '';
   showConfirm(
     '<p style="margin:0 0 0.6rem">Hand the account to <strong>' + who + '</strong>?</p>'
-    + '<p style="margin:0 0 0.6rem">The subscription and its billing, the dashboard at pental.io and the owner role here move to them once they accept from an email Pental sends them. Nothing changes until they do.</p>'
+    + (named
+      ? '<p style="margin:0 0 0.6rem">The subscription and its billing, and the dashboard at pental.io, move to them once they accept from an email Pental sends them. The owner role here stays with ' + esc(named) + ', the portal\u2019s first administrator. Nothing changes until they accept.</p>'
+      : '<p style="margin:0 0 0.6rem">The subscription and its billing, the dashboard at pental.io and the owner role here move to them once they accept from an email Pental sends them. Nothing changes until they do.</p>')
     + '<p style="margin:0">pental.io/manage opens with them filled in, for you to confirm with your two-step sign in.</p>',
     'Hand Over the Account',
     function () { try { window.open('https://pental.io/manage#handover=' + encodeURIComponent(String(u.email).toLowerCase()), '_blank', 'noopener'); } catch (e) {} },
@@ -43645,7 +43986,7 @@ function renderUsers() {
     var _isOwn = isAccountOwner(u.id);
     h += '<tr><td>' + _plPersonHtml(u, _isOwn ? '' : '') + '</td>';
 
-    h += '<td>' + badge(u.role, u.role) + (u.role === 'contractor' && _conTeamName(u.contractor_team_id) ? ' <span class="con-team-tag">' + esc(_conTeamName(u.contractor_team_id)) + '</span>' : '') + '</td>';
+    h += '<td>' + _roleBadge(u.role) + (u.role === 'contractor' && _conTeamName(u.contractor_team_id) ? ' <span class="con-team-tag">' + esc(_conTeamName(u.contractor_team_id)) + '</span>' : '') + '</td>';
     h += '<td><div class="pl-acts">';
     if (canChangeUserEmail(u)) {
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'useremail\',\'' + u.id + '\')" title="Change Email Address">' + IC.mail + '</button>';
@@ -43665,7 +44006,7 @@ function renderUsers() {
   h += '<div class="mob-cards" style="display:none">';
   list.forEach(function(u) {
     h += '<div class="mob-card">';
-    h += '<div class="mob-card-head">' + _plPersonHtml(u, isAccountOwner(u.id) ? '' : '') + badge(u.role, u.role) + '</div>';
+    h += '<div class="mob-card-head">' + _plPersonHtml(u, isAccountOwner(u.id) ? '' : '') + _roleBadge(u.role) + '</div>';
     if (_canSendTo(u)) h += '<div class="mob-card-badges">' + _sendButtons(u, true) + '</div>';
     if (canModifyUser(u)) {
       h += '<div class="mob-card-badges">';
@@ -44232,13 +44573,13 @@ async function openFlibPreview(key) {
 window.openFlibPreview = openFlibPreview;
 var _API_GUIDE = 'https://pental.io/guides/pental-api';
 function _apiRoles() {
-  var r = [['admin', 'Admin'], ['senior', 'Senior'], ['standard', 'Standard']];
-  if (typeof contractorsEnabled === 'function' && contractorsEnabled()) r.push(['contractor', 'External']);
+  var r = [['admin', _roleName('admin')], ['senior', _roleName('senior')], ['standard', _roleName('standard')]];
+  if (typeof contractorsEnabled === 'function' && contractorsEnabled()) r.push(['contractor', _roleName('contractor')]);
   return r;
 }
 function _apiSt() { return S._api || (S._api = { mine: null, set: null, all: null, events: null, busy: {}, err: '' }); }
 function _apiRoleWord(r) {
-  var m = _apiRoles().concat([['contractor', 'External'], ['sales', 'Sales'], ['marketing', 'Marketing'], ['client', 'Client']]);
+  var m = _apiRoles().concat(['contractor', 'sales', 'marketing', 'client'].map(function (k) { return [k, _roleName(k)]; }));
   for (var i = 0; i < m.length; i++) if (m[i][0] === r) return m[i][1];
   return r || '';
 }
@@ -44624,6 +44965,8 @@ function renderMyProfile__portal() {
     h += '<button class="btn btn-primary mt-2" onclick="saveMyProfile()">' + IC.check + ' Save Payment Details</button>';
     h += '</div></div>';
   }
+
+  try { h += _itMyWaysHtml(); } catch (e) {}
 
   return h;
 }
@@ -47787,7 +48130,9 @@ var _EV_POINTER_WORDS = (function () {
     + 'evidence example query body raw http https terminal console shell session exchange traffic call the a an of for to from in on at by with and or as is are was were be '
     + 'can could this that it its which below above beneath underneath following follows here see seen shown show shows given provided listed displayed attached included '
     + 'captured observed found used sent received returned came back got full complete relevant corresponding resulting same first second third next previous please find '
-    + 'refer then now also again server client tool run ran executed issued made').split(' ').forEach(function (w) { o[w] = 1; });
+    + 'refer then now also again server client tool run ran executed issued made '
+
+    + 'obtained obtain gathered retrieved recorded produced generated collected noted yielded gives gave returns captured captures obtains').split(' ').forEach(function (w) { o[w] = 1; });
   return o;
 })();
 function _evLeadWords(lead) {
@@ -47807,6 +48152,18 @@ function _evLeadIsPointer(lead) {
   var w = t.toLowerCase().replace(/[^a-z\s\/&-]+/g, ' ').split(/[\s\/&-]+/).filter(Boolean);
   return w.length > 0 && w.every(function (x) { return !!_EV_POINTER_WORDS[x]; });
 }
+function _evLabelCovered(label, line) {
+  if (!label || label.nodeType !== 1 || !_evLeadIsLabel(label)) return false;
+  var w = _evLeadWords(label).toLowerCase().replace(/[^a-z0-9\s\/&._-]+/g, ' ').split(/[\s\/&]+/)
+    .map(function (x) { return x.replace(/^[._-]+|[._-]+$/g, ''); }).filter(Boolean);
+  var ln = ' ' + String(line || '').toLowerCase().replace(/[^a-z0-9._-]+/g, ' ') + ' ';
+  return w.length > 0 && w.every(function (x) {
+    if (_EV_POINTER_WORDS[x]) return true;
+
+    return /\d/.test(x) ? ln.indexOf(' ' + x + ' ') >= 0 || ln.indexOf(' ' + x + '.') >= 0 : ln.indexOf(' ' + x.slice(0, Math.min(x.length, 6))) >= 0;
+  });
+}
+window._evLabelCovered = _evLabelCovered;
 var _EV_INLINE = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, CODE: 1, A: 1, SPAN: 1, MARK: 1, SUB: 1, SUP: 1, SMALL: 1, FONT: 1, BR: 1 };
 function _evInlineOnly(el) {
   return Array.prototype.every.call(el.childNodes, function (n) { return n.nodeType !== 1 || (_EV_INLINE[n.tagName] && _evInlineOnly(n)); });
@@ -48176,11 +48533,37 @@ function _evNotesFromReply(raw, nums) {
 
     var tHtml = _evNoteTable(f.table);
     var tx = t ? t.split(/\n+/).map(function (l) { return _aiMdInline(l.trim()); }).filter(Boolean).join('<br>') : '';
-    if (tx || tHtml) { out.by[k] = sanitizeHtml((tx && tHtml ? '<p>' + tx + '</p>' : tx) + tHtml); out.given++; }
+
+    var pHtml = Array.isArray(f.parts) && f.parts.length ? _evNotePartsHtml(f.parts, out, k) : '';
+    if (pHtml) { out.by[k] = sanitizeHtml(pHtml); out.given++; }
+    else if (tx || tHtml) { out.by[k] = sanitizeHtml((tx && tHtml ? '<p>' + tx + '</p>' : tx) + tHtml); out.given++; }
     else if (lo.length || su.dropped.length) { out.by[k] = ''; out.given++; }
     if (lo.length && out.by[k] != null) out.left[k] = lo;
   });
   return out;
+}
+function _evNotePartsHtml(parts, out, k) {
+  var h = '', blocks = 0, words = [];
+  parts.slice(0, 40).forEach(function (pt) {
+    if (!pt || typeof pt !== 'object') return;
+    if (typeof pt.code === 'string' && pt.code.replace(/\s+/g, '')) {
+      var c = pt.code.replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '').slice(0, 20000);
+      h += '<div class="code-block">' + esc(c) + '</div>';
+      blocks++;
+      return;
+    }
+    if (pt.table && typeof pt.table === 'object') { var tb = _evNoteTable(pt.table); if (tb) { h += tb; blocks++; } return; }
+    var w = typeof pt.text === 'string' ? pt.text : '';
+    w = w.replace(/\r\n?/g, '\n').replace(/\[(?:end of )?note\s*\d+\]/gi, '').replace(/<code>([\s\S]*?)<\/code>/gi, '`$1`')
+      .replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, '**$2**').replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, '*$2*').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?p>/gi, '').trim().slice(0, 4000);
+    if (!w) return;
+    var su = _evSure(w);
+    if (su.dropped.length) out.unsure[k] = (out.unsure[k] || 0) + su.dropped.length;
+    var x = su.text ? su.text.split(/\n+/).map(function (l) { return _aiMdInline(l.trim()); }).filter(Boolean).join('<br>') : '';
+    if (x) { h += '<p>' + x + '</p>'; words.push(x); }
+  });
+
+  return blocks ? h : words.join('<br>');
 }
 function _evNoteTable(tb) {
   if (!tb || typeof tb !== 'object') return '';
@@ -48220,7 +48603,9 @@ function _evTidyWhy(els, html, left, also) {
   var rowsN = d.querySelectorAll('tr').length;
   Array.prototype.forEach.call(d.querySelectorAll('th,td'), function (c) { c.appendChild(document.createTextNode(' ')); });
   Array.prototype.forEach.call(d.querySelectorAll('tr'), function (r) { r.appendChild(document.createElement('br')); });
-  if (rowsN) Array.prototype.forEach.call(d.querySelectorAll('p,table'), function (b) { b.appendChild(document.createElement('br')); });
+
+  var _blk = d.querySelectorAll('.code-block').length;
+  if (rowsN || _blk) Array.prototype.forEach.call(d.querySelectorAll('p,table,.code-block'), function (b) { b.appendChild(document.createElement('br')); });
 
   var was = els.map(function (n) { return _evLinesOf([n]).join(' '); }).join(' '), now = _evLinesOf([d]).join(' ');
   left = (left || []).filter(Boolean);
@@ -48340,19 +48725,19 @@ function _evNotesSaid(whose, o) {
 }
 function _evPutNote(x, html) {
 
-  if (/<table[\s>]/i.test(html)) {
+  if (/<table[\s>]|class="code-block"/i.test(html)) {
     var tmp = document.createElement('div');
     tmp.innerHTML = html;
     var at = x.el || x.els[0], host = at.parentNode, firstNew = null, tables = [];
     if (x.el && x.el.tagName === 'LI') {
-      tables = Array.prototype.slice.call(tmp.querySelectorAll('table'));
+      tables = Array.prototype.slice.call(tmp.querySelectorAll('table,.code-block'));
       tables.forEach(function (t) { t.parentNode.removeChild(t); });
       x.el.innerHTML = tmp.innerHTML;
       var list = x.el.closest('ul,ol') || x.el;
       tables.reverse().forEach(function (t) { list.parentNode.insertBefore(t, list.nextSibling); });
       return x.el;
     }
-    while (tmp.firstChild) { var nn = tmp.firstChild; host.insertBefore(nn, at); if (!firstNew) firstNew = nn; if (nn.nodeType === 1 && nn.tagName === 'TABLE') tables.push(nn); }
+    while (tmp.firstChild) { var nn = tmp.firstChild; host.insertBefore(nn, at); if (!firstNew) firstNew = nn; if (nn.nodeType === 1 && (nn.tagName === 'TABLE' || (nn.classList && nn.classList.contains('code-block')))) tables.push(nn); }
     (x.el ? [x.el] : x.els).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
 
     tables.forEach(function (t) { if (!t.nextElementSibling) { var pb = document.createElement('p'); pb.appendChild(document.createElement('br')); t.parentNode.insertBefore(pb, t.nextSibling); } });
@@ -48549,6 +48934,7 @@ function _evAiTouched(ed) {
 }
 window._evAiTouched = _evAiTouched;
 var _EV_EDIT_PROMPT = 'You edit the evidence of a penetration test finding: the tester’s notes, the lines and captions written about its screenshots, and the requests, responses, commands and tool output it holds. Do what the person asks. Keep everything they do not ask you to change as it is, and never add a host, address, version, path, value or result that the evidence does not hold, with one exception: where a table gives software with no fixed, supported or recommended version, or no date its support ended, fill that cell with the one you know, as of today.';
+var _EV_EDIT_LAYOUT = 'Asked to present, tidy, format, lay out or improve the evidence, or anything like it, lay it out: put each request, response, command, piece of code and tool output of more than one line in a <pre><code> block of its own, exactly as written, with a sentence above it saying what it is and what it shows; put a list of like things (accounts, groups, hosts, ports, services, versions, shares, endpoints) in a table under a sentence saying what it lists; write the tester\u2019s notes as clear, complete sentences; and take out a lead-in that only says again what the sentence above a block says.';
 var _EV_EDIT_CONTRACT = 'Reply with the whole of the evidence, edited, as HTML: <p> for paragraphs, <ul> or <ol> with <li> for lists, <table> with <thead>, <tbody>, <tr>, <th> and <td> for a table, <strong> for emphasis, <code> for short inline terms and <pre><code> for requests, responses, commands, code and any other output of more than one line. No headings, no markdown, no inline styles or colours, and no preamble. Keep each [[IMAGE n]] mark exactly as written, where its screenshot belongs.'
 
   + ' Where the person asks for a table, list, output or passage to go to an appendix, put [[APPENDIX]] (or [[APPENDIX: a short title for it]]) in a paragraph of its own directly before it; where they ask for one to stay in the evidence, put [[KEEP]] in a paragraph of its own directly before it. Put neither anywhere else.'
@@ -48642,8 +49028,13 @@ async function _evEditToInstructions(ed, o, k) {
     }
 
     var _evRoom = Math.min(_AI_MOST_OUT, Math.max(4096, Math.ceil(String(cur.text || '').length / 3) + 2048));
+
+    var _evFirm = '';
+    try { _evFirm = String(_stdFieldPrompt(o.promptKey || 'evidence') || '').trim(); } catch (e) { _evFirm = ''; }
     var raw = await callAI(ctx + '\nToday is ' + _sgrDay(new Date().toISOString()) + '. The evidence of this finding is given below as it stands. Edit it as the person asks.',
-      _EV_EDIT_PROMPT + '\n\n' + _EV_EDIT_CONTRACT, _evRoom, opts);
+      _EV_EDIT_PROMPT + ' ' + _EV_EDIT_LAYOUT
+        + (_evFirm ? '\n\nThe firm\'s own instructions for this part of a finding, which what you write follows wherever the person does not ask otherwise:\n' + _evFirm : '')
+        + '\n\n' + _EV_EDIT_CONTRACT, _evRoom, opts);
     if (!raw || !String(raw).trim()) throw new Error('the model sent back nothing');
     if (document.getElementById(k.editorId) !== ed) throw new Error('the finding was drawn again meanwhile: ask again');
 
@@ -48876,11 +49267,15 @@ async function _evLayoutRun(o) {
             + 'Write the line that goes above, and the caption that goes beneath, each of these ' + batch.length + ' screenshot' + (batch.length === 1 ? '' : 's') + ', giving each entry its figure number.' : '')
           + (withB.length ? (batch.length ? '\n' : '') + 'Write the line that goes above each of these blocks: ' + withB.map(function (x) { return 'Block ' + x.n; }).join(', ') + ', giving each entry its block number.'
 
-            + ' Each line is about its own block alone (a request\'s, what was sent; a response\'s, what came back), not the blocks around it.' : '')
-          + (fix && fix.length ? fix.map(function (b) { return 'Your rewrite of Note ' + b.n + ' ' + _evWhyWords(b.why) + '.'; }).join(' ') + ' Give ' + (fix.length === 1 ? 'that note' : 'those notes') + ' again, with every name, value and line of code exactly as the tester wrote it.\n' : '')
-          + (withN.length ? (batch.length || withB.length ? '\n' : '') + 'Give back, under notes, each of the tester\'s notes that your instructions say to rewrite, of ' + withN.map(function (x) { return 'Note ' + x.n; }).join(', ') + ', giving each entry its note number, and leave out any they do not.'
+            + ' Each line is about its own block alone (a request\'s, what was sent; a response\'s, what came back), not the blocks around it.'
 
-            + ' A note, or a line of one, that is code, a command or a tool\'s output is never put into words: leave such a note out, and give such a line back exactly as written, on a line of its own.' : '')
+            + ' Where a short label of the tester\'s stands above a block (such as "Request:" or "The following response was obtained:"), your line takes its place: say in it what the label says, naming what it names.' : '')
+          + (fix && fix.length ? fix.map(function (b) { return 'Your rewrite of Note ' + b.n + ' ' + _evWhyWords(b.why) + '.'; }).join(' ') + ' Give ' + (fix.length === 1 ? 'that note' : 'those notes') + ' again, with every name, value and line of code exactly as the tester wrote it.\n' : '')
+          + (withN.length ? (batch.length || withB.length ? '\n' : '') + 'Give back, under notes, each of the tester\'s notes that your instructions say to rewrite, and each that holds code, a command, a request, a response, a tool\'s output or a list of like things (laid out as below, whatever your instructions say of notes), of ' + withN.map(function (x) { return 'Note ' + x.n; }).join(', ') + ', giving each entry its note number, and leave out any other.'
+
+            + ' A note, or a line of one, that is code, a command, a request, a response or a tool\'s output is never put into words: give the note as parts, in order, with each such run of lines exactly as written as a code part of its own and a text part before it saying what it is and what it shows.'
+            + ' A note that lists like things (accounts, groups, hosts, ports, services, versions, shares, endpoints) gives them as a table part, under a text part saying what they are.'
+            + ' A note that is only words is given as text.' : '')
           + (_evEdit && (batch.length || withB.length) ? '\nThe lines above the screenshots and blocks, and the captions under the screenshots, that are there already are shown as they stand now: edit those to follow the additional instructions, rather than writing them afresh, and keep what the instructions do not ask you to change.' : '');
         var raw;
         try {
@@ -49005,7 +49400,7 @@ async function _evLayoutRun(o) {
       if (ab.own || (ab.lead && !label)) { kept++; return; }
       var line = ab.lines[0];
       ab.lines.slice(1).forEach(function (l) { if (l.parentNode) l.parentNode.removeChild(l); });
-      if (!line && label && _evLeadIsPointer(label)) { line = document.createElement('p'); line.className = _EV_AI; label.parentNode.replaceChild(line, label); }
+      if (!line && label && (_evLeadIsPointer(label) || _evLabelCovered(label, a.above))) { line = document.createElement('p'); line.className = _EV_AI; label.parentNode.replaceChild(line, label); }
       if (!line) { line = document.createElement('p'); line.className = _EV_AI; x.item.top.parentNode.insertBefore(line, x.item.top); }
       line.textContent = a.above;
       bDone[x.item.kind === 'table' ? 'table' : 'code']++;
@@ -49960,6 +50355,10 @@ function _genFindingSteps(ed, imgs) {
     after: ['description'], needs: ['title'], doing: 'scoring',
     filled: function () { var cv = v('mCv'); return parseFloat(cv) > 0 && (!on('mCvVec') || !!v('mCvVec') || cv !== cv0); },
     run: function (o) { return calculateCVSS(o); } });
+
+  if (!on('mCv') && on('mSv')) L.push({ key: 'severity', label: _ffLabel('severity'), el: 'mSv', locks: ['mSv'], writes: ['mSv'],
+    after: ['description'], needs: ['title'], doing: 'rating',
+    filled: function () { return !!v('mSv'); }, run: function (o) { return generateSeverity(o); } });
   if (on('mCw')) L.push({ key: 'cwe', label: _ffLabel('cwe'), el: 'mCw', after: ['description'], needs: ['title'],
     doing: 'classifying', filled: function () { return !empty('mCw', ['CWE-', 'CWE-0', 'cwe-']); }, run: function (o) { return generateCWE(o); } });
   if (on('mCat')) L.push({ key: 'category', label: _ffLabel('category'), el: 'mCat', after: ['description'], needs: ['title'],
@@ -50717,6 +51116,57 @@ function _cvssNowText(scoreId, vecId) {
   var v = String(((document.getElementById(vecId) || {}).value) || '').trim();
   return v ? v + ' (score ' + sc + ')' : '';
 }
+var _SEV_AI_PROMPT = 'You are a senior penetration tester rating a finding for a client\'s security assessment report. Rate it on what its description and evidence show was demonstrated, and on the impact and likelihood they show in this client\'s context, as an assessor would: not on how serious the kind of issue sounds, and where the material leaves it open, the rating it best supports rather than the worst case.';
+function _sevAiLevels() {
+  var lv = (typeof _rtSevLevels === 'function' ? _rtSevLevels() : null) || ['critical', 'high', 'medium', 'low', 'info'];
+  return lv;
+}
+async function generateSeverity(o, ids) {
+  ids = ids || { title: 'mTi', desc: 'mDe', rem: 'mRe', ev: 'evidenceEditor', sev: 'mSv', btn: 'genSevBtn' };
+  var quiet = _genQuiet(o);
+  var sel0 = document.getElementById(ids.sev), mref = S.modal;
+  var solo = quiet ? null : _genSolo(document.getElementById(ids.btn), [sel0], 'Rating');
+  try {
+    var title = ((document.getElementById(ids.title) || {}).value || '').trim();
+    var descText = _aiEditorText(document.getElementById(ids.desc), '[screenshot]');
+    var evText = ids.ev ? _aiEditorText(document.getElementById(ids.ev), '[screenshot]') : '';
+    var remText = _aiEditorText(document.getElementById(ids.rem), '');
+    if (!title && !descText) return _genRefuse(o, 'Enter a title or description first');
+    if (!sel0) return _genRefuse(o, 'This form has no severity to set');
+    var lv = _sevAiLevels().filter(function (k) { return !!sel0.querySelector('option[value="' + k + '"]'); });
+    if (!lv.length) return _genRefuse(o, 'No severity level is offered here');
+    var um = _aiFindingContext({ title: title, severity: '', description: descText, descMax: 1200, evidence: evText, evMax: 1200 });
+    if (remText) um += '\nRemediation:\n' + remText.substring(0, 300) + '\n';
+    try {
+      _ffCustom().forEach(function (cf) {
+        var el = document.getElementById((ids.cf || 'cfld_') + cf.id);
+        if (!el) return;
+        var txt = _aiEditorText(el, '').replace(/\s+/g, ' ').trim();
+        if (txt) um += (cf.label || 'Field') + ': ' + txt.substring(0, 160) + '\n';
+      });
+    } catch (e) {}
+    um += '\nRate this finding. The levels, most severe first: ' + lv.map(function (k) { return k + ' (' + _sevName(k) + ')'; }).join(', ') + '.';
+    var sp = _SEV_AI_PROMPT + '\n\nReply with ONLY a JSON object of this shape: {"severity":"<one of: ' + lv.join(', ') + '>","reasoning":"<at most 20 words naming what in this finding decided it>"}. No other text and no code fence.';
+    var r = await callAI(um, sp, 300, _genOpts(o, { responseFormat: 'json' }, 'severity', null));
+    if (!r) return _genEmpty(o);
+    var sel = _genTarget(sel0, mref);
+    if (!sel) return null;
+    var j = _aiJsonFromReply(r, 'object') || {};
+    var got = String(j.severity || '').trim().toLowerCase();
+    if (got === 'informational' || got === 'information') got = 'info';
+    if (lv.indexOf(got) < 0) { var k2 = typeof _rtSevKeyOfName === 'function' ? _rtSevKeyOfName(j.severity) : ''; got = lv.indexOf(k2) >= 0 ? k2 : ''; }
+    if (!got) throw new Error('the answer named no level the report uses');
+
+    var cvEl = document.getElementById(ids.cvss || 'mCv');
+    if (cvEl && parseFloat(cvEl.value) > 0) return _genSaid(o, 'Left as it is: the rating is set by the CVSS score', 'info', 'left as the CVSS score sets it');
+    sel.value = got;
+    try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+    var why = String(j.reasoning || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    return _genSaid(o, 'Rated ' + _sevName(got) + (why ? ': ' + why : ''), 'success', 'rated ' + _sevName(got));
+  } catch (e) { return _genFailed(o, 'AI severity error: ', e); }
+  finally { _genSoloDone(solo); }
+}
+window.generateSeverity = generateSeverity;
 async function calculateCVSS(o) {
   var quiet = _genQuiet(o);
   var box0 = document.getElementById('mCv'), mref = S.modal;
@@ -50889,6 +51339,10 @@ async function generateAllKBFields() {
   if (on('kb_cvss')) L.push({ key: 'cvss', label: _ffLabel('cvss'), el: 'kb_cvss', locks: ['kb_cvss', 'kbCvssPickBtn'], writes: ['kb_cvss', 'kb_cvss_vector', 'kbCvssPickBtn', 'kb_severity'],
     after: ['description'], doing: 'scoring',
     filled: function () { var cv = v('kb_cvss'); return parseFloat(cv) > 0 && (!on('kb_cvss_vector') || !!v('kb_cvss_vector') || cv !== kcv0); }, run: function (o) { return calculateKBCVSS(o); } });
+
+  if (!on('kb_cvss') && on('kb_severity')) L.push({ key: 'severity', label: _ffLabel('severity'), el: 'kb_severity', locks: ['kb_severity'], writes: ['kb_severity'],
+    after: ['description'], doing: 'rating', filled: function () { return !!(S.modal && S.modal.id) && !!v('kb_severity'); },
+    run: function (o) { return generateSeverity(o, { title: 'kb_title', desc: 'kb_desc', rem: 'kb_rec', ev: null, sev: 'kb_severity', btn: 'genKbSevBtn', cf: 'kbcf_', cvss: 'kb_cvss' }); } });
   if (on('kb_cwe')) L.push({ key: 'cwe', label: _ffLabel('cwe'), el: 'kb_cwe', after: ['description'], doing: 'classifying',
     filled: function () { return !empty('kb_cwe', ['CWE-', 'CWE-0', 'cwe-']); }, run: function (o) { return generateKBCWE(o); } });
   if (on('kb_category')) L.push({ key: 'category', label: _ffLabel('category'), el: 'kb_category', after: ['description'], doing: 'classifying',
@@ -52023,6 +52477,8 @@ function renderSettings__portal() {
     {id:'findings',label:'Findings',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'},
 
     {id:'proposals',label:'Proposals',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>'},
+
+    {id:'scoper',label:'Scoper',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'},
     {id:'attestation',label:'Attestation',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'},
     {id:'checklists',label:'Checklists & Runbooks',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 9l2 2 4-4"/><path d="M7 15h6"/></svg>'},
 
@@ -52034,6 +52490,16 @@ function renderSettings__portal() {
     {id:'automation',label:'Automation',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.26.46.4.99.4 1.51V12"/></svg>'},
 
     {id:'scanning',label:'Scans',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-4"/></svg>'},
+
+    {id:'internal',label:'Internal Testing',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 8l3 2-3 2"/><path d="M12 12h4"/></svg>'},
+
+    {id:'soc',label:'SOC',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>'},
+
+    {id:'grc',label:'GRC',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 12l2 2 4-4"/></svg>'},
+
+    {id:'purple',label:'Purple Team',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>'},
+
+    {id:'phishing',label:'Phishing',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>'},
     {id:'integrations',label:'Integrations',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>'},
 
     {id:'docsync',label:'SharePoint & Drive',icon:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v3"/><path d="M3 7v10a2 2 0 002 2h7"/><path d="M21 15a4 4 0 01-7 2.6"/><path d="M14 21v-3.4h3.4"/><path d="M15 13.3A4 4 0 0121 15.6"/></svg>'},
@@ -52086,7 +52552,7 @@ function renderSettings__portal() {
   }
   if (!S._embedSettings) {
 
-  h += '<div class="set-layout"><nav class="set-nav" aria-label="Settings">';
+  h += '<div class="set-box"><div class="set-layout"><nav class="set-nav" aria-label="Settings">';
   h += '<div class="settings-tabs-wrap">';
   h += '<button class="settings-tabs-scroll settings-tabs-scroll-left" type="button" aria-label="Scroll tabs left" onclick="_scrollSettingsTabs(-1)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>';
   h += '<div class="settings-tabs-bar" id="settingsTabsBar">';
@@ -52945,10 +53411,10 @@ function renderSettings__portal() {
   h += _salesTitle ? '<div class="form-row" style="margin-bottom:0.25rem">' : '<div class="grid-3">';
   h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Admin</label>';
   h += '<input class="form-input" id="set_role_title_admin" value="' + esc(_roleTitles.admin || 'Director') + '" style="padding:0.35rem 0.5rem;font-size:0.82rem"></div>';
-  h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Senior</label>';
+  h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Senior Penetration Tester</label>';
   h += '<input class="form-input" id="set_role_title_senior" value="' + esc(_roleTitles.senior || 'Senior Penetration Tester') + '" style="padding:0.35rem 0.5rem;font-size:0.82rem"></div>';
   if (_salesTitle) h += '</div><div class="form-row">';
-  h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Standard</label>';
+  h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Penetration Tester</label>';
   h += '<input class="form-input" id="set_role_title_standard" value="' + esc(_roleTitles.standard || 'Penetration Tester') + '" style="padding:0.35rem 0.5rem;font-size:0.82rem"></div>';
   if (_salesTitle) {
     h += '<div class="form-group" style="margin-bottom:0.3rem"><label class="form-label" style="font-size:0.72rem">Sales</label>';
@@ -52956,6 +53422,14 @@ function renderSettings__portal() {
   }
   h += '</div></div>';
 
+  h += '<div class="form-group pp-prompts"><label class="form-label">The AI\u2019s Instructions</label>';
+  h += '<p style="font-size:0.75rem;color:var(--gray);margin-bottom:0.4rem">What each Generate on a proposal is asked to do. Pental\u2019s to begin with; change any of it, or empty a box to go back to Pental\u2019s.</p>';
+  _PP_PROMPT_KEYS.forEach(function (k) {
+    h += '<div class="form-group" style="margin-bottom:0.5rem"><label class="form-label" for="set_pp_' + k[0] + '" style="font-size:0.72rem">' + esc(k[1]) + '</label>'
+      + '<textarea class="form-input" rows="4" id="set_pp_' + k[0] + '">' + esc(_ppPrompt(k[0])) + '</textarea>'
+      + _aiContractNote(k[2](), 'Pental adds this to every request, so the answer fits the proposal') + '</div>';
+  });
+  h += '</div>';
   h += '<div style="font-size:0.68rem;color:var(--gray);margin-top:0.75rem;margin-bottom:0.35rem">Saves the proposal settings above.</div>';
   h += '<button class="btn btn-primary" onclick="saveProposalSettings()">Save Proposal Settings</button>';
   h += '</div></div>';
@@ -53455,6 +53929,7 @@ function renderSettings__portal() {
     { id: 'notify_test_ended', label: 'Test completed (to client)', def: true },
     { id: 'notify_critical_finding', label: 'Critical/high finding discovered (to client)', def: true },
     { id: 'notify_proposal_sent', label: 'Proposal sent for signature (to client)', def: true },
+    { id: 'notify_proposal_signed', label: 'Proposal signed (to your administrators and whoever sent it)', def: true },
     { id: 'notify_invoice_sent', label: 'Invoice sent (to client)', def: true },
     { id: 'notify_invoice_paid', label: 'Invoice paid (to client and team)', def: true },
     { id: 'notify_tester_assigned', label: 'Assessment assigned (to tester)', def: true },
@@ -53465,6 +53940,8 @@ function renderSettings__portal() {
   _notifTypes.forEach(function(nt) {
 
     if (nt.id === 'notify_proposal_sent') { if (!proposalsEnabled()) return; }
+
+    else if (nt.id === 'notify_proposal_signed') { if (!proposalsEnabled() || !Object.prototype.hasOwnProperty.call(s, 'notify_proposal_signed')) return; }
     else if (nt.id === 'notify_invoice_sent' || nt.id === 'notify_invoice_paid') { if (!invoicesEnabled()) return; }
     else if (!assessmentsEnabled()) return;
     var isOn = s[nt.id] !== undefined ? s[nt.id] : nt.def;
@@ -54644,6 +55121,8 @@ function renderSettings__portal() {
   h += '</div>';
 
   h += '</div></div>';
+
+  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aiHelperCardHtml(s); }
   h += '</div>';
   }
 
@@ -54763,6 +55242,25 @@ function renderSettings__portal() {
   }
   }
 
+  if (_st === 'scoper') {
+    h += _scSettingsHtml();
+  }
+  if (_st === 'internal') {
+    h += _itSettingsHtml();
+  }
+  if (_st === 'soc') {
+    h += _socSettingsHtml();
+  }
+  if (_st === 'grc') {
+    h += _grcSettingsHtml();
+  }
+  if (_st === 'purple') {
+    h += _purSettingsHtml();
+  }
+  if (_st === 'phishing') {
+    h += _phiSettingsHtml();
+  }
+
   if (_st === 'api') {
     h += _apiSettingsHtml();
   }
@@ -54786,15 +55284,15 @@ function renderSettings__portal() {
   function _fmtLimit(n) { return n === Infinity ? 'Unlimited' : n.toLocaleString(); }
   function _barColor(pct) { return pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--notification-color)' : 'var(--accent)'; }
 
-  h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg> ' + (_pl.perTester ? 'Testers' : 'Plan Usage') + '</span><span class="badge" style="background:rgba(var(--accent-rgb),0.15);color:var(--accent)">' + esc(_planName) + '</span></div><div class="card-body">';
+  h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg> ' + (_pl.perTester ? 'Seats' : 'Plan Usage') + '</span><span class="badge" style="background:rgba(var(--accent-rgb),0.15);color:var(--accent)">' + esc(_planName) + '</span></div><div class="card-body">';
 
-  h += '<div style="margin-bottom:1rem"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.35rem"><span style="font-size:0.82rem;font-weight:600">Internal Users</span><span style="font-size:0.78rem;color:var(--gray)">' + _uCount + ' / ' + _fmtLimit(_pl.users) + (_pl.perTester && _pl.users !== Infinity ? (_pl.users === 1 ? ' tester' : ' testers') : '') + '</span></div>';
+  h += '<div style="margin-bottom:1rem"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.35rem"><span style="font-size:0.82rem;font-weight:600">Internal Users</span><span style="font-size:0.78rem;color:var(--gray)">' + _uCount + ' / ' + _fmtLimit(_pl.users) + (_pl.perTester && _pl.users !== Infinity ? (_pl.users === 1 ? ' seat' : ' seats') : '') + '</span></div>';
   h += '<div style="height:6px;background:var(--bg);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + (_pl.users === Infinity ? 0 : _uPct) + '%;background:' + _barColor(_uPct) + ';border-radius:3px;transition:width 0.3s"></div></div></div>';
 
   h += '<div style="margin-bottom:1rem;font-size:0.75rem;color:var(--gray)">File storage is unlimited: files are stored with your own database.</div>';
 
   if (_pl.id !== 'enterprise') {
-    h += '<a href="' + _testersLink(_uCount >= _pl.users ? _uCount + 1 : 0) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600">' + (_pl.perTester ? 'Add or remove testers' : 'Move to the Portal and choose your testers') + ' <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a>';
+    h += '<a href="' + _testersLink(_uCount >= _pl.users ? _uCount + 1 : 0) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600">' + (_pl.perTester ? 'Add or remove seats' : 'Move to the Portal and choose your seats') + ' <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a>';
   }
 
   h += '</div></div>';
@@ -54890,7 +55388,7 @@ function renderSettings__portal() {
   }
 
   }
-  if (!S._embedSettings) h += '</div></div>';
+  if (!S._embedSettings) h += '</div></div></div>';
 
   return h;
 }
@@ -55433,6 +55931,9 @@ function toggleCustomAIFields() {
     if (el) el.style.display = p === provider ? '' : 'none';
   });
 
+  var _wifCard = document.getElementById('aiWifCard');
+  if (_wifCard) _wifCard.style.display = provider === 'anthropic' ? '' : 'none';
+
   var _inp = document.getElementById('set_ai_custom_model');
   var _st0 = (S.data && S.data.settings) || {};
   var _keep = (provider === (_st0.ai_provider || 'groq')) ? String(_st0.ai_custom_model || '') : '';
@@ -55474,7 +55975,9 @@ var _SECRET_LABELS = {
   stripe_secret_key: 'Stripe secret key', stripe_webhook_secret: 'Stripe webhook secret',
   ai_api_key: 'AI API key', teams_client_secret: 'Teams client secret',
   zoom_client_secret: 'Zoom client secret', slack_bot_token: 'Slack bot token',
-  google_api_key: 'Google API key'
+  google_api_key: 'Google API key',
+
+  ai_wif_secret: 'Claude function\u2019s secret'
 };
 var _SECRET_FAULT_WORDS = {
   key_empty: 'The cause: this database\'s encryption key is empty, so nothing could be encrypted. Re-running the latest database update gives it a key and encrypts what is there.',
@@ -55692,7 +56195,7 @@ function _aiModelsWhere(p, saved) {
     return { key: 'custom|' + cu, kind: relay ? 'relay' : 'browser', base: base2 };
   }
   if (p !== savedP) return { key: p, kind: 'none', why: 'unsaved' };
-  if (!S._hasAiKey) return { key: p, kind: 'none', why: 'nokey' };
+  if (!S._hasAiKey && !(p === 'anthropic' && S._hasAiWif)) return { key: p, kind: 'none', why: 'nokey' };
   return { key: p, kind: 'relay' };
 }
 async function _aiModelsFromRelay() {
@@ -56076,6 +56579,8 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
   var _s = (S.data && S.data.settings) || {};
   var _prov = _s.ai_provider || 'groq';
   var _sig = opts.signal;
+
+  if (!opts._via) opts = Object.assign({}, opts, { _via: {} });
   if (_prov === 'ollama' || opts._noRetry) {
 
     for (var _r = 0; ; _r++) {
@@ -56083,7 +56588,7 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
       if (_sig && _sig.aborted) throw new Error('Cancelled');
       opts = Object.assign({}, opts, { _sentImages: _aiCallImages(opts).length });
       try {
-        return _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq);
+        return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq));
       } catch (err) {
 
         if (err && err.truncated && err.byAsk && !opts._grown && !(_sig && _sig.aborted) && _aiAskedOut(_s, maxTokens) < _AI_MOST_OUT) {
@@ -56102,7 +56607,7 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
     if (_sig && _sig.aborted) throw new Error('Cancelled');
     opts = Object.assign({}, opts, { _sentImages: _aiCallImages(opts).length });
     try {
-      return _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq);
+      return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq));
     } catch (err) {
 
       var _ir2 = _aiImageRetry(err, opts);
@@ -56166,9 +56671,17 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
   }
   throw _lastErr || new Error('AI request failed');
 }
+function _aiModelFor(purpose, settings) {
+  var m = settings && settings.ai_models && typeof settings.ai_models === 'object' ? settings.ai_models[purpose || 'reporting'] : null;
+  return typeof m === 'string' && m.trim() ? m.trim() : null;
+}
 async function _callAIOnce(userMessage, systemPrompt, maxTokens, opts) {
   opts = opts || {};
   var settings = (S.data && S.data.settings) || {};
+
+  var _useModel = _aiModelFor(opts.purpose, settings);
+  if (_useModel) settings = Object.assign({}, settings, { ai_custom_model: _useModel });
+  if (opts._via) opts._via.side = provider === 'ollama' ? 'here' : '';
   var provider = settings.ai_provider || 'groq';
 
   if (provider === 'ollama') {
@@ -56471,6 +56984,7 @@ async function _callAIOnce(userMessage, systemPrompt, maxTokens, opts) {
     return _callAIOnce(userMessage, systemPrompt, maxTokens, Object.assign({}, opts, { _aiFresh: true }));
   }
   if (_side === true) {
+    if (opts._via) opts._via.side = 'db';
     try {
       return await _aiAskFirmSide(userMessage, systemPrompt, maxTokens, opts, provider, settings, _sentImgs);
     } catch (_ue) {
@@ -56485,6 +56999,7 @@ async function _callAIOnce(userMessage, systemPrompt, maxTokens, opts) {
   try { var sess = await supabaseClient.auth.getSession(); token = sess.data.session.access_token; } catch(e) {}
   if (!token) throw new Error('Not authenticated');
 
+  if (opts._via) opts._via.side = 'here';
   var payload = { message: userMessage, system: systemPrompt || undefined };
   if (maxTokens) payload.max_tokens = maxTokens;
   if (opts.responseFormat) payload.response_format = opts.responseFormat;
@@ -56521,6 +57036,8 @@ function _aiSaid(status, body, retryAfterHeader, provider) {
     if (_pRa != null && isFinite(_pRa)) _pErr.retryAfter = Math.ceil(_pRa);
     _pErr.tooLarge = !!err.too_large || status === 413;
 
+    if (err.code === 'helper_off' || err.code === 'client_month' || err.code === 'context') { _pErr.aiHeld = err.code; _pErr.noRetry = true; }
+
     if (_pErr.tooLarge) {
       try {
         var _capM = /Limit\s+(\d{3,})/i.exec(String(err.error || ''));
@@ -56543,7 +57060,7 @@ var _aiSide = { at: 0, cap: null, key: '' };
 function _aiSideForget() { _aiSide = { at: 0, cap: null, key: '' }; }
 async function _aiFirmSide__portal(provider) {
   if (typeof AiKit === 'undefined' || !AiKit) return false;
-  var want = String(provider || '') + '|' + (S._hasAiKey ? 1 : 0);
+  var want = String(provider || '') + '|' + (S._hasAiKey ? 1 : 0) + (S._hasAiWif ? 'w' : '');
 
   var keep = _aiSide.cap && _aiSide.cap.local ? 2 * 60 * 1000 : 15 * 1000;
   if (!_aiSide.at || Date.now() - _aiSide.at > keep || _aiSide.key !== want) {
@@ -56568,9 +57085,18 @@ async function _aiFirmSide__portal(provider) {
 }
 function _aiOwn(c, provider) {
   if (provider === 'custom') return !!String(((S.data && S.data.settings) || {}).ai_custom_url || '').trim();
-  return (c && typeof c.has_key === 'boolean') ? c.has_key : !!S._hasAiKey;
+  return (c && typeof c.has_key === 'boolean') ? c.has_key : (!!S._hasAiKey || (provider === 'anthropic' && !!S._hasAiWif));
 }
 function _aiOwnSideError(c) {
+
+  if (c && (c.wif === 'gateway' || c.wif === 'function')) {
+    var ew = new Error(_forPeople(c.wif === 'gateway'
+      ? 'Claude is signed in by your Pental gateway (workload identity federation, in Settings, AI), and no gateway is sending your AI requests just now. Check it is running, and that it is 1.16.0 or later.'
+      : 'Claude is signed in by the function in your own Supabase project (workload identity federation, in Settings, AI), and your database cannot send AI requests to it just now. Try again in a few minutes. If this goes on: on Supabase, run the latest setup SQL; behind a Pental gateway, check it is running.'));
+    ew.status = 409;
+    ew.firmSide = true;
+    return ew;
+  }
   var e = new Error(_forPeople(c && c.old
     ? 'Your AI key is used only from your own database, which needs its latest update first. An administrator is prompted in the portal; a Pental gateway takes it on its own.'
     : 'Your AI key is used only from your own database, which cannot send AI requests just now. Try again in a few minutes. If this goes on: on Supabase, run the latest setup SQL; behind a Pental gateway, check it is running, and paste its deploy command again if it is older than 1.4.0.'));
@@ -56613,10 +57139,29 @@ function _aiPollWait(prev, elapsed) {
   var cap = elapsed < 10000 ? 500 : elapsed < 60000 ? 1000 : 2000;
   return Math.min(cap, Math.max(150, Math.round(prev * 1.25)));
 }
-async function _aiFirmRound(kind, body, after, signal) {
+var _AI_PURPOSES = ['reporting', 'scans', 'documents', 'helper'];
+var _aiNoPurpose = false;
+async function _aiFirmRound(kind, body, after, signal, purpose) {
 
   if (signal && signal.aborted) throw new Error('Cancelled');
-  var sub = await _safeRpc('rpc_ai_submit', { p_kind: kind, p_body: body || null, p_after: after || null });
+  var _args = { p_kind: kind, p_body: body || null, p_after: after || null };
+  if (!_aiNoPurpose && kind === 'chat') _args.p_purpose = _AI_PURPOSES.indexOf(purpose) >= 0 ? purpose : 'reporting';
+  var sub = await _safeRpc('rpc_ai_submit', _args);
+  if (sub.error && _args.p_purpose && /PGRST202|Could not find the function/i.test(_errMsg(sub.error) + ' ' + String(sub.error.code || ''))) {
+    _aiNoPurpose = true;
+    delete _args.p_purpose;
+    sub = await _safeRpc('rpc_ai_submit', _args);
+  }
+
+  if (sub.error && _aiDbTimedOut(sub.error)) {
+    await _aiSleep(1500, signal);
+    sub = await _safeRpc('rpc_ai_submit', _args);
+    if (sub.error && _aiDbTimedOut(sub.error)) {
+      var et = new Error(_forPeople('Your firm\u2019s database took too long to take this AI request, so nothing was sent. Try again in a moment.'));
+      et.status = 503; et.retryAfter = 5;
+      throw et;
+    }
+  }
   if (sub.error) {
     var em = _errMsg(sub.error);
 
@@ -56655,6 +57200,29 @@ async function _aiFirmRound(kind, body, after, signal) {
     return { status: r.status, raw: r.body == null ? '' : String(r.body), retryAfter: r.retry_after == null ? null : String(r.retry_after) };
   }
 }
+function _aiDbTimedOut(e) { return !!e && (String(e.code || '') === '57014' || /canceling statement due to statement timeout|statement timeout/i.test(_errMsg(e))); }
+var _aiCountGone = false;
+function _aiCountHere(opts, userMessage, systemPrompt, text) {
+  try {
+    if (!_aiCountGone && opts && opts._via && opts._via.side === 'here' && text && S.profile && (S.profile.role !== 'client' || opts.purpose === 'helper')) {
+      var cin = Math.ceil((String(userMessage || '').length + String(systemPrompt || '').length) / 4);
+      var cout = Math.ceil(String(text).length / 4);
+      _safeRpc('rpc_ai_count_mine', { p_purpose: _AI_PURPOSES.indexOf(opts.purpose) >= 0 ? opts.purpose : 'reporting', p_in: cin, p_out: cout }).then(function (r) {
+        if (r && r.error && /PGRST202|Could not find the function/i.test(_errMsg(r.error) + ' ' + String(r.error.code || ''))) _aiCountGone = true;
+      }, function () {});
+    }
+  } catch (e) {}
+  return text;
+}
+function _aiHeldError(code, r) {
+  if (_hpcIs() && _HPC_HELD[code]) { var ec = new Error(_HPC_HELD[code]); ec.status = 403; ec.aiHeld = code; ec.forPeople = true; ec.noRetry = true; return ec; }
+  var m = code === 'helper_off' ? 'Your firm has not turned the AI helper on for you.'
+    : code === 'allowance' ? 'You have used the AI allowance your firm set for you this month. An administrator can raise it in Settings, AI.'
+    : 'This is more than your firm lets the AI helper read at once (its most context, in Settings, AI). Ask about less of it, or start a new conversation.';
+  var e = new Error(m);
+  e.status = 403; e.aiHeld = code; e.forPeople = true; e.noRetry = true;
+  return e;
+}
 async function _aiAskFirmSide(userMessage, systemPrompt, maxTokens, opts, provider, settings, images) {
   opts = opts || {};
   if (!userMessage) return _aiSaid(400, { error: 'message is required' }, null, provider);
@@ -56673,8 +57241,10 @@ async function _aiAskFirmSide(userMessage, systemPrompt, maxTokens, opts, provid
   var state = { body: JSON.parse(JSON.stringify(req.body)), optional: (req.optional || []).slice() };
   var ctx = { provider: provider, settings: settings, model: req.model, maxTokens: maxT, requestedMaxTokens: maxTokens };
   for (var round = 0; round < 3; round++) {
-    var r = await _aiFirmRound('chat', state.body, null, opts.signal);
+    var r = await _aiFirmRound('chat', state.body, null, opts.signal, opts.purpose);
     if (r.refused) {
+
+      if (r.refused === 'helper_off' || r.refused === 'allowance' || r.refused === 'context' || r.refused === 'client_month') throw _aiHeldError(r.refused, r);
 
       if (r.refused === 'unavailable') {
         _aiSideForget();
@@ -57632,6 +58202,10 @@ var defaultTemplates = {
     footer_image: null,
     show_pricing: true,
     show_timeline: true,
+
+    show_intro: true,
+    show_methodology: true,
+    show_assumptions: true,
     body_font: 'helvetica',
     show_page_border: false,
     page_border_color: '#e0e0e0',
@@ -57652,6 +58226,10 @@ var defaultTemplates = {
     heading_terms: 'TERMS & CONDITIONS',
     heading_acceptance: 'ACCEPTANCE',
     heading_signed: 'SIGNED & ACCEPTED',
+
+    heading_intro: 'INTRODUCTION AND SUMMARY',
+    heading_methodology: 'METHODOLOGY',
+    heading_assumptions: 'ASSUMPTIONS AND CAVEATS',
 
     sig_bg_color: '#F0FDF4',
     sig_border_color: '#BBF7D0',
@@ -58057,6 +58635,16 @@ function getTemplate(type) {
     info: dashSev.info || SEV_DEFAULTS.info
   };
 
+  var _pvD = window._tplPvDraft;
+  if (_pvD && _pvD.type === type && _pvD.cfg) {
+    Object.keys(_pvD.cfg).forEach(function (k) {
+      if (k === 'severity_colors' || k === 'front_cover_image' || k === 'back_cover_image' || k === 'header_image' || k === 'footer_image') return;
+      var v = _pvD.cfg[k];
+      if (v !== undefined && v !== null) base[k] = _coCopy(v);
+    });
+    if (_pvD.sev) base.severity_colors = Object.assign({}, base.severity_colors, _pvD.sev);
+  }
+
   if (base.show_exec_summary === false) base.show_executive_summary = false;
 
   if (base.overview_order && base.overview_order.indexOf('assessment_info') === -1) base.overview_order.unshift('assessment_info');
@@ -58392,7 +58980,10 @@ async function openTemplateEditor(type, tab, rt, ver) {
         findings_summary_order: (tpl.findings_summary_order || ['severity_boxes','radar_chart','findings_table']).slice()
       };
     }
-    S.modal = { type: 'templateeditor', editType: type, _tab: tab, rt: _rtFor, ver: _verFor };
+
+    var _pvKeep = (S.modal && S.modal.type === 'templateeditor' && S.modal.editType === type && S.modal.rt === _rtFor && S.modal.ver === _verFor)
+      ? { pv: S.modal.pv, pvRec: S.modal.pvRec } : {};
+    S.modal = Object.assign({ type: 'templateeditor', editType: type, _tab: tab, rt: _rtFor, ver: _verFor }, _pvKeep);
     render();
   } catch(e) { toast('Failed to load template editor: ' + (e.message || e), 'error');
   } finally { _hideLoading(); }
@@ -58589,7 +59180,10 @@ function renderTemplateEditorModal() {
   h += '</div>';
   h += '<button class="btn-close" onclick="closeM()" title="Close">&times;</button></div>';
 
-  h += '<div class="modal-body" style="padding:0;max-height:72vh;overflow:hidden;display:flex;flex-direction:column">';
+  S.modal._pvWord = _word;
+  var _pvShow = _tplPvOn();
+  h += '<div class="modal-body tpl-ed-body' + (_pvShow ? ' tpl-ed-with-pv' : '') + '" style="padding:0;max-height:' + (_pvShow ? '80vh' : '72vh') + ';overflow:hidden;display:flex">';
+  h += '<div class="tpl-ed-main" style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column">';
 
   var _wordNone = '<p class="hint tpl-word-none">' + (_verE ? 'Nothing to customise: everything this Word file prints is set in the file itself.'
     : 'Nothing to customise: everything your Word template prints is set in the file itself.') + '</p>';
@@ -58647,8 +59241,12 @@ function renderTemplateEditorModal() {
       + (_verRep ? 'Match everything to the main report' : _verE ? IC.trash + ' Forget its changes' : _rtE ? 'Match everything to the Default' : IC.trash + ' Reset Defaults') + '</button>',
     style: 'flex-shrink:0' });
   h += '</div>';
+  h += _tplPvPaneHtml(activeType, _pvShow);
+  h += '</div>';
 
   if (_rtE || _verE) { try { requestAnimationFrame(_tplVhCapture); } catch (e) {} }
+
+  try { requestAnimationFrame(_tplPvAttach); } catch (e) {}
   return h;
 }
 function _tplH(title, desc, extra) {
@@ -59514,7 +60112,7 @@ function _renderStyleTab(tpl, word) {
   h += '</div>';
   return h;
 }
-function saveTemplateFromEditor(type) {
+function saveTemplateFromEditor(type, dry) {
   var _prev = _getSavedTemplateConfig(type) || {};
   var _defaults = defaultTemplates[type] || {};
 
@@ -59590,7 +60188,7 @@ function saveTemplateFromEditor(type) {
       if (_defSc[k]) { if (!_tplSame(_editedSev[k], _defSc[k])) { _defScNext[k] = _editedSev[k]; _defScChanged = true; } return; }
       if (_editedSev[k] !== _palette[k]) { _palette[k] = _editedSev[k]; _paletteChanged = true; }
     });
-    if (_defScChanged && _rtHasDb()) {
+    if (_defScChanged && _rtHasDb() && !dry) {
       _rtPut(function (v) {
         var dd = (v.def && typeof v.def === 'object' && !Array.isArray(v.def)) ? v.def : {};
         var se = (dd.severity && typeof dd.severity === 'object' && !Array.isArray(dd.severity)) ? dd.severity : {};
@@ -59599,7 +60197,7 @@ function saveTemplateFromEditor(type) {
         v.def = dd;
       }).catch(function (e) { console.error('[settings] the Default’s severity colours not saved', e); });
     }
-    if (_paletteChanged) {
+    if (_paletteChanged && !dry) {
       if (!S.data.settings) S.data.settings = {};
       S.data.settings.severity_colors = _palette;
       try {
@@ -59626,7 +60224,7 @@ function saveTemplateFromEditor(type) {
       var _svPrev = JSON.stringify((S.data.settings && S.data.settings.severity_style) || null);
 
       if (_sevOwnEd) config.severity_style = _svStyle;
-      else if (JSON.stringify(_svStyle) !== _svPrev) {
+      else if (!dry && JSON.stringify(_svStyle) !== _svPrev) {
         if (!S.data.settings) S.data.settings = {};
         S.data.settings.severity_style = _svStyle;
         try {
@@ -59797,6 +60395,9 @@ function saveTemplateFromEditor(type) {
     config.show_banner = chk('show_banner');
     config.show_pricing = chk('show_pricing');
     config.show_timeline = chk('show_timeline');
+    config.show_intro = chk('show_intro');
+    config.show_methodology = chk('show_methodology');
+    config.show_assumptions = chk('show_assumptions');
     config.body_font = val('body_font');
     config.heading_font = val('heading_font');
     config.show_page_border = chk('show_page_border');
@@ -59822,6 +60423,9 @@ function saveTemplateFromEditor(type) {
     config.heading_terms = val('heading_terms');
     config.heading_acceptance = val('heading_acceptance');
     config.heading_signed = val('heading_signed');
+    config.heading_intro = val('heading_intro');
+    config.heading_methodology = val('heading_methodology');
+    config.heading_assumptions = val('heading_assumptions');
     config.label_type = val('label_type');
     config.label_duration = val('label_duration');
     config.label_start_date = val('label_start_date');
@@ -59905,6 +60509,15 @@ function saveTemplateFromEditor(type) {
     config.method_wireless = val('method_wireless');
     config.method_ad = val('method_ad');
     config.method_default = val('method_default');
+  }
+
+  if (dry) {
+    var _pvSev = null;
+    if (typeof _editedSev === 'object' && _editedSev) ['critical', 'high', 'medium', 'low', 'info'].forEach(function (k) {
+      var c = String(_editedSev[k] || '').trim();
+      if (/^#[0-9a-f]{6}$/i.test(c)) { _pvSev = _pvSev || {}; _pvSev[k] = c; }
+    });
+    return { cfg: config, sev: _pvSev, style: (typeof _svStyle === 'object' && _svStyle) ? _svStyle : null };
   }
 
   var _verSave = (S.modal && S.modal.type === 'templateeditor' && S.modal.editType === type && typeof S.modal.ver === 'string' && S.modal.ver) ? S.modal.ver : '';
@@ -60258,6 +60871,9 @@ function renderModal() {
     case 'apx-view': return '<div class="modal-overlay" onclick="if(event.target===this)closeM()"><div class="modal-content apx-modal">' + renderApxViewModal() + '</div></div>';
     case 'docs': return renderDocsModal();
     case 'share': return '<div class="modal-overlay" onclick="if(_backdropPress(event,this))closeM()"><div class="modal-content shr-modal" role="dialog" aria-modal="true" aria-labelledby="shrTitle">' + _shrModalHtml() + '</div></div>';
+
+    case 'scope-versions': return '<div class="modal-overlay" onclick="if(event.target===this)closeM()"><div class="modal-content modal-lg" role="dialog" aria-modal="true">' + renderScopeVersionsModal() + '</div></div>';
+    case 'scope-pick': return '<div class="modal-overlay" onclick="if(event.target===this)_scPicked(null)"><div class="modal-content" role="dialog" aria-modal="true">' + renderScopePickModal() + '</div></div>';
     case 'phase-edit': return '<div class="modal-overlay"><div class="modal-content">' + renderPhaseEditModal() + '</div></div>';
     case 'collector-token': return '<div class="modal-overlay"><div class="modal-content">' + renderCollectorTokenModal() + '</div></div>';
     case 'push-token': return '<div class="modal-overlay"><div class="modal-content">' + renderPushTokenModal() + '</div></div>';
@@ -60417,7 +61033,8 @@ function renderKBModal() {
   h += '<div class="fm-cls-grid kb-cls" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;margin-bottom:0.75rem">' + _libcls.join('') + '</div>';
 
   var _libcw = [];
-  if (_ffReusable('cvss')) {
+
+  if (_ffReusable('cvss') && _ffEnabled('cvss')) {
 
     var _libCv = '<div class="form-group"><div class="fld-head"><label class="fld-label" for="kb_cvss" style="margin:0">' + esc(_ffLabel('cvss')) + '</label><span class="fld-actions">';
     if (canModify && _libAI) _libCv += ' ' + _aixWrap('<button type="button" class="btn btn-ghost btn-sm" id="calcKbCvssBtn" onmousedown="event.preventDefault();calculateKBCVSS()" onclick="if(event.detail===0)calculateKBCVSS()" style="color:var(--accent);font-size:0.7rem;padding:0.15rem 0.4rem" title="Auto-calculate CVSS using AI">' + IC.ai + ' Calculate</button>', 'cvss', 'calcKbCvssBtn', _ffLabel('cvss'), { verb: 'Calculate' });
@@ -61905,7 +62522,7 @@ async function _crbxLayoutDownload() {
 }
 window._crbxLayoutDownload = _crbxLayoutDownload;
 function _crbxLayoutUpload() {
-  if (!canManage()) { toast('Only an administrator or a senior can change the layout', 'error'); return; }
+  if (!canManage()) { toast('Only an administrator or a Senior Penetration Tester can change the layout', 'error'); return; }
   var input = document.createElement('input');
   input.type = 'file';
   input.accept = '.docx,' + _CRBX_DOCX;
@@ -62025,13 +62642,21 @@ function _pfWhoHtml(u, beside) {
 }
 function _pfRoleChoices(current) {
   var me = (S.profile || {}).role;
-  var roles = [{ k: 'standard', l: 'Standard' }];
-  if (me === 'admin' || me === 'senior') roles.push({ k: 'senior', l: 'Senior' });
-  if (me === 'admin') roles.push({ k: 'admin', l: 'Admin' });
+  var roles = [{ k: 'standard', l: _roleName('standard') }];
+  if (me === 'admin' || me === 'senior') roles.push({ k: 'senior', l: _roleName('senior') });
+  if (me === 'admin') roles.push({ k: 'admin', l: _roleName('admin') });
 
   if (current === 'sales') roles.push({ k: 'sales', l: 'Sales' });
   if (current === 'marketing') roles.push({ k: 'marketing', l: 'Marketing' });
-  if (contractorsEnabled() || current === 'contractor') roles.push({ k: 'contractor', l: 'External' });
+  if (contractorsEnabled() || current === 'contractor') roles.push({ k: 'contractor', l: _roleName('contractor') });
+
+  ['soc_analyst', 'soc_senior'].forEach(function (k) {
+    if ((me === 'admin' && socEnabled()) || current === k) roles.push({ k: k, l: _roleName(k) });
+  });
+
+  ['grc_analyst', 'grc_senior'].forEach(function (k) {
+    if ((me === 'admin' && grcEnabled()) || current === k) roles.push({ k: k, l: _roleName(k) });
+  });
   return roles;
 }
 function _pfPillsHtml(id, label, opts, current) {
@@ -62057,7 +62682,7 @@ function _pfPickHtml(id, groups, current) {
       h += '<label class="pf-pick" data-q="' + esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase()) + '">'
         + '<input type="radio" name="' + id + '_pick" value="' + esc(u.id) + '"' + (u.id === current ? ' checked' : '')
         + ' onchange="document.getElementById(\'' + id + '\').value=this.value">'
-        + '<span class="pf-pick-row">' + _plPersonHtml(u) + badge(u.role, u.role)
+        + '<span class="pf-pick-row">' + _plPersonHtml(u) + _roleBadge(u.role)
         + '<span class="pf-pick-tick" aria-hidden="true">' + IC.check + '</span></span></label>';
     });
   });
@@ -62166,6 +62791,8 @@ function _pcreateSecsHtml(p, viewOnly) {
   var h = '';
   _smOrder().forEach(function(_k) {
     if (!_smInCreate(_k) || !_smEnabled(_k)) return;
+
+    if ((_k === 'caveats' && _ppOn('assumptions')) || (_k === 'methodology' && _ppOn('methodology'))) return;
     if (_smIsStaged(_k)) return;
     var _d = _smDefByKey(_k);
     var _isCustom = !_d;
@@ -62206,6 +62833,11 @@ function _pcreateSecsHtml(p, viewOnly) {
   });
   return h;
 }
+window._SM_DEFAULT_PROMPTS = window._SM_DEFAULT_PROMPTS || {};
+window._SM_DEFAULT_PROMPTS.proposal_intro = "You are a senior penetration testing consultant writing the introduction and summary of a proposal to a client: who the client is and why they are testing, what each phase tests and how, and what they receive at the end. Write only from the details given; where something is not given, leave it out rather than invent it. Two to four short paragraphs, addressed to the client, in British English, plain and specific.";
+window._SM_DEFAULT_PROMPTS.proposal_assumptions = "You are a senior penetration testing consultant writing the assumptions and caveats of a proposal: what its days and price rest on (the scope as described, access and accounts provided in time, the environments and windows to test in, the client's people being available), and the limits of the testing (a test at a point in time, of what is in scope only, from the perspective agreed). Write only what follows from the details given or holds for any such test; never invent a figure, a name or a system. One assumption or caveat to a point, in British English.";
+window._SM_DEFAULT_PROMPTS.proposal_methodology = "You are choosing the methodology of a proposal from the firm's own wording, and never writing any of your own. Give each phase the one block of the firm's wording that fits its kind of test best, and the default block where none fits. Say whether the firm's general methodology paragraph applies: it does unless it says nothing about the kinds of test in the proposal.";
+window._SM_DEFAULT_PROMPTS.proposal_phase_scope = "You are a senior penetration testing consultant writing what one phase of a proposal tests, as the client will read it: the targets and the parts of them in scope (applications, hosts, ranges, user roles, environments), each on its own line. Write only what the details say; never invent a host, an address, a number or a name. Where the scope as it stands names them, keep them.";
 function _acreateSecsHtml(a) {
   var h = '';
   _smOrder().forEach(function(_k) {
@@ -62266,6 +62898,7 @@ function renderAssessmentModal() {
   var _totalDays = 5;
   if (a && a.phases && Array.isArray(a.phases)) {
     _totalDays = 0; a.phases.forEach(function(ph) { _totalDays += (parseFloat(ph.test_days) || 0); });
+    if (_totalDays > 0) _totalDays += Math.max(0, parseFloat(a.reporting_days) || 0);
     if (_totalDays === 0 && a.test_days > 0) _totalDays = a.test_days;
   } else if (a) { _totalDays = a.test_days || 5; }
   var defaultStart = a ? (a.start_date || _isoDay(nextWeek)) : _isoDay(nextWeek);
@@ -62322,6 +62955,9 @@ function renderAssessmentModal() {
   h += _renderPhaseCards(false);
   h += '</div>';
   h += '<button class="btn btn-ghost btn-sm" onclick="addProposalPhase()" style="margin-top:0.25rem;font-size:0.78rem;color:var(--accent);border:1px dashed var(--border);border-radius:6px;padding:0.35rem 0.75rem;width:100%">' + IC.plus + ' Add Phase</button>';
+
+  if (_dbAtLeast(2025120509)) { var _aRep = a ? Math.max(0, parseFloat(a.reporting_days) || 0) : 0;
+    h += '<label class="prop-rep"><span>Reporting and QA</span><input type="number" class="form-input" id="pRepDays" min="0" max="60" step="0.25" value="' + esc(String(_aRep)) + '" oninput="_updatePhaseTotals()" aria-label="Reporting and QA, in days"><span>days, for the whole engagement: in its days, not a phase</span></label>'; }
   h += '<div id="phaseTotals" style="margin-top:0.5rem;font-size:0.85rem;color:var(--text);text-align:right"></div>';
   h += '</div>';
 
@@ -62539,6 +63175,8 @@ async function saveAssessment() {
     var _teamEl = document.getElementById('aTeam');
     if (_teamEl) data.contractor_team_id = _teamEl.value || null;
 
+    if (document.getElementById('pRepDays')) data.reporting_days = Math.min(60, _propRepDays());
+
     if (!isEdit && _rtHasDb() && !(typeof isContractor === 'function' && isContractor())) {
       data.report_template = (typeof m.rt === 'string' && m.rt && _rtById(m.rt)) ? m.rt : null;
     }
@@ -62573,7 +63211,7 @@ async function saveAssessment() {
       var result;
       if (isEdit) {
 
-        var _aOpt = ['phases','notes','test_perspective','capture_credentials','credentials_status','test_days','scope','start_time','end_time','contractor_team_id'];
+        var _aOpt = ['phases','notes','test_perspective','capture_credentials','credentials_status','test_days','scope','start_time','end_time','contractor_team_id','reporting_days'];
         var _aOnly = null;
         var _coRes = await _coSave('assessments', m.id, data, {
           write: async function (only, cas) {
@@ -62624,7 +63262,7 @@ async function saveAssessment() {
           if (!result.error && result.data && result.data[0]) {
             var newId = result.data[0].id;
 
-            for (var k2 of ['phases','notes','test_perspective','capture_credentials','credentials_status','test_days','scope','scanning_enabled','scan_phase','start_time','end_time','contractor_team_id']) {
+            for (var k2 of ['phases','notes','test_perspective','capture_credentials','credentials_status','test_days','scope','scanning_enabled','scan_phase','start_time','end_time','contractor_team_id','reporting_days']) {
               if (data[k2] != null) {
                 var patch2 = {}; patch2[k2] = data[k2];
                 try { await supabaseClient.from('assessments').update(patch2).eq('id', newId); } catch(e) {}
@@ -62757,7 +63395,7 @@ function renderInviteModal() {
     h += '<div class="set-warn-line" data-testers-full>' + (_ipl.perTester
       ? _testersFullLine(_ipl.users) + ' '
       : 'Your ' + esc(_ipl.label) + ' plan has room for ' + _ipl.users + ' internal user' + (_ipl.users === 1 ? '' : 's') + '. ')
-      + '<a href="' + _testersLink(_iUsed + 1) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + (_ipl.perTester ? 'Add a tester' : 'Choose your testers') + '</a>, then invite them.</div>';
+      + '<a href="' + _testersLink(_iUsed + 1) + '" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">' + (_ipl.perTester ? 'Add a seat' : 'Choose your seats') + '</a>, then invite them.</div>';
   }
   h += '<div class="pf-two">'
     + '<div class="pf-field"><label class="pf-label" for="inv_name">Name</label><input type="text" class="form-input" id="inv_name" placeholder="Full name" autocomplete="off" oninput="this.classList.remove(\'pf-bad\')"></div>'
@@ -62828,7 +63466,7 @@ function renderViewContractorModal() {
   };
   var h = '<div class="modal-header"><div class="pf-head"><h2 class="modal-title">' + (isConUser ? 'External Tester' : 'User') + ' Details</h2></div><button class="btn-close" onclick="closeM()" title="Close">&times;</button></div>';
   h += '<div class="modal-body pf-body">';
-  h += _pfWhoHtml(u, badge(u.role, u.role));
+  h += _pfWhoHtml(u, _roleBadge(u.role));
   h += '<dl class="pf-facts">' + fact('Phone', u.phone)
     + (u.job_title ? fact('Job title', u.job_title) : '')
     + (isConUser && u.contractor_company ? fact('Company', u.contractor_company) : '') + '</dl>';
@@ -62928,10 +63566,10 @@ var _TEAM_RULES = {
     { v: 'lead', l: 'Its lead alone' } ] },
   edit: { def: 'team', label: 'Who can change an engagement', opts: [
     { v: 'team', l: 'Anyone on the team' },
-    { v: 'assigned', l: 'Only its testers and reviewers, seniors and admins', noQa: 'Only its testers, seniors and admins' } ] },
+    { v: 'assigned', l: 'Only its testers and reviewers, Senior Penetration Testers and admins', noQa: 'Only its testers, Senior Penetration Testers and admins' } ] },
   qa_who: { def: 'editors', label: 'Who can review it', qa: true, opts: [
     { v: 'editors', l: 'Anyone who can change it' },
-    { v: 'assigned', l: 'Only its reviewers, seniors and admins' } ] },
+    { v: 'assigned', l: 'Only its reviewers, Senior Penetration Testers and admins' } ] },
   qa_pass: { def: 'one', label: 'QA passes when', qa: true, opts: [
     { v: 'one', l: 'One reviewer approves it' },
     { v: 'all', l: 'Every reviewer assigned to it has approved it' } ] },
@@ -63013,7 +63651,7 @@ function _teamSettingsHtml() {
   var has = _teamHas(), qa = qaEnabled();
   var dis = has ? '' : ' disabled';
   var h = '<div class="card mb-4" id="teamSettings"><div class="card-header"><span class="card-title">' + IC.user + ' Testers and reviewers</span></div><div class="card-body">';
-  h += '<p class="sub-text" style="margin-top:0;margin-bottom:0.85rem">An engagement has its lead, and can have more testers and QA reviewers. Its lead, an admin or a senior adds them on the engagement, beside its lead.</p>';
+  h += '<p class="sub-text" style="margin-top:0;margin-bottom:0.85rem">An engagement has its lead, and can have more testers and QA reviewers. Its lead, an admin or a Senior Penetration Tester adds them on the engagement, beside its lead.</p>';
   if (!has) h += '<p class="hint" style="margin-bottom:0.85rem">These need the latest database update. Ask an administrator to run it, then they can be set here. Until then each is its first answer.</p>';
   var radios = function (k) {
     var d = _TEAM_RULES[k], cur = _teamRule(k);
@@ -63080,7 +63718,7 @@ function _pfPickManyHtml(name, groups, chosen) {
     g.people.forEach(function (u) {
       h += '<label class="pf-pick" data-q="' + esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase()) + '">'
         + '<input type="checkbox" name="' + name + '" value="' + esc(u.id) + '"' + ((chosen || []).indexOf(u.id) >= 0 ? ' checked' : '') + '>'
-        + '<span class="pf-pick-row">' + _plPersonHtml(u) + badge(u.role, u.role)
+        + '<span class="pf-pick-row">' + _plPersonHtml(u) + _roleBadge(u.role)
         + '<span class="pf-pick-tick" aria-hidden="true">' + IC.check + '</span></span></label>';
     });
   });
@@ -63109,7 +63747,7 @@ function renderAssignTeamModal() {
     h += '<h3 class="team-h">QA reviewers</h3>';
     h += '<p class="sub-text" style="margin:0 0 0.5rem">' + esc(_teamRule('qa_pass') === 'all'
       ? 'QA passes once every reviewer here has approved it.'
-      : 'QA passes as one of them approves it.') + (_teamRule('qa_who') === 'assigned' ? ' Only they, seniors and admins review it.' : '') + '</p>';
+      : 'QA passes as one of them approves it.') + (_teamRule('qa_who') === 'assigned' ? ' Only they, Senior Penetration Testers and admins review it.' : '') + '</p>';
     h += rv.length ? _pfPickManyHtml('teamReviewers', [{ label: 'Your team', people: rv }], _aReviewers(a)) : '<div class="pl-empty">Nobody here can review yet.</div>';
   }
   h += '</div>';
@@ -63121,7 +63759,7 @@ window.renderAssignTeamModal = renderAssignTeamModal;
 async function saveAssignTeam(aid) {
   var a = (S.data.assessments || []).find(function (x) { return x.id === aid; });
   if (!a) return;
-  if (!_teamMaySet(a)) { toast('Its lead, an admin or a senior sets who works on an engagement.', 'error'); return; }
+  if (!_teamMaySet(a)) { toast('Its lead, an admin or a Senior Penetration Tester sets who works on an engagement.', 'error'); return; }
   var pick = function (n) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + n + '"]:checked'), function (x) { return x.value; }); };
   var patch = { tester_ids: pick('teamTesters').filter(function (x) { return x !== a.lead_id; }) };
   if (qaEnabled() && document.querySelector('input[name="teamReviewers"]')) patch.qa_reviewer_ids = pick('teamReviewers');
@@ -63139,7 +63777,7 @@ async function saveAssignTeam(aid) {
     closeM();
     await refreshAndStay();
   } catch (e) {
-    toast(/administrator or a senior|42501|row-level/i.test(String((e && e.message) || e)) ? 'Its lead, an admin or a senior sets who works on an engagement.' : 'Could not save: ' + ((e && e.message) || e), 'error');
+    toast(/administrator or a senior|42501|row-level/i.test(String((e && e.message) || e)) ? 'Its lead, an admin or a Senior Penetration Tester sets who works on an engagement.' : 'Could not save: ' + ((e && e.message) || e), 'error');
   } finally { _hideLoading(); }
 }
 window.saveAssignTeam = saveAssignTeam;
@@ -63517,7 +64155,7 @@ async function generateRetestSummary(assessmentId) {
   try {
   var a = (S.data.assessments || []).find(function(x) { return x.id === assessmentId; });
   if (!a) return;
-  var findings = (S.data.findings || []).filter(function(f) { return f.assessment_id === assessmentId && !_findingIsDraftSafe(f); });
+  var findings = _sumFindings(assessmentId);
   var client = (S.data.clients || []).find(function(c) { return c.id === a.client_id; });
   var settings = S.data.settings || {};
   var companyName = settings.company_name || 'The consultancy';
@@ -63531,7 +64169,8 @@ async function generateRetestSummary(assessmentId) {
     else if (f.status === 'open' || f.status === 'accepted') open++;
   });
 
-  var systemPrompt = _smPromptFor('retest_summary') + '\n\n' + _AI_REPLY_CONTRACTS.summary;
+  var _rsFrom = _sumAsContext(a);
+  var systemPrompt = _smPromptFor('retest_summary') + (_rsFrom ? '\n\n' + _AREA_FROM_SUM : '') + '\n\n' + _AI_REPLY_CONTRACTS.summary;
   var userMsg = 'Client: ' + clientName + '\nConsultancy: ' + companyName + '\nAssessment: ' + (a.name || _displayType(a) || 'Security Assessment');
   userMsg += '\nDates: ' + (a.start_date || '?') + ' to ' + (a.end_date || '?');
   userMsg += '\nTotal findings: ' + findings.length;
@@ -63541,6 +64180,7 @@ async function generateRetestSummary(assessmentId) {
   if (open) _statParts.push(open + ' open');
   if (_statParts.length) userMsg += ' (' + _statParts.join(', ') + ')';
   userMsg += '\n\nFindings:\n' + _aiFindingLines(findings, 40000, { status: true, fields: ['retest_results', 'description'], hosts: false });
+  userMsg += _rsFrom;
 
   var ed0 = document.getElementById('retestSummaryEditor'), mref = S.modal;
   var cur = _aixEditOf(ed0);
@@ -63566,14 +64206,16 @@ async function generateSectionAI(assessmentId, key, editorId, btnId) {
   var label = cs ? cs.label : _smLabel(key);
 
   var _csPlain = !!(cs && _cffType(cs) !== 'html' && ed.getAttribute('contenteditable') == null);
-  var sp = (cs ? _afResolveSectionPrompt(cs) : _smPromptFor(key)) + '\n\n' + (_csPlain ? _fsAiFormat(cs) : _AI_REPLY_CONTRACTS.html);
+
+  var _csFrom = cs ? _sumAsContext(a) : '';
+  var sp = (cs ? _afResolveSectionPrompt(cs) : _smPromptFor(key)) + (_csFrom ? '\n\n' + _AREA_FROM_SUM : '') + '\n\n' + (_csPlain ? _fsAiFormat(cs) : _AI_REPLY_CONTRACTS.html);
   var btn = btnId ? document.getElementById(btnId) : null;
 
   var solo = _genSolo(btn, [ed], 'Writing');
   try {
     var client = (S.data.clients || []).find(function (c) { return c.id === a.client_id; });
     var settings = S.data.settings || {};
-    var findings = (S.data.findings || []).filter(function (f) { return f.assessment_id === a.id && !_findingIsDraftSafe(f); });
+    var findings = _sumFindings(a.id);
     var um = 'Section to write: ' + label + '\n';
     um += 'Consultancy: ' + (settings.company_name || 'the consultancy') + '\nClient: ' + (client ? client.name : 'the client')
       + '\nAssessment: ' + (a.name || 'Security assessment') + '\nType: ' + (_displayType(a) || 'Penetration test')
@@ -63597,6 +64239,7 @@ async function generateSectionAI(assessmentId, key, editorId, btnId) {
     var _csEdit = !!(cur && cur.used);
     if (current && !_csEdit) um += '\nWhat the section says now, to keep and build on:\n' + current.slice(0, 4000) + '\n';
     um += _csPlain ? '\nAnswer the ' + label + ' section.' : '\nWrite the ' + label + ' section.';
+    um += _csFrom;
     var out = await callAI(um, sp, _csPlain ? 600 : 3000, xo);
 
     var edNow = _genTarget(ed, mref);
@@ -63747,12 +64390,14 @@ function _phSumRunHtml(a, kind) {
 function _sumxParts(a, kind, wholeHas) {
   var low = _phSumLabel(kind).toLowerCase(), mode = _phSumMode(a, kind);
   var last = _rtIn(a, function () { return _phSumCfg()[kind + '_whole']; }) === 'last';
-  var out = [{ part: 'whole', name: 'Whole engagement', ed: kind === 'rs' ? 'retestSummaryEditor' : 'execSummaryEditor', has: wholeHas, sub: '',
+  var all = _sumFindings(a.id), nall = all.length, ndall = _sumDrafts(all);
+  var out = [{ part: 'whole', name: 'Whole engagement', ed: kind === 'rs' ? 'retestSummaryEditor' : 'execSummaryEditor', has: wholeHas,
+    sub: nall + ' finding' + (nall === 1 ? '' : 's') + (ndall ? ' (' + ndall + ' draft' + (ndall === 1 ? '' : 's') + ')' : ''),
     desc: mode === 'inside' ? (last ? 'The engagement’s own, after each phase’s in the report' : 'The engagement’s own, first in the report') : 'The engagement’s own, the ' + low + ' in the report' }];
   _phSumPhases(a, kind).forEach(function (x) {
-    var n = _phSumFindings(a, x).length, d = parseFloat(x.ph && x.ph.test_days) || 0;
+    var fl = _phSumFindings(a, x), n = fl.length, nd = _sumDrafts(fl), d = parseFloat(x.ph && x.ph.test_days) || 0;
     out.push({ part: x.key, x: x, name: x.name, ed: 'phSumEd_' + kind + '_' + x.i, has: _phSumHas(_phSumText(a, x)),
-      sub: (d ? d + ' day' + (d === 1 ? '' : 's') + ', ' : '') + n + ' finding' + (n === 1 ? '' : 's'),
+      sub: (d ? d + ' day' + (d === 1 ? '' : 's') + ', ' : '') + n + ' finding' + (n === 1 ? '' : 's') + (nd ? ' (' + nd + ' draft' + (nd === 1 ? '' : 's') + ')' : ''),
       desc: mode === 'inside' ? 'This phase’s part of the ' + low + ', under its name' : 'This phase’s own, with its findings' });
   });
   return out;
@@ -63773,7 +64418,12 @@ function _sumxHtml(a, kind, wholeGen, wholeEd) {
       + '<span class="sumx-dot" aria-hidden="true"></span><span class="sumx-pn">' + esc(p.name) + '</span>'
       + '<span class="sumx-ps">' + (p.sub ? esc(p.sub) + ' · ' : '') + '<span class="sumx-st">' + (p.has ? 'Written' : 'Empty') + '</span></span></button>';
   });
-  h += '</div><p class="hint sumx-where">' + (mode === 'inside'
+
+  var _sxPh = (_getPhases(a) || []).map(function (p) { return _normPhase((p && (p.type || p.name)) || 'Assessment'); });
+  var _sxLoose = _sumFindings(a.id).filter(function (f) { return _sxPh.indexOf(_normPhase(f.phase)) < 0; }).length;
+  h += '</div>';
+  if (_sxLoose) h += '<p class="hint sumx-loose">' + _sxLoose + ' finding' + (_sxLoose === 1 ? ' is' : 's are') + ' in no phase, so in no phase\u2019s part: give ' + (_sxLoose === 1 ? 'it its' : 'each its') + ' phase on the finding.</p>';
+  h += '<p class="hint sumx-where">' + (mode === 'inside'
     ? (last ? 'In the report: a part for each phase, under its name, then the whole engagement’s.' : 'In the report: the whole engagement’s first, then a part for each phase, under its name.')
     : 'In the report: each phase’s own, with its findings, after the whole engagement’s.')
     + (typeof canAccessPage === 'function' && canAccessPage('settings') ? ' <a href="#" onclick="event.preventDefault();closeM();S.settingsTab=\'assessments\';nav(\'settings\')">Change in Settings</a>' : '') + '</p></div>';
@@ -63954,18 +64604,116 @@ async function savePhaseSummary(aid, key) {
   } finally { _hideLoading(); }
 }
 window.savePhaseSummary = savePhaseSummary;
+function _esPhaseTally(phases, findings) {
+  var out = '', seen = 0;
+  (phases || []).forEach(function (ph, i) {
+    var nm = String((ph && (ph.name || ph.type)) || 'Assessment'), ty = String((ph && ph.type) || '');
+    var mine = (findings || []).filter(function (f) {
+      var fp = String(f.phase || '').toLowerCase();
+      return fp && (fp === nm.toLowerCase() || (ty && fp === ty.toLowerCase()));
+    });
+    seen += mine.length;
+    var c = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+    mine.forEach(function (f) { var sv = String(f.severity || 'info').toLowerCase(); if (c[sv] !== undefined) c[sv]++; });
+    var sev = ['critical', 'high', 'medium', 'low', 'info'].filter(function (k) { return c[k]; })
+      .map(function (k) { return c[k] + ' ' + (k === 'info' ? 'informational' : k); }).join(', ');
+    out += '\nPhase ' + (i + 1) + ', ' + nm + ': ' + (mine.length ? mine.length + ' finding' + (mine.length === 1 ? '' : 's') + ' (' + sev + ')' : 'no findings');
+  });
+  var rest = (findings || []).length - seen;
+  if (rest > 0) out += '\nWith no phase given: ' + rest + ' finding' + (rest === 1 ? '' : 's');
+  return out;
+}
+window._esPhaseTally = _esPhaseTally;
+var _PHS_NO_INTRO = 'The engagement\'s own part of this summary introduces the engagement: who engaged whom, what was tested and how, and its overall position. '
+  + 'Do not open with, or repeat, any of that introduction, even where your other instructions ask a summary to open with the engagement\'s context: '
+  + 'begin with this phase itself, naming what its testing covered in a clause at most, and go on to what it found. ';
 var _PHS_SAY = {
   es: 'THIS IS ONE PHASE\'S OWN EXECUTIVE SUMMARY. The engagement had more than one phase, and each has a summary of its own beside the engagement\'s. '
     + 'Write the summary of the phase named below alone, from its scope and its findings, with the engagement\'s details as its context: do not summarise the other phases or the engagement as a whole. '
-    + 'Do not give it a title or the phase\'s name as a heading: the report prints the phase\'s name above it. Where your other instructions speak of the engagement, apply them to this phase.',
+    + 'Everything it says is of this phase alone: nothing of the engagement as a whole or of the other phases, and the background notes, which are of the engagement as a whole, are context, never this phase\'s to summarise. '
+    + 'Do not give it a title or the phase\'s name as a heading: the report prints the phase\'s name above it. '
+    + _PHS_NO_INTRO + 'Where your other instructions speak of the engagement\'s testing or its findings, apply them to this phase\'s.',
   rs: 'THIS IS ONE PHASE\'S OWN RETEST SUMMARY. The engagement had more than one phase, and each has a retest summary of its own beside the engagement\'s. '
     + 'Write the retest summary of the phase named below alone, from its findings and what their retests found: do not summarise the other phases or the engagement as a whole. '
-    + 'Do not give it a title or the phase\'s name as a heading: the report prints the phase\'s name above it. Where your other instructions speak of the engagement, apply them to this phase.'
+    + 'Do not give it a title or the phase\'s name as a heading: the report prints the phase\'s name above it. '
+    + _PHS_NO_INTRO + 'Where your other instructions speak of the engagement\'s retesting or its findings, apply them to this phase\'s.'
 };
-function _phSumFindings(a, x) {
-  var t = x.ph.type || 'Assessment';
-  return (S.data.findings || []).filter(function (f) { return f.assessment_id === a.id && f.phase === t && !_findingIsDraftSafe(f); });
+function _phSumInsideSay(a, kind) {
+  var m = 'one';
+  try { m = _phSumMode(a, kind); } catch (e) { m = 'one'; }
+  if (m !== 'inside') return '';
+  return ' THIS PART IS PRINTED INSIDE THE ENGAGEMENT\'S ' + (kind === 'rs' ? 'RETEST SUMMARY' : 'EXECUTIVE SUMMARY')
+    + ', beside the engagement\'s own words, which speak of every phase: leave to them what your instructions ask for of the engagement as a whole, '
+    + 'such as positive notes or observations, an overall position or conclusion and recommendations, and write this phase\'s part without them.';
 }
+window._phSumInsideSay = _phSumInsideSay;
+function _phSumFindings(a, x) {
+  var t = _normPhase(x.ph.type || x.ph.name || 'Assessment');
+  return _sumFindings(a.id).filter(function (f) { return _normPhase(f.phase) === t; });
+}
+function _sumFindings(aid) {
+  return (S.data.findings || []).filter(function (f) { return f && f.assessment_id === aid; });
+}
+window._sumFindings = _sumFindings;
+function _sumDrafts(list) {
+  return (list || []).filter(function (f) { return _findingIsDraftSafe(f); }).length;
+}
+function _sumOthersSaid(a, kind, notKey) {
+  var parts = [];
+  var inDlg = function (sel, test) { return Array.prototype.slice.call(document.querySelectorAll('.modal-overlay ' + sel)).filter(test)[0] || null; };
+  if (notKey !== 'whole') {
+    var wid = kind === 'rs' ? 'retestSummaryEditor' : 'execSummaryEditor';
+    var wEd = inDlg('#' + wid, function () { return true; });
+    var whole = wEd ? wEd.innerHTML : String((kind === 'rs' ? a.retest_summary : a.exec_summary) || '');
+    if (_phSumHas(whole)) parts.push(['The engagement as a whole', whole]);
+  }
+  _phSumPhases(a, kind).forEach(function (y) {
+    if (y.key === notKey) return;
+    var ed = inDlg('.phs-ed[data-phs-key]', function (e) { return e.getAttribute('data-phs-key') === y.key; });
+    var t = ed ? ed.innerHTML : _phSumText(a, y);
+    if (_phSumHas(t)) parts.push([y.name, t]);
+  });
+  if (!parts.length) return '';
+  var out = '\n\nTHE OTHER PARTS OF THIS ' + (kind === 'rs' ? 'RETEST' : 'EXECUTIVE') + ' SUMMARY, AS WRITTEN (for this part to differ from, never to repeat):', room = 7000;
+  parts.forEach(function (p) {
+    if (room < 300) return;
+    var t = _aiCut(_aiEditorText(String(p[1]), '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(), Math.min(2000, room));
+    room -= t.length;
+    out += '\n\n' + p[0] + ':\n' + t;
+  });
+  return out;
+}
+function _sumAsContext(a, only) {
+  if (!a || (typeof _smEnabled === 'function' && !_smEnabled('executive_summary'))) return '';
+
+  var open = !!(S.modal && S.modal.type === 'execsummary' && S.modal.id === a.id);
+  var inDlg = function (sel, test) { return open ? (Array.prototype.slice.call(document.querySelectorAll('.modal-overlay ' + sel)).filter(test)[0] || null) : null; };
+  var parts = [], many = _phSumMode(a, 'es') !== 'one';
+  var wEd = inDlg('#execSummaryEditor', function () { return true; });
+  var whole = wEd ? wEd.innerHTML : String(a.exec_summary || '');
+  if (_phSumHas(whole)) parts.push([many ? 'The engagement as a whole' : 'The executive summary', whole]);
+  if (many) _phSumPhases(a, 'es').forEach(function (y) {
+    if (only != null && y.i !== only) return;
+    var ed = inDlg('.phs-ed[data-phs-key]', function (e) { return e.getAttribute('data-phs-key') === y.key; });
+    var t = ed ? ed.innerHTML : _phSumText(a, y);
+    if (_phSumHas(t)) parts.push([y.name + (only != null ? ' (this phase)' : ''), t]);
+  });
+  if (!parts.length) return '';
+  var out = '\n\nTHE EXECUTIVE SUMMARY, AS WRITTEN (what this is written from):', room = 6000;
+  parts.forEach(function (p) {
+    if (room < 300) return;
+    var t = _aiCut(_aiEditorText(_phSumPrint(String(p[1])), '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(), Math.min(2500, room));
+    room -= t.length;
+    out += '\n\n' + p[0] + ':\n' + t;
+  });
+  return out;
+}
+window._sumAsContext = _sumAsContext;
+var _AREA_FROM_SUM = 'WHERE THE EXECUTIVE SUMMARY IS WRITTEN, IT IS GIVEN LAST, AS IT IS WRITTEN: write this from it, with the engagement and its findings, as your instructions above ask for this section. '
+  + 'Keep to it: nothing it does not support, and nothing against it; where it and the findings differ, follow the findings. '
+  + 'Say it in words of your own: no sentence, opening or phrase of the summary repeated.';
+window._AREA_FROM_SUM = _AREA_FROM_SUM;
+var _SUM_NO_REUSE = ' THE SUMMARY\'S OTHER PARTS, AS WRITTEN, ARE GIVEN LAST: do not reuse their wording. No sentence, opening, linking phrase or closing of theirs (where one opens "The most significant ..." or says "Remaining findings were ...", use other words and another shape), and nothing they already say said again. Write this part so the summary reads as one piece by one writer, each part saying something of its own.';
 function _phSumAsk(a, kind, x) {
   var client = (S.data.clients || []).find(function (c) { return c.id === a.client_id; });
   var st = S.data.settings || {};
@@ -63988,7 +64736,9 @@ function _phSumAsk(a, kind, x) {
     if (n.open) parts.push(n.open + ' open');
     var um = head + '\nFindings in this phase: ' + findings.length + (parts.length ? ' (' + parts.join(', ') + ')' : '');
     um += '\n\nThis phase\'s findings:\n' + (findings.length ? _aiFindingLines(findings, 40000, { status: true, fields: ['retest_results', 'description'], hosts: false }) : 'None: no finding was recorded in this phase.');
-    return [um, _smPromptFor('retest_summary') + '\n\n' + _PHS_SAY.rs + '\n\n' + _AI_REPLY_CONTRACTS.summary];
+    var rsOthers = _sumOthersSaid(a, 'rs', x.key);
+    var rsFrom = _sumAsContext(a, x.i);
+    return [um + rsOthers + rsFrom, _smPromptFor('retest_summary') + '\n\n' + _PHS_SAY.rs + _phSumInsideSay(a, 'rs') + (rsOthers ? _SUM_NO_REUSE : '') + (rsFrom ? '\n\n' + _AREA_FROM_SUM : '') + '\n\n' + _AI_REPLY_CONTRACTS.summary];
   }
   var cnt = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, fixed = 0;
   findings.forEach(function (f) {
@@ -64005,14 +64755,15 @@ function _phSumAsk(a, kind, x) {
   if (psc) um2 += '\n\nScope of this phase:\n' + _aiCut(psc, 1500);
   var notes = a.notes || '';
   if (!notes) { var pr = (S.data.proposals || []).find(function (p) { return p.id === a.proposal_id || p.assessment_id === a.id; }); if (pr) notes = pr.notes || ''; }
-  if (notes) um2 += '\n\nBackground notes (internal, for context only):\n' + _aiEditorText(notes, '').substring(0, 2000);
-  um2 += _esReportSections(a);
+  if (notes) um2 += '\n\nBackground notes on the engagement as a whole (internal, for context only, not this phase\'s to summarise):\n' + _aiEditorText(notes, '').substring(0, 2000);
+
   var own = _aiFindingCustomFields().map(function (cf) { return String(cf.label).slice(0, 60); });
   if (own.length) um2 += '\n\nThe firm\'s own finding fields, given with each finding below where it has a value: ' + own.join(', ') + '. They are the tester\'s own account of each finding\'s context and risk.';
   um2 += '\n\nThis phase\'s findings, most severe first:\n' + (findings.length
     ? _aiFindingLines(findings, 48000, { cap: 4000, retest: true, fields: ['description', 'impact', 'retest_results', 'remediation'] })
     : 'None: no finding was recorded in this phase.');
-  return [um2, _smPromptFor('executive_summary') + '\n\n' + _PHS_SAY.es + '\n\n' + _AI_SUMMARY_GROUNDING + '\n\n' + _AI_REPLY_CONTRACTS.summary];
+  var esOthers = _sumOthersSaid(a, 'es', x.key);
+  return [um2 + esOthers, _smPromptFor('executive_summary') + '\n\n' + _PHS_SAY.es + _phSumInsideSay(a, 'es') + (esOthers ? _SUM_NO_REUSE : '') + '\n\n' + _AI_SUMMARY_GROUNDING + '\n\n' + _AI_REPLY_CONTRACTS.summary];
 }
 async function generatePhaseSummary(aid, key, run) {
   if (typeof _workReady === 'function' && !run && _workAnyLight([aid]) && !(await _workReady([aid]))) return;
@@ -64071,7 +64822,8 @@ async function generateEveryPhaseSummary(aid, kind, emptyOnly) {
         if (solo && btn) _genSoloSay(solo, 'Writing ' + Math.min(at, keys.length) + ' of ' + keys.length);
       }
     };
-    await Promise.all([next(), next()]);
+
+    await next();
   } finally { _genSoloDone(solo); }
   var lab = _phSumLabel(kind).toLowerCase();
   if (!run.errs.length && done === keys.length) toast((emptyOnly ? (keys.length === 1 ? 'The empty phase’s ' : 'The ' + keys.length + ' empty phases’ ') : 'Every phase’s ') + lab + ' written', 'success');
@@ -65683,30 +66435,103 @@ function _rdDrop(ev, how) {
   } catch (e) { console.warn('[report] drop', e); }
 }
 window._rdDrop = _rdDrop;
+var _RTK_V = 2;
+var _RTK_V1 = {
+  apps: ['executive_summary', 'scope', 'testing_perspective', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
+  infra: ['executive_summary', 'scope', 'source_ip', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
+  social: ['executive_summary', 'own:Campaign Overview', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'methodology'],
+  redteam: ['executive_summary', 'own:Attack Narrative', 'own:Detection and Response', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'methodology']
+};
+var _RTK_WAS = {
+  'campaign overview': ['Describe the campaign as it was run: the pretexts used, the channels (email, telephone, in person), when each part ran, and how many people engaged at each stage. Keep it factual and name no individual.']
+};
 var _RTK = [
   { id: 'apps', name: 'Web, API and Mobile Applications', types: ['Web Application', 'API', 'Mobile'],
     match: /\b(web|api|apis|mobile|apps?|applications?|ios|android|thick client)\b/i,
-    about: 'How each was tested, signed in or not, the CWE of each finding and the endpoints it affects.',
-    sections: ['executive_summary', 'scope', 'testing_perspective', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
-    fields: { category: [1, 0], cvss: [1, 1], cwe: [1, 0], attack: [0, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Endpoints'], references: [1, 0] } },
+    about: 'The application and the roles tested, the CWE of each finding and the endpoints it affects.',
+    sections: ['executive_summary', 'own:Application Overview', 'scope', 'testing_perspective', 'own:Roles and Accounts Tested', 'source_ip', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
+    own: {
+      'Application Overview': { lede: 'What the application does, who uses it and how it is built, as testing saw it.',
+        prompt: 'Describe the application as it was tested: what it does and for whom, its parts (a web front end, an API, mobile apps), the technologies and third-party services seen, and how people sign in to it. Keep to what testing observed, in two or three short paragraphs, and name no individual.' },
+      'Roles and Accounts Tested': { lede: 'The user roles testing covered, and the account it used for each.',
+        prompt: 'List each user role that was tested, what that role can do, and the test account used for it (by its role or username, never its password). Say whether testing checked that no role can reach another role’s data or functions, and name any role in scope that was not tested, and why.' }
+    },
+    fields: { category: [1, 0], cvss: [1, 1], cwe: [1, 0], attack: [0, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Endpoints'], references: [1, 0] },
+    design: { cover_title: 'APPLICATION PENETRATION TEST REPORT',
+      intro_findings_summary: 'Each finding is rated with CVSS, mapped to its CWE weakness, and names the endpoints it affects.',
+      appendix_methodology_text: 'Testing followed the OWASP Web Security Testing Guide for web applications and the OWASP Mobile Application Security Testing Guide for mobile apps, and covered the risks in the OWASP API Security Top 10 for APIs, combining manual testing with automated tools.',
+      appendix_methodology_links: 'OWASP Web Security Testing Guide|https://owasp.org/www-project-web-security-testing-guide/\nOWASP API Security Project|https://owasp.org/www-project-api-security/\nOWASP Mobile Application Security|https://mas.owasp.org/' } },
   { id: 'infra', name: 'Infrastructure, Cloud and Wireless', types: ['Internal Infrastructure', 'External Infrastructure', 'Cloud', 'Wireless'],
     match: /infrastructure|network|cloud|wireless|wi-?fi|build review|configuration review|azure|aws|gcp|active directory|firewall/i,
-    about: 'The addresses testing came from, and the hosts each finding affects.',
-    sections: ['executive_summary', 'scope', 'source_ip', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
-    fields: { category: [1, 0], cvss: [1, 1], cwe: [0, 0], attack: [0, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Hosts'], references: [1, 0] } },
+    about: 'How access was gained and widened, the networks found, and the hosts each finding affects.',
+    sections: ['executive_summary', 'own:Attack Path', 'own:Network Overview', 'scope', 'source_ip', 'severity', 'findings', 'retest_summary', 'caveats', 'evidence', 'methodology'],
+    own: {
+      'Attack Path': { lede: 'How access was gained and widened, step by step, and what it reached.',
+        prompt: 'Describe, in order, how testing gained a foothold and widened its access: each step, the finding it relied on (by its title) and what it reached. End with the highest access achieved and what it would let an attacker do. Where no path to wider access was found, say so plainly. Keep it factual.' },
+      'Network Overview': { lede: 'The networks, hosts and services testing found, and how well they are kept apart.',
+        prompt: 'Summarise what testing found on the networks in scope: each range or segment reached, roughly how many live hosts and the main services exposed on each, any cloud accounts or wireless networks assessed, and how well the segments were kept apart. Use a short table where it helps, and keep to what testing observed.' }
+    },
+    fields: { category: [1, 0], cvss: [1, 1], cwe: [0, 0], attack: [0, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Hosts'], references: [1, 0] },
+    design: { cover_title: 'INFRASTRUCTURE PENETRATION TEST REPORT',
+      intro_findings_summary: 'Each finding is rated with CVSS and names the hosts it affects.',
+      appendix_methodology_text: 'Testing followed the Penetration Testing Execution Standard (PTES) and NIST SP 800-115, from discovery and enumeration through exploitation to what an attacker could reach afterwards, combining manual testing with automated tools. Configuration was compared with the CIS Benchmarks where they apply.',
+      appendix_methodology_links: 'Penetration Testing Execution Standard|http://www.pentest-standard.org\nNIST SP 800-115|https://csrc.nist.gov/pubs/sp/800/115/final\nCIS Benchmarks|https://www.cisecurity.org/cis-benchmarks' } },
   { id: 'social', name: 'Social Engineering and Physical', types: ['Social Engineering', 'Phishing', 'Physical'],
     match: /social engineering|phishing|vishing|smishing|pretext|physical|tailgat/i,
-    about: 'An overview of the campaign, and MITRE ATT&CK in place of CVSS on each finding.',
-    sections: ['executive_summary', 'own:Campaign Overview', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'methodology'],
-    prompts: { 'Campaign Overview': 'Describe the campaign as it was run: the pretexts used, the channels (email, telephone, in person), when each part ran, and how many people engaged at each stage. Keep it factual and name no individual.' },
-    fields: { category: [1, 0], cvss: [0, 0], cwe: [0, 0], attack: [1, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Targets'], references: [1, 0] } },
+    about: 'The objectives, the campaign and its results, how staff responded, and MITRE ATT&CK on each finding.',
+    sections: ['executive_summary', 'own:Objectives', 'own:Campaign Overview', 'own:Campaign Results', 'own:Staff Response and Reporting', 'own:Reconnaissance', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'own:Clean-up', 'methodology'],
+    own: {
+      'Objectives': { lede: 'What the engagement set out to test, and whether each aim was met.',
+        prompt: 'State each objective agreed for the engagement (for example, whether staff would follow a link, enter their credentials, approve a sign-in request or let someone into a building) and say plainly whether it was met, partly met or not met.' },
+      'Campaign Overview': { lede: 'How the campaign was run: its pretexts, channels and timing, and where it came from.',
+        prompt: 'Describe the campaign as it was run: the pretexts used and why they were chosen, the channels (email, SMS, telephone, in person), when each part ran, the domains and infrastructure it came from, and anything the client allowed for it (such as allow-listing). Keep it factual and name no individual.' },
+      'Campaign Results': { lede: 'What happened at each stage of each campaign, in numbers.',
+        prompt: 'Set out the results of each campaign as a short table: the people targeted, messages delivered and opened, links followed, details or credentials entered, sign-in requests approved where there were any, replies, and reports to the security team, each with its share of those targeted. Then give the result of each campaign in a sentence. Never name a person: refer to people by role or by an anonymous identifier.' },
+      'Staff Response and Reporting': { lede: 'How staff and the security team responded, and how quickly.',
+        prompt: 'Describe how staff and the security team responded: when the first report came and how many people reported it, whether reports reached the right people, what the security team did and how long it took, and any warnings colleagues passed to each other. Note where behaviour, culture or policy helped or hindered. Name no individual.' },
+      'Reconnaissance': { lede: 'What public sources revealed before the campaign began.',
+        prompt: 'Summarise the reconnaissance done before the campaign: what public sources revealed about the organisation and its staff, the format of its email addresses, the domains and mail gateway found, and lookalike or expired domains that could be used against it. Give counts and sources rather than personal details, and list no individual’s address.' },
+      'Clean-up': { lede: 'What was set up for the engagement, and how it was taken down.',
+        prompt: 'List what was set up for the engagement (domains, landing pages, mailboxes, accounts, devices) and confirm when each was taken down, how any details collected were kept and destroyed, and anything the client needs to remove or reset themselves.' }
+    },
+    fields: { category: [1, 0], cvss: [0, 0], cwe: [0, 0], attack: [1, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Targets'], references: [1, 0] },
+    ownFields: [{ label: 'Channel', type: 'select', options: 'Email, SMS, Telephone, In person', after: 'attack',
+      prompt: 'Choose the channel this finding concerns: the way the people or the organisation were approached when it was found.' }],
+    design: { cover_title: 'SOCIAL ENGINEERING ASSESSMENT REPORT', show_radar_chart: false, appendix_dos: false,
+      intro_findings_summary: 'Each finding is a weakness the campaign showed in people, process or technology, with the MITRE ATT&CK technique it relates to.',
+      appendix_methodology_text: 'The engagement was run as a real attacker would run it, within the scope and rules the client agreed: reconnaissance from public sources, pretexts built on what it found, then each campaign sent and its results measured. Techniques are described with MITRE ATT&CK, such as Phishing (T1566).',
+      appendix_methodology_links: 'MITRE ATT&CK: Phishing (T1566)|https://attack.mitre.org/techniques/T1566/\nNCSC: Phishing attacks, defending your organisation|https://www.ncsc.gov.uk/guidance/phishing' },
+    prompts: {
+      's:executive_summary': 'You are a senior social engineering consultant writing the executive summary of a social engineering assessment report. It is read by directors and managers who may not be technical, and it must remain accurate for the security team.\n\nWrite in British English, in the past tense and mainly the passive voice, in a factual, measured and professional tone. Use "it is recommended that" for recommendations. Avoid emotive language, hyperbole and filler, and do not refer to screenshots, figures or evidence images. Never name or single out an individual: refer to people by role or by an anonymous identifier, and treat what happened as a measure of the organisation’s defences, not of its people.\n\nStructure the summary as follows.\n1. An opening paragraph, without a heading: who carried out the assessment, for whom and when, what it set out to test and the channels used.\n2. A section headed Results: what happened at each stage (messages delivered and opened, links followed, details entered, reports to the security team), with numbers and shares where they are supplied, and whether each objective was met.\n3. A section for each finding, the most severe first: what it showed about people, process or technology, and the risk it presents.\n4. A section headed Recommendations: one paragraph setting out what the organisation should prioritise, across technical controls, process and awareness, drawn from the remediation guidance supplied.\n\nUse only the information supplied, and do not invent figures, people, dates or results. Any background notes are for context: do not quote them or repeat internal remarks.',
+      'f:remediation': 'You are a senior social engineering consultant writing the remediation guidance for a finding in a client’s social engineering assessment report.\n\nGive specific, actionable steps that address the root cause across technical controls, process and awareness, as the finding needs: for example mail filtering and domain protection (SPF, DKIM and DMARC), phishing-resistant multi-factor authentication, a quick way for staff to report a suspicious message and a response to each report, and awareness that builds on what this campaign showed. Put the most important step first, and say how the fix can be confirmed.\n\nWrite in British English, clearly and directly. Never blame or name individuals, and do not invent products, settings or figures that the material does not support.'
+    } },
   { id: 'redteam', name: 'Red Team', types: ['Red Team'],
     match: /red ?team|adversary (simulation|emulation)|purple team|assumed breach/i,
-    about: 'The attack as it unfolded and what was detected, and MITRE ATT&CK in place of CVSS on each finding.',
-    sections: ['executive_summary', 'own:Attack Narrative', 'own:Detection and Response', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'methodology'],
-    prompts: { 'Attack Narrative': 'Tell the engagement in order: its objectives, how initial access was gained, each step taken towards the objectives and the techniques used, and where it ended. Keep it factual and chronological.',
-      'Detection and Response': 'Say which of the activity the client’s defenders detected, when and how they responded, and which went unnoticed, with the time between activity and detection where it is known.' },
-    fields: { category: [1, 0], cvss: [0, 0], cwe: [0, 0], attack: [1, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Systems'], references: [1, 0] } }
+    about: 'The objectives and how far each was reached, the attack in order with its timeline, and what was detected.',
+    sections: ['executive_summary', 'own:Objectives and Outcomes', 'own:Attack Narrative', 'own:Timeline of Activity', 'own:Detection and Response', 'own:MITRE ATT&CK Coverage', 'scope', 'severity', 'findings', 'caveats', 'evidence', 'methodology'],
+    own: {
+      'Objectives and Outcomes': { lede: 'The objectives agreed for the engagement, and how far each was reached.',
+        prompt: 'List each objective agreed for the engagement and say whether it was achieved, partly achieved or not achieved, with the access reached for each, in a short table. Then say in a sentence what reaching them would mean for the business.' },
+      'Attack Narrative': { lede: 'The engagement told in order, from initial access to where it ended.',
+        prompt: 'Tell the engagement in order: its objectives, how initial access was gained, each step taken towards the objectives and the techniques used, and where it ended. Keep it factual and chronological.' },
+      'Timeline of Activity': { lede: 'The key actions with their dates and times, for the defenders to match against their logs.',
+        prompt: 'Set out the key actions of the engagement as a table in time order: the date and time (with its time zone), what was done, the system it touched and the MITRE ATT&CK technique. Include initial access, each change in access, each objective reached and when testing ended.' },
+      'Detection and Response': { lede: 'What the defenders saw, when they saw it, and what they did.',
+        prompt: 'Say which of the activity the client’s defenders detected, when and how they responded, and which went unnoticed, with the time between activity and detection where it is known.' },
+      'MITRE ATT&CK Coverage': { lede: 'The techniques used, by tactic, and whether each was blocked, detected or unnoticed.',
+        prompt: 'Summarise the MITRE ATT&CK techniques used, grouped by tactic, in a table: each technique with its ID, where it was used, and whether it was blocked, detected or went unnoticed.' }
+    },
+    fields: { category: [1, 0], cvss: [0, 0], cwe: [0, 0], attack: [1, 0], description: [1, 1], remediation: [1, 1], evidence: [1, 1], affected_assets: [1, 1, 'Affected Systems'], references: [1, 0] },
+    ownFields: [{ label: 'Detection', type: 'select', options: 'Blocked, Detected, Not detected', after: 'attack',
+      prompt: 'Choose how the client’s defences met the activity behind this finding, from what the description and evidence show: Blocked where it was stopped, Detected where it was seen but not stopped, and Not detected where nothing noticed it.' }],
+    design: { cover_title: 'RED TEAM ENGAGEMENT REPORT', heading_scope: 'Scope and Rules of Engagement', show_radar_chart: false, appendix_dos: false,
+      intro_findings_summary: 'Each finding is a weakness the engagement relied on or found, with its MITRE ATT&CK technique and whether it was detected.',
+      appendix_methodology_text: 'The engagement emulated a realistic threat to the objectives agreed, following a threat-led approach of the kind TIBER-EU describes: reconnaissance, initial access, then moving towards each objective while avoiding detection. Each technique is described with MITRE ATT&CK.',
+      appendix_methodology_links: 'MITRE ATT&CK|https://attack.mitre.org/\nTIBER-EU|https://www.ecb.europa.eu/paym/cyber-resilience/tiber-eu/' },
+    prompts: {
+      's:executive_summary': 'You are a senior red team consultant writing the executive summary of a red team engagement report. It is read by directors and managers who may not be technical, and it must remain accurate for the client’s defenders.\n\nWrite in British English, in the past tense and mainly the passive voice, in a factual, measured and professional tone. Use "it is recommended that" for recommendations. Avoid emotive language, hyperbole and filler, and do not refer to screenshots, figures or evidence images.\n\nStructure the summary as follows.\n1. An opening paragraph, without a heading: who carried out the engagement, for whom and when, the threat it emulated and the objectives agreed.\n2. A section headed Outcome: how far each objective was reached and how, from initial access to the highest access achieved, in a few sentences.\n3. A section headed Detection and Response: what the defenders detected, when, and how they responded, and what went unnoticed.\n4. A section headed Recommendations: one paragraph setting out what the organisation should prioritise to prevent and to detect the activity, in order of risk, drawn from the remediation guidance supplied.\n\nUse only the information supplied, and do not invent techniques, systems, times or results. Any background notes are for context: do not quote them or repeat internal remarks.',
+      'f:remediation': 'You are a senior red team consultant writing the remediation guidance for a finding in a client’s red team engagement report.\n\nGive specific, actionable steps in two parts where the finding allows: what would prevent the technique, and what would detect it (the log source, the behaviour to alert on and how quickly a response should follow). Put the most important step first, tailor it to the systems and techniques the description and evidence show, and say how the fix or the detection can be confirmed.\n\nWrite in British English, clearly and directly, and do not invent products, versions, settings or log sources that the material does not support.'
+    } }
 ];
 var _RTK_REPORT = ['executive_summary', 'scope', 'testing_perspective', 'source_ip', 'caveats', 'retest_summary', 'severity', 'findings', 'evidence', 'artifacts', 'methodology'];
 var _RTK_FIELDS = ['category', 'cvss', 'cwe', 'attack', 'description', 'remediation', 'evidence', 'affected_assets', 'references'];
@@ -65777,32 +66602,68 @@ function _rtkB64(buf) {
 }
 function _rtkFileName(name) { return (String(name || 'Report').replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim() || 'Report'); }
 async function _rtkOwnSections(k) {
-  var ids = {}, add = [], cat = _rtkCat('summary_fields');
+  var ids = {}, add = [], bring = {}, cat = _rtkCat('summary_fields'), own = k.own || {};
   (k.sections || []).forEach(function (s) {
     if (s.indexOf('own:') !== 0) return;
-    var label = s.slice(4);
+    var label = s.slice(4), o = own[label] || {};
     var have = cat.custom.filter(function (c) { return c && c.id && !_smPresetOf(c.id) && _rtkLc(c.label) === _rtkLc(label); })[0];
-    if (have) { ids[label] = have.id; return; }
+    if (have) {
+      ids[label] = have.id;
+      var pr = _rtPromptNorm(have.ai_prompt), now = _rtPromptNorm(o.prompt);
+      var pentals = !!have.pental_kind || (!!now && pr === now) || (_RTK_WAS[_rtkLc(label)] || []).some(function (w) { return _rtPromptNorm(w) === pr; });
+      if (pentals && (pr !== now || (o.lede && have.lede !== o.lede) || !have.pental_kind)) bring[have.id] = o;
+      return;
+    }
     var id = 'cs_' + _rtNewId().slice(3, 9);
     ids[label] = id;
-    var cs = { id: id, label: label, enabled: false, in_report: true, client_default: true };
-    var pr = (k.prompts || {})[label];
-    if (pr) cs.ai_prompt = pr;
+    var cs = { id: id, label: label, enabled: false, in_report: true, client_default: true, pental_kind: k.id };
+    if (o.prompt) cs.ai_prompt = o.prompt;
+    if (o.lede) cs.lede = o.lede;
     add.push(cs);
   });
-  if (add.length) {
+  if (add.length || Object.keys(bring).length) {
     var r = await _setPutIn('summary_fields', function (v) {
       if (!Array.isArray(v.custom)) v.custom = [];
       add.forEach(function (cs) {
         if (!v.custom.some(function (c) { return c && c.id === cs.id; })) v.custom.push(cs);
         if (Array.isArray(v.order) && v.order.length && v.order.indexOf(cs.id) < 0) v.order.push(cs.id);
       });
+      v.custom.forEach(function (c) {
+        var o = c && bring[c.id];
+        if (!o) return;
+        if (o.prompt) c.ai_prompt = o.prompt;
+        if (o.lede) c.lede = o.lede;
+        if (!c.pental_kind) c.pental_kind = k.id;
+      });
     });
     if (!r || !r.ok) return null;
   }
   return ids;
 }
-function _rtkApply(t, k, ownIds) {
+async function _rtkOwnFields(k) {
+  var ids = {}, add = [], cat = _rtkCat('finding_fields');
+  (k.ownFields || []).forEach(function (f) {
+    var have = cat.custom.filter(function (c) { return c && c.id && _rtkLc(c.label) === _rtkLc(f.label); })[0];
+    if (have) { ids[f.label] = have.id; return; }
+    var id = 'cf_' + _rtNewId().slice(3, 9);
+    ids[f.label] = id;
+    var def = { id: id, label: f.label, type: f.type || 'text', enabled: false, required: false, reusable: false, ai_prompt: f.prompt || '', pental_kind: k.id };
+    if (f.options) def.options = f.options;
+    add.push(def);
+  });
+  if (add.length) {
+    var r = await _setPutIn('finding_fields', function (v) {
+      if (!Array.isArray(v.custom)) v.custom = [];
+      add.forEach(function (def) {
+        if (!v.custom.some(function (c) { return c && c.id === def.id; })) v.custom.push(def);
+        if (Array.isArray(v.order) && v.order.length && v.order.indexOf('custom_' + def.id) < 0) v.order.push('custom_' + def.id);
+      });
+    });
+    if (!r || !r.ok) return null;
+  }
+  return ids;
+}
+function _rtkApply(t, k, ownIds, fieldIds) {
   var sc = t.sections, ff = t.findings;
   sc.fields = (sc.fields && typeof sc.fields === 'object') ? sc.fields : {};
   sc.custom = (sc.custom && typeof sc.custom === 'object' && !Array.isArray(sc.custom)) ? sc.custom : {};
@@ -65826,6 +66687,61 @@ function _rtkApply(t, k, ownIds) {
     e.label = v[2] || '';
     if (e.enabled) delete e.in_report;
   });
+  _rtkFieldsOn(t, k, fieldIds, true);
+  t.design = Object.assign(_rtkObj(t.design), _coCopy(k.design || {}));
+  var pr = _rtkObj(t.prompts);
+  Object.keys(k.prompts || {}).forEach(function (pk) { pr[pk] = k.prompts[pk]; });
+  if (Object.keys(pr).length) t.prompts = pr;
+  t.pental_v = _RTK_V;
+  return t;
+}
+function _rtkObj(o) { return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+function _rtkFieldsOn(t, k, fieldIds, all) {
+  var ff = t.findings = _rtkObj(t.findings);
+  ff.custom = _rtkObj(ff.custom);
+  var order = Array.isArray(ff.order) && ff.order.length ? ff.order.slice() : _rtWith('', function () { return _ffOrder().slice(); });
+  (k.ownFields || []).forEach(function (f) {
+    var id = (fieldIds || {})[f.label];
+    if (!id) return;
+    var had = ff.custom[id];
+    if (!all && had && had.enabled !== false) return;
+    ff.custom[id] = { enabled: true, required: !!f.req, label: (had && typeof had.label === 'string') ? had.label : '' };
+    var key = 'custom_' + id, at = order.indexOf(key);
+    if (at >= 0) order.splice(at, 1);
+    var after = order.indexOf(f.after);
+    order.splice(after >= 0 ? after + 1 : order.length, 0, key);
+  });
+  ff.order = order;
+}
+function _rtkBring(t, k, ownIds, fieldIds) {
+  var sc = t.sections = _rtkObj(t.sections);
+  sc.fields = _rtkObj(sc.fields);
+  sc.custom = _rtkObj(sc.custom);
+  var was = _RTK_V1[k.id] || [];
+  var res = function (x) { return x.indexOf('own:') === 0 ? (ownIds || {})[x.slice(4)] : x; };
+  var order = Array.isArray(sc.order) && sc.order.length ? sc.order.slice() : _rtWith('', function () { return _smOrder().slice(); });
+  (k.sections || []).forEach(function (x, i) {
+    if (was.indexOf(x) >= 0) return;
+    var key = res(x);
+    if (!key) return;
+    if (x.indexOf('own:') === 0) sc.custom[key] = { enabled: true, in_report: true, label: '' };
+    else if (_smPresetOf(key)) sc.custom[key] = Object.assign(sc.custom[key] || { label: '' }, { enabled: true, in_report: true });
+    else { var e = sc.fields[key] || (sc.fields[key] = { label: '' }); e.enabled = true; e.in_report = true; }
+    var at = order.indexOf(key);
+    if (at >= 0) order.splice(at, 1);
+    var prev = -1;
+    for (var j = i - 1; j >= 0 && prev < 0; j--) { var pk = res(k.sections[j]); if (pk) prev = order.indexOf(pk); }
+    order.splice(prev >= 0 ? prev + 1 : order.length, 0, key);
+  });
+  sc.order = order;
+  _rtkFieldsOn(t, k, fieldIds, false);
+  var d = _rtkObj(t.design);
+  Object.keys(k.design || {}).forEach(function (key) { if (!(key in d)) d[key] = _coCopy(k.design[key]); });
+  if (Object.keys(d).length) t.design = d;
+  var pr = _rtkObj(t.prompts);
+  Object.keys(k.prompts || {}).forEach(function (pk) { if (!(typeof pr[pk] === 'string' && pr[pk].trim())) pr[pk] = k.prompts[pk]; });
+  if (Object.keys(pr).length) t.prompts = pr;
+  t.pental_v = _RTK_V;
   return t;
 }
 function _rtkStarterBlob(tid) {
@@ -65842,13 +66758,27 @@ function _rtkStarterBlob(tid) {
   } finally { _docxStyles = prev; }
 }
 window._rtkStarterBlob = _rtkStarterBlob;
-async function _rtkStarterSave(tid, name) {
+async function _rtkStarterSave(tid, name, was) {
   await _loadDocxLibs();
   await _ensurePdfTemplates();
   var blob = _rtkStarterBlob(tid);
   var buf = await blob.arrayBuffer();
+  var kid = (_rtById(tid) || {}).pental || '';
+  if (was && was.id) {
+    var again = Object.assign({}, was, { data: _rtkB64(buf), uploaded_at: new Date().toISOString(), size: buf.byteLength });
+    if (kid) { again.pental = kid; again.pental_v = _RTK_V; }
+    delete again.storage_path;
+    var old = was.storage_path || '';
+    if ((await _saveDocxTemplateData('report', again, { rev: Date.now().toString(36), noDefault: true })) === false) return null;
+    if (old && !_tplUsesPath((S.data.settings || {}).pdf_templates, old)) {
+      try { await supabaseClient.storage.from('templates').remove([old]); } catch (e) { console.warn('[report kinds] the old copy stays in storage', e); }
+      if (window._docxTplCache) delete window._docxTplCache[old];
+    }
+    return again.id;
+  }
   var fn = _rtkFileName(name) + '.docx';
   var meta = { name: String(name || 'Report').trim().slice(0, 80), data: _rtkB64(buf), filename: fn, uploaded_at: new Date().toISOString(), size: buf.byteLength, of: tid };
+  if (kid) { meta.pental = kid; meta.pental_v = _RTK_V; }
   if ((await _saveDocxTemplateData('report', meta, { noDefault: true })) === false || !meta.id) return null;
   var ok = await _rtPut(function (v) {
     var t0 = v.list.filter(function (z) { return z && z.id === tid; })[0];
@@ -65869,9 +66799,11 @@ async function _rtkAdd(kid) {
   try {
     var ownIds = await _rtkOwnSections(k);
     if (!ownIds) { _settingsSaveFailed('summary_fields'); return; }
+    var fieldIds = await _rtkOwnFields(k);
+    if (!fieldIds) { _settingsSaveFailed('finding_fields'); return; }
     var snap = _rtSnapshotDefault();
     t = { id: _rtNewId(), name: _rdFreeName(k.name), findings: snap.findings, sections: snap.sections, docs: {}, severity: {}, brand: {}, kinds: _rtkTypesFor(kid), pental: kid };
-    _rtkApply(t, k, ownIds);
+    _rtkApply(t, k, ownIds, fieldIds);
     if (!(await _rtPut(function (v) { moved = _rtkClaim(v, t.id, t.kinds); v.list.push(t); }))) return;
     try { fileOk = !!(await _rtkStarterSave(t.id, t.name)); } catch (e) { console.warn('[report kinds] its Word file could not be made', e); }
   } finally { _hideLoading(); }
@@ -65886,8 +66818,71 @@ async function _rtkAdd(kid) {
   setTimeout(function () { if (S._rdLit === t.id) { S._rdLit = null; var el = document.getElementById('rp_base_' + t.id); if (el) el.classList.remove('is-new'); } }, 2600);
 }
 window._rtkAdd = _rtkAdd;
+var _rtkUpBusy = false, _rtkUpTried = '';
+function _rtkStale() {
+  return _rtList().filter(function (t) { return t && t.pental && _rtkById(t.pental) && (Number(t.pental_v) || 1) < _RTK_V; });
+}
+function _rtkIsStarter(t) {
+  var id = t && t.docs && t.docs.report;
+  var f = id ? (_listDocxTemplates('report').filter(function (x) { return x && x.id === id; })[0] || null) : null;
+  if (!f || f.of !== t.id) return null;
+  if (f.pental) return f.pental === t.pental ? f : null;
+  var k = _rtkById(t.pental), path = String(f.storage_path || '');
+  var never = path === f.id + '.docx' || path.slice(-(f.id.length + 6)) === '/' + f.id + '.docx';
+  return (k && never && f.filename === _rtkFileName(f.name) + '.docx' && _rtkLc(f.name).indexOf(_rtkLc(k.name)) === 0) ? f : null;
+}
+async function _rtkUpgrade() {
+  if (_rtkUpBusy || !canManage() || !_rtSettingsOn() || !_rtHasDb()) return;
+  var stale = _rtkStale();
+  if (!stale.length) return;
+  _rtkUpBusy = true;
+  var done = [], remade = [], kept = [];
+  try {
+    for (var i = 0; i < stale.length; i++) {
+      var t0 = stale[i], k = _rtkById(t0.pental);
+      var ownIds = await _rtkOwnSections(k);
+      if (!ownIds) return;
+      var fieldIds = await _rtkOwnFields(k);
+      if (!fieldIds) return;
+      var starter = _rtkIsStarter(t0);
+      var r = await _setPutIn('report_templates', function (v) {
+        if (!Array.isArray(v.list)) return false;
+        var t = v.list.filter(function (z) { return z && z.id === t0.id; })[0];
+        if (!t || (Number(t.pental_v) || 1) >= _RTK_V) return false;
+        v.v = 1;
+        _rtkBring(t, k, ownIds, fieldIds);
+      });
+      if (!r || !r.ok) return;
+      if (r.nothing) continue;
+      try { await _smPresetsKeep(r.value); } catch (e) {}
+      var nm = t0.name.trim();
+      done.push(nm);
+      if (starter) {
+        try { if (await _rtkStarterSave(t0.id, t0.name, starter)) remade.push(nm); } catch (e) { console.warn('[report kinds] its Word file could not be made again', e); }
+      } else if (t0.docs && t0.docs.report) kept.push(nm);
+    }
+  } finally {
+    _rtkUpBusy = false;
+    if (done.length) {
+      var list = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+      var said = list(done) + (done.length === 1 ? ' is brought up to date with Pental’s template: its' : ' are brought up to date with Pental’s templates: their')
+        + ' new sections, finding fields and wording';
+      if (remade.length) said += '; ' + (remade.length === 1 ? 'the Word file of ' : 'the Word files of ') + list(remade) + ' made again';
+      if (kept.length) said += '; ' + (kept.length === 1 ? 'your own Word file kept for ' : 'your own Word files kept for ') + list(kept);
+      toast(said + '.', 'success', 10000);
+      render();
+    }
+  }
+}
+window._rtkUpgrade = _rtkUpgrade;
 function _rtkHtml() {
   if (!canManage() || !_rtSettingsOn() || !_rtHasDb()) return '';
+
+  var _stale = _rtkStale();
+  if (_stale.length && _rtkUpTried !== _stale.map(function (t) { return t.id; }).join(',')) {
+    _rtkUpTried = _stale.map(function (t) { return t.id; }).join(',');
+    setTimeout(function () { _rtkUpgrade(); }, 0);
+  }
   var had = {};
   _rtList().forEach(function (t) { if (t.pental && !had[t.pental]) had[t.pental] = t; });
   var h = '<div class="rtk" id="rtk_list"><div class="rtk-head"><strong>Pental’s templates</strong>'
@@ -65960,6 +66955,7 @@ function _rtExportOf(tid) {
     made_with: (typeof PENTAL_BUILD === 'string' ? PENTAL_BUILD.split(' ')[0] : ''),
     kinds: Array.isArray(d.kinds) ? d.kinds.slice(0, 40) : [], pental: d.pental || '',
     findings: d.findings || {}, sections: d.sections || {}, severity: d.severity || {}, prompts: d.prompts || {},
+    design: _rtkObj(d.design), pental_v: Number(d.pental_v) || (d.pental ? 1 : 0),
     custom: { fields: [], sections: [] }, word: null, versions: [], docs: {} };
   _rtkCat('finding_fields').custom.forEach(function (c) { if (c && c.id && on(fc, c.id, c)) out.custom.fields.push(_rtCopy(c)); });
   _rtkCat('summary_fields').custom.forEach(function (c) { if (c && c.id && !_smPresetOf(c.id) && on(sc, c.id, c)) out.custom.sections.push(_rtCopy(c)); });
@@ -66078,7 +67074,13 @@ function _rtImportSetup(o, plan, name) {
     severity: (o.severity && typeof o.severity === 'object') ? _rtCopy(o.severity) : {},
     kinds: Array.isArray(o.kinds) ? o.kinds.filter(function (k) { return typeof k === 'string' && k.trim(); }).slice(0, 40) : [] };
   if (s.phases && typeof s.phases === 'object') t.sections.phases = _rtCopy(s.phases);
-  if (o.pental && _rtkById(o.pental)) t.pental = o.pental;
+  if (o.pental && _rtkById(o.pental)) {
+    t.pental = o.pental;
+
+    t.pental_v = Math.min(Math.max(Number(o.pental_v) || 1, 1), _RTK_V);
+  }
+
+  if (o.design && typeof o.design === 'object' && !Array.isArray(o.design)) t.design = _rtCopy(o.design);
 
   if (o.prompts && typeof o.prompts === 'object') {
     var pr = {};
@@ -68811,7 +69813,7 @@ function _esWithByPhase(text) {
 }
 window._esLegacyByPhase = _esLegacyByPhase;
 window._esWithByPhase = _esWithByPhase;
-window._AI_SUMMARY_GROUNDING = "WHAT THE SUMMARY RESTS ON. Each finding is given with its description, its impact where it has one, and the firm's own fields under the firm's own names, such as a business risk, a likelihood or an affected service. Those fields are the tester's own account of the finding and its context: take the risk and the context of each finding from them and from its description, and where they say something, say it as they do rather than in general terms. Do not assume anything that the findings, their fields and the engagement details do not state: not what the organisation does, holds or is obliged to do, not who its users are or what other systems it has, not that an issue was exploited, and no consequence such as financial loss, reputational damage, a data breach or a regulatory penalty that no finding gives. Where nothing supplied says what an issue would mean for the organisation, say what it allows, in the terms the finding uses. Be specific: refer to each finding by its title, and give the hosts, applications, URLs, accounts, versions, figures and dates that the findings give rather than speaking of them in general terms, but never a password, key or other secret. Where a finding was retested, the result, the day it was recorded and the tester's retest notes are given with it: say what the retest found and when, as they say it, and take the finding's state after its latest retest as its state now. A finding with a retest requested and no result yet has not been retested, so do not say that it has. Any retest summary or other section of the report given is the firm's own account: draw on it where it bears on the findings or the engagement, without repeating it at length, and where it differs from the findings, follow the findings. Where your other instructions ask for something that nothing supplied supports, leave it out rather than supplying it.";
+window._AI_SUMMARY_GROUNDING = "WHAT THE SUMMARY RESTS ON. Each finding is given with its description, its impact where it has one, and the firm's own fields under the firm's own names, such as a business risk, a likelihood or an affected service. Those fields are the tester's own account of the finding and its context: take the risk and the context of each finding from them and from its description, and where they say something, say it as they do rather than in general terms. Do not assume anything that the findings, their fields and the engagement details do not state: not what the organisation does, holds or is obliged to do, not who its users are or what other systems it has, not that an issue was exploited, and no consequence such as financial loss, reputational damage, a data breach or a regulatory penalty that no finding gives. Where nothing supplied says what an issue would mean for the organisation, say what it allows, in the terms the finding uses. Be specific: refer to each finding by its title, and give the hosts, applications, URLs, accounts, versions, figures and dates that the findings give rather than speaking of them in general terms, but never a password, key or other secret. Where a finding was retested, the result, the day it was recorded and the tester's retest notes are given with it: say what the retest found and when, as they say it, and take the finding's state after its latest retest as its state now. A finding with a retest requested and no result yet has not been retested, so do not say that it has. Any retest summary or other section of the report given is the firm's own account: draw on it where it bears on the findings or the engagement, without repeating it at length, and where it differs from the findings, follow the findings. Where your other instructions ask for something that nothing supplied supports, leave it out rather than supplying it. Where the engagement had more than one phase, whatever the engagement's summary says of the engagement as a whole, such as its opening, an overall position, positive notes or observations, a conclusion or recommendations, it says of every phase, from each phase's own findings, and not only of the phase written about last.";
 var _FSI_LAY_CONTRACT = "Reply with ONLY a JSON object of this shape: {\"columns\":[\"<a column's heading>\"],\"rows\":[{\"output\":<the number of the host and port the row is for>,\"cells\":[\"<the value>\"]}]}, each row with one value for each column, in the columns' order, and an empty string where its output gives none. No other text and no code fence.";
 window._AI_REPLY_CONTRACTS = {
   "html": "Reply with the content only, as HTML: <p> for paragraphs, <ul> or <ol> with <li> for lists, <strong> for emphasis, <code> for short inline terms and <pre><code> for requests, responses, commands, code or any other multi-line text. No headings, no markdown, no inline styles or colours, and no preamble. Never name a screenshot or figure by a number, since the report numbers them in its own order: say the screenshot in the evidence, or what it shows.",
@@ -68821,7 +69823,7 @@ window._AI_REPLY_CONTRACTS = {
   "category": "Reply with ONLY a JSON object of this shape: {\"category\":\"<one name from the list, exactly as written there>\"}. No other text and no code fence.",
   "references": "Reply with ONLY a JSON array of three to six URL strings. No other text and no code fence.",
   "affected_assets": "Reply with ONLY a JSON array of strings, one per affected asset, or an empty array if the material shows none. No other text and no code fence.",
-  "evidence": "Reply with ONLY a JSON object of this shape: {\"figures\":[{\"figure\":<the screenshot's number>,\"above\":\"<the sentence that goes above the screenshot>\",\"caption\":\"<the caption that goes beneath it>\"}],\"blocks\":[{\"block\":<the block's number>,\"above\":\"<the sentence that goes above the block>\"}],\"notes\":[{\"note\":<the note's number>,\"text\":\"<the note, rewritten>\",\"left_out\":[\"<each part of the note left out, word for word as the tester wrote it>\"]}]}, with one entry for each screenshot and each block asked about, in the order they are numbered, an entry for each note rewritten, and an empty list for any where there is none. A note all of which is left out is given with an empty text and all of it under left_out. Plain text throughout, with no markdown and no HTML, except that a note keeps any `code`, **bold**, *emphasis* and [link](address) marks it was given; and never a screenshot's or a block's number in a sentence or a caption: say the screenshot below, the request below, or what it shows, since the report numbers the screenshots itself. No other text and no code fence.",
+  "evidence": "Reply with ONLY a JSON object of this shape: {\"figures\":[{\"figure\":<the screenshot's number>,\"above\":\"<the sentence that goes above the screenshot>\",\"caption\":\"<the caption that goes beneath it>\"}],\"blocks\":[{\"block\":<the block's number>,\"above\":\"<the sentence that goes above the block>\"}],\"notes\":[{\"note\":<the note's number>,\"text\":\"<the note, rewritten, where it is words alone>\",\"parts\":[{\"text\":\"<a sentence or more>\"},{\"code\":\"<lines of code, a command, a request, a response or a tool's output, exactly as written, a line break between lines>\"},{\"table\":{\"columns\":[\"<a heading>\"],\"rows\":[[\"<a cell>\"]]}}],\"left_out\":[\"<each part of the note left out, word for word as the tester wrote it>\"]}]}, with one entry for each screenshot and each block asked about, in the order they are numbered, an entry for each note rewritten, and an empty list for any where there is none. A note is given as text where it is words alone, and as parts, in the order they read, where it holds code, output or a list: each code part with the text part before it that says what it is and shows, each table part under the text part that says what it lists. A note all of which is left out is given with an empty text and all of it under left_out. Plain text throughout, with no markdown and no HTML, except that a note keeps any `code`, **bold**, *emphasis* and [link](address) marks it was given; and never a screenshot's or a block's number in a sentence or a caption: say the screenshot below, the request below, or what it shows, since the report numbers the screenshots itself. No other text and no code fence.",
 
   "retest_explain": "Reply with ONLY a JSON object of this shape: {\"figures\":[{\"figure\":<the screenshot's number>,\"above\":\"<the sentence that goes above the screenshot>\",\"caption\":\"<the caption that goes beneath it>\"}],\"blocks\":[{\"block\":<the block's number>,\"above\":\"<the sentence that goes above the block>\"}],\"notes\":[{\"note\":<the note's number>,\"text\":\"<the note, rewritten>\",\"table\":{\"columns\":[\"<a heading>\"],\"rows\":[[\"<a cell>\"]]},\"left_out\":[\"<each part of the note left out, word for word as the tester wrote it>\"]}]}, with one entry for each screenshot and each block asked about, in the order they are numbered, an entry for each note rewritten, and an empty list for any where there is none. A note all of which is left out is given with an empty text and all of it under left_out. A note that lists things that were checked again, such as components and their versions, hosts, ports, endpoints, parameters or accounts, is given as a table: a row for each thing, with columns for the thing, what the original test found of it where the finding's evidence or description says (an empty cell where they do not), what this retest found, and whether it is now Remediated, Partially Remediated or Not Remediated, judged from the two; its text is then the one sentence that goes above the table, and each name and value in the note stands in the table, its text, or under left_out (a heading the note groups things under may be a column of its own). Any other note has no table. Plain text throughout, the table's cells too, with no markdown and no HTML, except that a note keeps any `code`, **bold**, *emphasis* and [link](address) marks it was given; and never a screenshot's or a block's number in a sentence or a caption: say the screenshot below, the request below, or what it shows, since the report numbers the screenshots itself. No other text and no code fence.",
   "plain": "Respond with ONLY the value, no other text.",
@@ -68962,7 +69964,7 @@ function _testingIpsCardHtml() {
 window._testingIpsCardHtml = _testingIpsCardHtml;
 function _rdSettingsHtml() {
   var s = (S.data && S.data.settings) || {};
-  return _rdDocsCardHtml() + _rdEveryHtml(s);
+  return _rdDocsCardHtml() + _rdEveryHtml(s) + _rdClientsHtml();
 }
 window._rdSettingsHtml = _rdSettingsHtml;
 function _rtSettingsOn() {
@@ -70778,6 +71780,7 @@ async function saveFinding(id, aid, _opts) {
       if (!_co.ok) { _coSaid('findings', id, _co); return; }
       if (!_co.wrote.length) {
 
+        try { S._findingSavedAt = { id: id, at: Date.now() }; } catch (e) {}
         if (_stay && _mStayDone({ req: _stayReq, draft: !!data.is_draft, why: _stayWhy })) return;
         toast(_co.dropped.length ? 'Already up to date' : 'No changes to save', 'info');
         closeM();
@@ -70921,6 +71924,7 @@ async function saveFinding(id, aid, _opts) {
       }
     }
 
+    try { S._findingSavedAt = { id: id || (savedData && savedData.id) || null, at: Date.now() }; } catch (e) {}
     var _mm = S.modal;
     if (_stay && _mStayDone({ req: _stayReq, isNew: !id, id: savedData && savedData.id,
         draft: !!data.is_draft, why: _stayWhy,
@@ -71872,15 +72876,25 @@ function _edCaretEl() {
   } catch (e) { return null; }
 }
 window._edCaretEl = _edCaretEl;
+function _edIsPictureBox(n) {
+  if (!n || n.nodeType !== 1 || !/^(DIV|FIGURE)$/.test(n.tagName)) return false;
+  for (var c = n.firstElementChild; c; c = c.nextElementSibling) {
+    if (c.tagName === 'IMG' || (c.classList && c.classList.contains('img-caption'))) return true;
+  }
+  return false;
+}
+window._edIsPictureBox = _edIsPictureBox;
 function _edClearAlignUp(el, setLeft) {
   var n = el;
   while (n && n.nodeType === 1 && !(n.classList && n.classList.contains('rich-editor'))) {
-    if (n.style && n.style.textAlign) n.style.removeProperty('text-align');
-    if (n.getAttribute && n.getAttribute('align')) n.removeAttribute('align');
+    if (!_edIsPictureBox(n)) {
+      if (n.style && n.style.textAlign) n.style.removeProperty('text-align');
+      if (n.getAttribute && n.getAttribute('align')) n.removeAttribute('align');
+    }
     n = n.parentNode;
   }
 
-  if (setLeft !== false && el && el.style) el.style.textAlign = 'left';
+  if (setLeft !== false && el && el.style && !_edIsPictureBox(el)) el.style.textAlign = 'left';
 }
 window._edClearAlignUp = _edClearAlignUp;
 function clearFormatCmd() {
@@ -75220,7 +76234,8 @@ function _edPasteShot(ed, file) {
       caption.contentEditable = 'true';
       caption.textContent = _FIG_CAP_SEED;
       container.appendChild(img);
-      container.appendChild(caption);
+
+      if (!(editorEl.classList && editorEl.classList.contains('cmt-ed'))) container.appendChild(caption);
       var sel = window.getSelection();
       var range = (sel && sel.rangeCount && editorEl.contains(sel.getRangeAt(0).startContainer)) ? sel.getRangeAt(0)
         : (at0 && editorEl.contains(at0.startContainer)) ? at0 : null;
@@ -75347,7 +76362,7 @@ async function _deleteFindingRow(id) {
 }
 async function deleteFinding(id, assessmentId) {
   if (S.profile.role === "client") { toast("Permission denied", "error"); return; }
-  if (!canDeleteFinding()) { toast('Only an administrator, a senior or a standard tester can delete a finding.', 'error'); return; }
+  if (!canDeleteFinding()) { toast('Only an administrator, a Senior Penetration Tester or a Penetration Tester can delete a finding.', 'error'); return; }
   confirmDialog('Delete Finding', '<p>Are you sure you want to delete this finding?</p><p style="color:var(--red-text);font-weight:600;margin-top:0.5rem">This action cannot be undone.</p>', async function() {
     _showLoading();
     try {
@@ -83159,7 +84174,7 @@ async function _bulkSetFindingDraft(draft, idsIn, opts) {
   var word = draft ? 'drafts' : 'final';
   if (!(opts && opts.asked) && !(await confirmAsync('Mark ' + ids.length + ' selected finding' + (ids.length === 1 ? '' : 's')
     + ' as ' + word + '?'
-    + (draft ? ' A draft is not shown to the client and is not counted as finished work.' : ''),
+    + (draft ? ' A draft is not counted as finished work.' : ''),
     { title: draft ? 'Mark as draft?' : 'Mark as final?', confirmText: draft ? 'Mark as draft' : 'Mark as final' }))) return;
 
   var _was = {};
@@ -83212,7 +84227,7 @@ async function _bulkDeleteFindings() {
   var ids = _findingSelIds();
   if (!ids.length) return;
   if (S.profile.role === 'client' || !canEdit()) { toast('Permission denied', 'error'); return; }
-  if (!canDeleteFinding()) { toast('Only an administrator, a senior or a standard tester can delete findings.', 'error'); return; }
+  if (!canDeleteFinding()) { toast('Only an administrator, a Senior Penetration Tester or a Penetration Tester can delete findings.', 'error'); return; }
   confirmDialog('Delete Findings', '<p>Delete ' + ids.length + ' finding' + (ids.length === 1 ? '' : 's') + '?</p><p style="color:var(--red-text)">This cannot be undone.</p>', async function() {
     _showLoading();
     var ok = 0, fail = 0, gone = [];
@@ -84767,6 +85782,8 @@ function _assessmentDays(a) {
   if (Array.isArray(a.phases)) a.phases.forEach(function (ph) { days += (parseFloat(ph && ph.test_days) || 0); });
 
   if (!days) days = parseFloat(a.test_days) || 0;
+
+  if (Array.isArray(a.phases) && a.phases.length) days += Math.max(0, parseFloat(a.reporting_days) || 0);
   return days;
 }
 window._assessmentDays = _assessmentDays;
@@ -85015,8 +86032,8 @@ async function inviteUser() {
   var _currentUsers = (S.data.users || []).filter(function(u) { return u.role !== 'client'; }).length;
   if (_currentUsers >= _pl.users) {
     var _userMsg = _pl.perTester
-      ? _testersFullLine(_pl.users) + ' Add a tester at pental.io/manage (click here), then invite them.'
-      : 'Your ' + _pl.label + ' plan has room for ' + _pl.users + ' internal user' + (_pl.users === 1 ? '' : 's') + '. Move to the Portal at pental.io/manage (click here) and choose your testers, then invite them.';
+      ? _testersFullLine(_pl.users) + ' Add a seat at pental.io/manage (click here), then invite them.'
+      : 'Your ' + _pl.label + ' plan has room for ' + _pl.users + ' internal user' + (_pl.users === 1 ? '' : 's') + '. Move to the Portal at pental.io/manage (click here) and choose your seats, then invite them.';
     toast(_userMsg, 'error', 12000, function () { window.open(_testersLink(_currentUsers + 1), '_blank', 'noopener'); });
     return;
   }
@@ -85529,7 +86546,9 @@ function _dbeBoardHtml() {
       h += '<div class="dbe-row dbe-row-empty" data-ri="' + ri + '"><span>An empty row, saved so</span>'
         + '<button type="button" class="btn btn-ghost btn-sm" onclick="_dbeRemoveRow(' + ri + ')">Remove the row</button></div>';
     } else {
-      h += '<div class="dbe-row" data-ri="' + ri + '" style="--dbe-n:' + _dbeCols(ids) + '">';
+
+      var _n = _dbeCols(ids);
+      h += '<div class="dbe-row" data-ri="' + ri + '" data-n="' + _n + '" style="--dbe-n:' + _n + '">';
       ids.forEach(function (id, vi) { h += _dbeCardHtml(id, ri, vi); });
       h += '</div>';
     }
@@ -86185,7 +87204,8 @@ function _dpvFrameBoot() {
 }
 function _dpvShow(json) {
   var st = JSON.parse(json);
-  document.documentElement.setAttribute('data-theme', st.theme || 'dark');
+
+  _applyTheme(st.theme === 'light');
   S.user = st.user;
   S.profile = st.profile;
   S.data = Object.assign({}, S.data, st.data, { settings: st.settings || {} });
@@ -87703,7 +88723,9 @@ var _SET_WRITE_ONLY = ['smtp_pass', 'smtp_oauth_refresh', 'stripe_secret_key', '
   'sso_google_client_secret', 'sso_ms_client_secret', 'password_managers',
   'sso_google_client_secret_enc', 'sso_ms_client_secret_enc', 'smtp_pass_enc', 'smtp_oauth_refresh_enc',
   'stripe_secret_key_enc', 'stripe_webhook_secret_enc', 'ai_api_key_enc', 'teams_client_secret_enc',
-  'zoom_client_secret_enc', 'slack_bot_token_enc', 'google_api_key_enc'];
+  'zoom_client_secret_enc', 'slack_bot_token_enc', 'google_api_key_enc',
+
+  'ai_wif', 'ai_wif_secret', 'ai_wif_secret_enc'];
 function _setWriteOnly(k) { return _SET_WRITE_ONLY.indexOf(String(k)) >= 0; }
 var _setDrawn = null;
 var _setCardHold = {};
@@ -88539,7 +89561,7 @@ function _smBuiltinRowHtml(d) {
     _pIn += '<button class="btn btn-ghost btn-sm" style="margin-top:0.3rem" onclick="_resetPromptField(\'sm_prompt_' + d.key + '\',\'' + d.key + '\')" title="Restore the built-in prompt">Reset to default</button>';
 
     _pIn += _aiContractNote((d.key === 'executive_summary' || d.key === 'retest_summary')
-      ? (d.key === 'executive_summary' ? _AI_SUMMARY_GROUNDING + '\n\n' : '') + _AI_REPLY_CONTRACTS.summary
+      ? (d.key === 'executive_summary' ? _AI_SUMMARY_GROUNDING + '\n\n' : _AREA_FROM_SUM + '\n\n') + _AI_REPLY_CONTRACTS.summary
       : _AI_REPLY_CONTRACTS.html);
     _pIn += _rtPromptWarn(false, 's', d.key, null);
     h += _ffPromptDisclosure(!_smIsShippedPrompt(d.key, _pShown), _pIn);
@@ -88585,7 +89607,7 @@ function _smRowHtml(f) {
   h += _ffPromptDisclosure(!_afSectionPromptIsShipped(Object.assign({}, f, { label: label }), _cShown),
     '<textarea class="form-textarea sm-cs-prompt" data-csid="' + id + '" id="sm_prompt_' + id + '" rows="5" style="width:100%;font-size:0.82rem">' + esc(_cShown) + '</textarea>'
     + '<button class="btn btn-ghost btn-sm" style="margin-top:0.3rem" onclick="_resetPromptField(\'sm_prompt_' + id + '\',\'cs:' + id + '\')" title="Restore the built-in prompt for this section\'s name">Reset to default</button>'
-    + '<span class="sm-contract">' + _aiContractNote(_fsAiFormat(f)) + '</span>'
+    + '<span class="sm-contract">' + _aiContractNote(_AREA_FROM_SUM + '\n\n' + _fsAiFormat(f)) + '</span>'
     + _rtPromptWarn(false, 'cs', id, null));
   return h;
 }
@@ -88600,7 +89622,7 @@ function _smTypeChanged(sel, id) {
   }
   try {
     var det = box && box.nextElementSibling, note = det ? det.querySelector('.sm-contract') : null;
-    if (note) note.innerHTML = _aiContractNote(_fsAiFormat({ type: sel.value, options: ((ow && ow.querySelector('.sm-options')) || {}).value || '' }));
+    if (note) note.innerHTML = _aiContractNote(_AREA_FROM_SUM + '\n\n' + _fsAiFormat({ type: sel.value, options: ((ow && ow.querySelector('.sm-options')) || {}).value || '' }));
   } catch (e) {}
   try { _setMarkDirty(box || sel); } catch (e) {}
 }
@@ -89263,9 +90285,13 @@ function handleLogoUpload(e, variant) {
   var _what = _isLight ? 'Light-mode logo' : 'Logo';
   var file = e.target.files && e.target.files[0];
   if (!file) return;
-  if (file.size > 1024 * 1024) { toast('Logo must be under 1 MB', 'error'); return; }
   if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type)) { toast('PNG, JPG, SVG or WebP only', 'error'); return; }
   var isSvg = file.type === 'image/svg+xml';
+
+  if (isSvg ? file.size > 1024 * 1024 : file.size > 20 * 1024 * 1024) {
+    toast(isSvg ? 'An SVG logo must be under 1 MB. A PNG, JPG or WebP can be up to 20 MB.' : 'Logo must be under 20 MB', 'error');
+    return;
+  }
   var reader = new FileReader();
   reader.onload = async function(ev) {
     var dataUrl = ev.target.result;
@@ -89300,11 +90326,11 @@ function handleLogoUpload(e, variant) {
       if (ratio > 6) { toast('Logo is extremely wide (' + w + '×' + h + 'px). Consider a more balanced aspect ratio.', 'warning'); }
       if (ratio < 0.25) { toast('Logo is extremely tall (' + w + '×' + h + 'px). Consider a more balanced aspect ratio.', 'warning'); }
       var finalDataUrl = dataUrl;
-      if (w > 512 || h > 512) {
+      if (w > 512 || h > 512 || file.size > _LOGO_FIT_BYTES) {
         try {
-          finalDataUrl = _resizeImage(img, 512);
-          toast('Logo resized from ' + w + '×' + h + ' to fit within 512px for optimal storage', 'info');
-        } catch(re) {  }
+          finalDataUrl = _logoFit(img, 512);
+          if (w > 512 || h > 512) toast('Logo resized from ' + w + '×' + h + ' to fit within 512px for optimal storage', 'info');
+        } catch(re) { toast(re && re.message ? re.message : 'That logo could not be made small enough. Try a simpler image.', 'error'); return; }
       }
       try {
         var existing = S.data.settings;
@@ -89330,23 +90356,36 @@ function handleLogoUpload(e, variant) {
   };
   reader.readAsDataURL(file);
 }
-function _resizeImage(img, maxSize) {
+var _LOGO_FIT_BYTES = Math.floor(1024 * 1024 * 0.95);
+function _dataUrlBytes(u) { var i = String(u || '').indexOf(','); return i < 0 ? 0 : Math.floor((String(u).length - i - 1) * 3 / 4); }
+function _logoFit(img, maxSize) {
   var w = img.naturalWidth, h = img.naturalHeight;
-  var scale = maxSize / Math.max(w, h);
-  var nw = Math.round(w * scale), nh = Math.round(h * scale);
-  var canvas = document.createElement('canvas');
-  canvas.width = nw; canvas.height = nh;
-  var ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, nw, nh);
-  return canvas.toDataURL('image/png');
+  var scale = Math.min(1, maxSize / Math.max(w, h));
+  for (var i = 0; i < 7; i++) {
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+    var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    var png = canvas.toDataURL('image/png');
+    if (_dataUrlBytes(png) <= _LOGO_FIT_BYTES) return png;
+    var webp = canvas.toDataURL('image/webp', 0.92);
+    if (/^data:image\/webp/.test(webp) && _dataUrlBytes(webp) <= _LOGO_FIT_BYTES) return webp;
+    scale *= 0.75;
+  }
+  throw new Error('That logo could not be made small enough. Try a simpler image.');
 }
 function handleFaviconUpload(e) {
   var file = e.target.files && e.target.files[0];
   if (!file) return;
-  if (file.size > 1024 * 1024) { toast('Favicon must be under 1 MB', 'error'); return; }
   if (!/^image\/(png|x-icon|svg\+xml|webp|vnd\.microsoft\.icon)$/.test(file.type)) { toast('PNG, ICO, SVG or WebP only', 'error'); return; }
+
+  var _favRaster = /^image\/(png|webp)$/.test(file.type);
+  if (_favRaster ? file.size > 20 * 1024 * 1024 : file.size > 1024 * 1024) {
+    toast(_favRaster ? 'Favicon must be under 20 MB' : 'An SVG or ICO favicon must be under 1 MB. A PNG or WebP can be up to 20 MB.', 'error');
+    return;
+  }
   var reader = new FileReader();
   reader.onload = async function(ev) {
     var dataUrl = ev.target.result;
@@ -89364,6 +90403,10 @@ function handleFaviconUpload(e) {
         if (w > 256 || h > 256) {
           toast('Favicon is large (' + w + '×' + h + 'px). Resizing to 64×64…', 'info');
           try { dataUrl = _resizeFavicon(img, 64); } catch(re) {}
+        }
+
+        if (_dataUrlBytes(dataUrl) > _LOGO_FIT_BYTES) {
+          try { dataUrl = _logoFit(img, 256); } catch (fe) { toast(fe && fe.message ? fe.message : 'That favicon could not be made small enough.', 'error'); return; }
         }
         await _saveFavicon(dataUrl, w, h);
       };
@@ -89948,7 +90991,7 @@ async function saveEmailSettings() {
     }
     data.notify_reply_to_email = _replyVal || null;
   }
-  var _ntIds = ['notify_test_started','notify_test_ended','notify_critical_finding','notify_proposal_sent','notify_invoice_sent','notify_invoice_paid','notify_tester_assigned','notify_credentials_submitted','notify_comment_reply','notify_report_delivered','notify_new_sign_in','notify_new_device_sign_in','notify_mfa_changed','notify_role_changed','notify_user_created','notify_session_revoked'];
+  var _ntIds = ['notify_test_started','notify_test_ended','notify_critical_finding','notify_proposal_sent','notify_proposal_signed','notify_invoice_sent','notify_invoice_paid','notify_tester_assigned','notify_credentials_submitted','notify_comment_reply','notify_report_delivered','notify_new_sign_in','notify_new_device_sign_in','notify_mfa_changed','notify_role_changed','notify_user_created','notify_session_revoked'];
   _ntIds.forEach(function(id) { var el = document.getElementById('set_' + id); if (el) data[id] = el.checked; });
   try {
     var existing = S.data.settings;
@@ -90356,6 +91399,14 @@ var EmailKit = (function () {
         + '<p>Sign in to see the results and what to do about them.</p>\n'
         + '<a class="button" href="{{action_url}}">View results</a>' },
 
+    { key: 'proposal_signed', group: 'team', label: 'Proposal signed', cta: 'Open the portal', module: 'proposals_enabled',
+      description: 'Sent to your administrators and whoever sent the proposal when a client signs it.',
+      vars: ['title', 'client_name', 'signed_by', 'signed_date', 'currency_symbol', 'cost', 'action_url'],
+      subject: '{{client_name}} signed {{title}}',
+      body: '<h1>Proposal signed</h1>\n'
+        + '<p><strong>{{signed_by}}</strong> signed <strong>{{title}}</strong> for {{client_name}}.</p>\n'
+        + '<table class="details"><tr><th>Signed</th><td>{{signed_date}}</td></tr><tr><th>Value</th><td>{{currency_symbol}}{{cost}}</td></tr></table>\n'
+        + '<a class="button" href="{{action_url}}">Open the portal</a>' },
     { key: 'tester_assigned', signed: true, group: 'team', label: 'Tester assigned', cta: 'View assessment', module: 'assessments_enabled',
       description: 'Sent to a tester when they are made lead tester on an assessment.',
       vars: ['assessment_name', 'client_name', 'type', 'start_date', 'end_date', 'dates', 'action_url'],
@@ -90539,6 +91590,16 @@ var EmailKit = (function () {
 
   var BY_KEY = {};
   TEMPLATES.forEach(function (t) { BY_KEY[t.key] = t; });
+
+  var ROLE_NAMES = { admin: 'Admin', senior: 'Senior Penetration Tester', standard: 'Penetration Tester', contractor: 'External Penetration Tester', sales: 'Sales', marketing: 'Marketing', client: 'Client', soc_analyst: 'SOC Analyst', soc_senior: 'Senior SOC Analyst', grc_analyst: 'GRC Analyst', grc_senior: 'Senior GRC Analyst' };
+  var ROLE_VARS = { user_created: ['role'], role_changed: ['old_role', 'new_role'] };
+  function roleNamed(key, text) {
+    (ROLE_VARS[key] || []).forEach(function (k) {
+      var v = String(text[k] == null ? '' : text[k]);
+      if (Object.prototype.hasOwnProperty.call(ROLE_NAMES, v)) text[k] = ROLE_NAMES[v];
+    });
+    return text;
+  }
 
   var LEGACY = {
     password_setup: '8e2df834', password_account_created: 'd6960f37', password_reset: 'd13a6dc4',
@@ -90785,7 +91846,7 @@ var EmailKit = (function () {
     var body = custom ? sanitize(custom) : t.body;
     var subjTpl = o.subject != null ? (String(o.subject).trim() || t.subject) : subjectFor(key, stored);
 
-    var text = Object.assign({ company_name: brand.name }, o.vars || {});
+    var text = roleNamed(key, Object.assign({ company_name: brand.name }, o.vars || {}));
     var html = {};
     Object.keys(text).forEach(function (k) { html[k] = esc(text[k]); });
     var action = safeHttpUrl(o.actionUrl);
@@ -90959,6 +92020,7 @@ var EmailKit = (function () {
     var text = {};
     t.vars.forEach(function (k) { if (!PENTAL_MADE[k] && !hold[k]) text[k] = one(given[k], 160); });
     text.company_name = brand.name;
+    roleNamed(key, text);
 
     if (key === 'mfa_changed') text.change = text.change === 'updated' ? 'updated' : 'enabled';
     if (key === 'mailbox_stopped') text.why = Object.prototype.hasOwnProperty.call(MAILBOX_ENDS, String(given.kind || '')) ? MAILBOX_ENDS[String(given.kind)] : MAILBOX_ENDS.other;
@@ -91032,6 +92094,8 @@ var EmailKit = (function () {
       provider: 'Microsoft 365', mailbox: 'notifications@example.com',
 
       sender_name: 'Sarah Johnson', what: 'a finding', note: 'Worth a look before the call on Wednesday.',
+
+      signed_by: 'Jordan Hale', signed_date: '2 Mar 2026',
     };
   }
   function sampleBlocks(meetingLink) {
@@ -91365,6 +92429,12 @@ var AiKit = (function () {
     if (code === 'blocked') return { status: 400, body: { error: BLOCKED_ENDPOINT } };
     if (code === 'ollama') return { status: 400, body: { error: 'Ollama is asked from your browser, which is what can reach it.' } };
     if (code === 'provider') return { status: 400, body: { error: 'Unknown AI provider: ' + (provider || '(none)') } };
+
+    if (code === 'wif_unset') return { status: 400, body: { error: 'Workload identity federation is on in Settings, AI, but what Claude\'s token is asked for with is not all saved there: the organisation ID, the federation rule\'s ID, the issuer and the subject. Fill them in and save.', for_people: true } };
+    if (code === 'wif_gateway') return { status: 503, body: { error: 'Claude is signed in by your Pental gateway (workload identity federation, in Settings, AI), and it did not send this request. Try again in a moment.', transient: true, retry_after: 5, for_people: true }, retryAfter: 5 };
+    if (code === 'wif_gateway_old') return { status: 400, body: { error: 'Claude is signed in by your Pental gateway (workload identity federation, in Settings, AI), and a gateway signs from 1.16.0. Paste the command you deployed it with again to update it.', for_people: true } };
+    if (code === 'wif_url') return { status: 400, body: { error: 'The function\'s address in Settings, AI (workload identity federation) is missing, or is not one AI requests are sent to from your database.', for_people: true } };
+    if (code === 'wif_secret') return { status: 400, body: { error: 'The function\'s secret in Settings, AI (workload identity federation) is not saved, or can no longer be read. Make a new one there, set it on the function too, and save.', for_people: true } };
     return { status: 503, body: { error: 'Your database could not send the AI request just now. Try again in a moment.', transient: true, retry_after: 2 }, retryAfter: 2 };
   }
 
@@ -92042,6 +93112,7 @@ async function queueEmail(toEmail, subject, body, notificationType, relatedId, s
     critical_finding: 'notify_critical_finding',
     proposal_sent: 'notify_proposal_sent',
     proposal_signature: 'notify_proposal_sent',
+    proposal_signed: 'notify_proposal_signed',
     invoice_sent: 'notify_invoice_sent',
     invoice_paid: 'notify_invoice_paid',
     tester_assigned: 'notify_tester_assigned',
@@ -92286,7 +93357,7 @@ async function generateExecSummary(assessmentId) {
   var a = (S.data.assessments || []).find(function(x) { return x.id === assessmentId; });
   if (!a) return;
 
-  var findings = (S.data.findings || []).filter(function(f) { return f.assessment_id === assessmentId && !_findingIsDraftSafe(f); });
+  var findings = _sumFindings(assessmentId);
   var client = (S.data.clients || []).find(function(c) { return c.id === a.client_id; });
   var settings = S.data.settings || {};
   var companyName = settings.company_name || 'The consultancy';
@@ -92342,6 +93413,8 @@ async function generateExecSummary(assessmentId) {
     if (_esRt) um += '\nRetest: ' + _esRt;
     if (_esMulti) {
       um += '\nPhases: ' + _esPhases.map(function(ph, i) { return 'Phase ' + (i+1) + ': ' + (ph.type || 'Assessment') + ' (' + (ph.test_days || 0) + ' days)'; }).join('; ');
+
+      um += _esPhaseTally(_esPhases, findings);
     }
 
     var _esPhScoped = _esMulti && _esPhases.some(function (ph) { return ph.scope; });
@@ -92361,6 +93434,9 @@ async function generateExecSummary(assessmentId) {
     if (_esOwn.length) um += '\n\nThe firm\'s own finding fields, given with each finding below where it has a value: ' + _esOwn.join(', ')
       + '. They are the tester\'s own account of each finding\'s context and risk.';
     um += '\n\nFindings, most severe first:\n' + fd;
+
+    var _esOthers = _sumOthersSaid(a, 'es', 'whole');
+    if (_esOthers) { um += _esOthers; sp += _SUM_NO_REUSE; }
 
     var ed0 = document.getElementById('execSummaryEditor'), mref = S.modal;
     var cur = _aixEditOf(ed0);
@@ -100548,6 +101624,80 @@ function _apxLoopParts(zip, data) {
     zip.file('word/document.xml', xml);
   } catch (e) { console.warn('[Render] the appendix loop was filled as written:', e && e.message); }
 }
+function _dcrErrsOf(te) {
+  return ((te && te.properties && te.properties.errors) || []).map(function (e) {
+    var p = (e && e.properties) || {};
+    return { id: p.id || '', xtag: p.xtag || '', file: p.file || 'word/document.xml' };
+  });
+}
+function _dcrMovedSections(xml, errs, delims, isHeading) {
+  if (!xml || !Array.isArray(errs) || !errs.length) return null;
+  var dl = delims || { start: '{', end: '}' }, want = {};
+  for (var i = 0; i < errs.length; i++) {
+    var e = errs[i] || {};
+    if ((e.id !== 'unopened_loop' && e.id !== 'unclosed_loop') || (e.file && e.file !== 'word/document.xml')) return null;
+    if (!/^(?:has|show)_[a-z0-9_]+$/.test(String(e.xtag || ''))) return null;
+    want[e.xtag] = (want[e.xtag] || 0) | (e.id === 'unopened_loop' ? 1 : 2);
+  }
+  var names = Object.keys(want);
+  if (!names.length || names.some(function (k) { return want[k] !== 3; })) return null;
+  var rx = function (v) { return String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+  var paras = [], re = /<w:p\b[^>]*\/>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, m;
+  while ((m = re.exec(xml))) {
+    paras.push({ at: m.index, end: m.index + m[0].length, x: m[0],
+      t: (m[0].match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/g) || []).map(function (x) { return x.replace(/<[^>]*>/g, ''); }).join('') });
+  }
+
+  var tagRe = new RegExp(rx(dl.start) + '\\s*([#/])\\s*(' + names.map(rx).join('|') + ')\\s*' + rx(dl.end), 'g');
+  var seq = [];
+  paras.forEach(function (p, pi) { var tm; tagRe.lastIndex = 0; while ((tm = tagRe.exec(p.t))) seq.push({ p: pi, open: tm[1] === '#', k: tm[2] }); });
+  var stack = {}, loose = [];
+  seq.forEach(function (x) {
+    var st = stack[x.k] || (stack[x.k] = []);
+    if (x.open) st.push(x);
+    else if (st.length) st.pop();
+    else loose.push(x);
+  });
+  names.forEach(function (k) { (stack[k] || []).forEach(function (x) { loose.push(x); }); });
+  var closes = loose.filter(function (x) { return !x.open; }), opens = loose.filter(function (x) { return x.open; });
+  if (!closes.length || !opens.length) return null;
+  var lastClose = Math.max.apply(null, closes.map(function (x) { return x.p; })), firstClose = Math.min.apply(null, closes.map(function (x) { return x.p; }));
+  var op = opens.map(function (x) { return x.p; }).filter(function (v, i2, a) { return a.indexOf(v) === i2; }).sort(function (a, b) { return a - b; });
+  if (op[0] <= lastClose) return null;
+  var onlyOpens = new RegExp('^\\s*(?:' + rx(dl.start) + '\\s*#\\s*(?:' + names.map(rx).join('|') + ')\\s*' + rx(dl.end) + '\\s*)+$');
+  for (var j = 0; j < op.length; j++) {
+    if (!onlyOpens.test(paras[op[j]].t)) return null;
+    if (j && (op[j] !== op[j - 1] + 1 || xml.slice(paras[op[j - 1]].end, paras[op[j]].at).trim() !== '')) return null;
+  }
+  var h = -1;
+  for (var k2 = firstClose - 1; k2 >= 0; k2--) { if (isHeading(paras[k2].x)) { h = k2; break; } }
+  if (h < 0) return null;
+  var from = paras[op[0]].at, to = paras[op[op.length - 1]].end, block = xml.slice(from, to), at = paras[h].at;
+  var out = xml.slice(0, at) + block + xml.slice(at, from) + xml.slice(to);
+
+  var order = seq.filter(function (x) { return x.open && opens.indexOf(x) >= 0; }).map(function (x) { return x.k; });
+  return { xml: out, flags: names, opens: order, heading: String(paras[h].t || '').trim() };
+}
+function _dcrMovedSectionsZip(zip, errs) {
+  var f = zip && zip.file('word/document.xml');
+  if (!f) return null;
+  var dl = null;
+  try { dl = typeof _dtplDelims === 'function' ? _dtplDelims(zip) : null; } catch (e) { dl = null; }
+  var levelOf = _docxLevelOf(zip);
+  var isHeading = function (p) { var sm = /<w:pStyle w:val="([^"]+)"/.exec(p); return !!sm && (/heading/i.test(sm[1]) || levelOf(sm[1]) < 5); };
+  var r = _dcrMovedSections(f.asText(), errs, dl, isHeading);
+  if (!r) return null;
+  zip.file('word/document.xml', r.xml);
+  return r;
+}
+function _dcrMovedSaid(r) {
+  var tags = (r.opens && r.opens.length ? r.opens : r.flags).map(function (k) { return '{#' + k + '}'; });
+  var secs = r.flags.map(function (k) { return k.replace(/^(?:has|show)_/, ''); }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  var nm = secs.map(function (k) { try { return typeof _smLabel === 'function' ? _smLabel(k) : k; } catch (e) { return k; } }).join(' and ');
+  return 'Your Word template has the opening tags of its ' + nm + ' below the section itself (as when a section is moved in Word), so they were put back above its heading, '
+    + (r.heading ? '\u201c' + r.heading + '\u201d, ' : '') + 'for this document. Move ' + tags.join('') + ' there in the template to keep it so.';
+}
+window._dcrMovedSections = _dcrMovedSections;
 function _pntlBeforeOpeners(xml, at) {
   for (var guard = 0; guard < 50 && at > 6; guard++) {
     if (!xml.startsWith('</w:p>', at - 6)) break;
@@ -100838,13 +101988,25 @@ function _fillTemplateZipNow(templateBuf, data) {
   _apxLoopParts(zip, data);
   try { _pntlLateSections(zip, data); } catch (e) { console.warn('[DOCX] late values left marked:', e && e.message); }
   var doc;
-  try {
-    doc = new window.docxtemplater(zip, _dtplOpts(zip, {
+  var _mkDoc = function () {
+    return new window.docxtemplater(zip, _dtplOpts(zip, {
         paragraphLoop: JSON.parse('true'),
         linebreaks: JSON.parse('true'),
         nullGetter: function() { return ''; }
       }));
-  } catch (te) {
+  };
+  try {
+    doc = _mkDoc();
+  } catch (te0) {
+
+    var te = te0, _moved = null;
+    try { _moved = _dcrMovedSectionsZip(zip, _dcrErrsOf(te0)); } catch (e) { _moved = null; }
+    if (_moved) {
+      try { doc = _mkDoc(); } catch (te1) { te = te1; doc = null; }
+      if (doc) { try { toast(_dcrMovedSaid(_moved), 'warning', 16000); } catch (e) {} try { console.warn('[DOCX] ' + _dcrMovedSaid(_moved)); } catch (e) {} }
+    }
+  }
+  if (!doc) {
 
     var tagErrs = (te && te.properties && te.properties.errors) || [];
     var parts = [];
@@ -101793,13 +102955,17 @@ async function _docxAutoPdf(bytes, filename, docType, ctx, mode) {
     if (!res) throw new Error('no PDF engine could convert this document. The LibreOffice engine did not answer; the console has the reason.');
 
     if (mode.download) _pdxDownloadBlob(res.blob, pdfName);
-    var stored = false, keptTheirs = false;
+    var stored = false, keptTheirs = false, heldBack = 0;
 
     if (id && !(_pvCap && mode.download) && !(S.profile && S.profile.role === 'client')) {
       try {
         var rec = _finalPdfRec(type, id);
         var exists = _uploadedPdfs[type + '_' + id];
         if (exists === undefined) exists = await hasFinalPdf(type, id);
+
+        var _dHeld = _pdfHoldsDrafts(type, id);
+        if (_dHeld && (!exists || (rec && rec.source === 'auto'))) heldBack = _dHeld;
+        else
 
         if (!exists || (rec && rec.source === 'auto')) {
         stored = await _settleWithin(_putFinalPdf(type, id, res.blob, pdfName,
@@ -101826,9 +102992,10 @@ async function _docxAutoPdf(bytes, filename, docType, ctx, mode) {
 
       say(keptTheirs
         ? 'PDF downloaded. Your uploaded final PDF was left as it is.'
-        : 'PDF downloaded', 'success', 5000);
+        : heldBack ? 'PDF downloaded. ' + _heldBackSaid(heldBack)
+        : 'PDF downloaded', heldBack ? 'info' : 'success', heldBack ? 9000 : 5000);
     } else {
-      say('PDF ready' + (keptTheirs ? '. Your uploaded final PDF was left as it is' : '')
+      say('PDF ready' + (keptTheirs ? '. Your uploaded final PDF was left as it is' : heldBack ? '. ' + _heldBackSaid(heldBack).replace(/\.$/, '') : '')
         + '. Click here to download it.', 'success', 20000, function () { _pdxDownloadBlob(res.blob, pdfName); });
     }
     if (res.notes && res.notes.length) { try { console.info('[pdf] ' + pdfName + ': fonts - ' + res.notes.join('; ')); } catch (e) {} }
@@ -102379,7 +103546,12 @@ function _pdfHand(doc, name) {
   doc.save(name);
   return true;
 }
-function _pvAllowed() { return !!(S.profile && S.profile.role && S.profile.role !== 'client'); }
+function _pvAllowed(kept) {
+  if (!(S.profile && S.profile.role)) return false;
+  if (S.profile.role !== 'client') return true;
+  return !!kept && _pvClientPdfs();
+}
+function _pvKeptPdf(path, name) { return !!path && (/\.pdf$/i.test(String(name || '')) || /\.pdf$/i.test(String(path || ''))); }
 function _pvCallOf(call) {
   var s = String(call || '').trim();
   var stop = /^event\.stopPropagation\(\);\s*/.test(s);
@@ -102389,12 +103561,12 @@ function _pvCallOf(call) {
 }
 function _pvBtnHtml(call, o) {
   o = o || {};
-  if (!_pvAllowed()) return '';
+  if (!_pvAllowed(o.kept)) return '';
   var c = _pvCallOf(call);
   if (!c) return '';
   var tip = o.title || 'Preview';
   return '<button type="button" class="' + (o.cls || 'btn btn-secondary btn-sm') + ' pv-btn"'
-    + ' onclick="' + (c.stop ? 'event.stopPropagation();' : '') + '_pvRun(function(){return ' + c.expr + '},this)"'
+    + ' onclick="' + (c.stop ? 'event.stopPropagation();' : '') + '_pvRun(function(){return ' + c.expr + '},this' + (o.kept ? ',1' : '') + ')"'
 
     + ' onpointerdown="if(window._loxWarm)_loxWarm()"'
     + (o.style ? ' style="' + o.style + '"' : '')
@@ -102404,8 +103576,8 @@ function _pvBesideHtml(opts, mainCall, sizeCls, style, client) {
   if (client || opts.noPreview || opts.compact || sizeCls === 'btn-table' || opts.label === '') return '';
   return _pvBtnHtml(mainCall, { cls: 'btn btn-secondary ' + sizeCls, style: style, title: 'Preview: the document as the download beside it would give it' });
 }
-async function _pvRun(make, opener) {
-  if (!_pvAllowed() || _pvCap) return;
+async function _pvRun(make, opener, kept) {
+  if (!_pvAllowed(kept) || _pvCap) return;
   _pvCap = { files: [], waits: [] };
   var files = [];
   try {
@@ -102439,7 +103611,7 @@ function _pvOpen(files, opener) {
   w.setAttribute('aria-modal', 'true');
   w.setAttribute('aria-labelledby', 'pvTitle');
   w.innerHTML = '<div class="pv-box"><div class="pv-head"><div class="pv-tx"><div class="pv-title" id="pvTitle">' + esc(name) + '</div>'
-    + '<div class="pv-sub">Preview: nothing is downloaded or kept</div></div>'
+    + '<div class="pv-sub">' + _PV_SUB + '</div></div>'
     + '<button type="button" class="modal-close pv-close" aria-label="Close the preview">' + IC.x + '</button></div>'
     + '<div class="pv-body" id="pvBody" tabindex="0" aria-label="Its pages"><div class="pv-wait" role="status">Drawing the pages\u2026</div></div></div>';
   w.addEventListener('mousedown', function (e) { if (e.target === w) _pvClose(); });
@@ -102498,6 +103670,7 @@ async function _pvDraw(id, files) {
   }
   var wait = _pvShown === id && body.querySelector('.pv-wait');
   if (wait) wait.remove();
+  _pvSaying(id, '');
 }
 async function _pvBytes(data) {
   if (data && typeof data.arrayBuffer === 'function') return new Uint8Array(await data.arrayBuffer());
@@ -102553,12 +103726,225 @@ async function _pvPdf(host, data, id) {
       c.style.width = Math.round(v1.width * k) + 'px';
       c.setAttribute('role', 'img');
       c.setAttribute('aria-label', 'Page ' + i + ' of ' + doc.numPages);
-      host.appendChild(c);
+      _pvSaying(id, 'Drawing page ' + i + ' of ' + doc.numPages);
+
       await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
       page.cleanup();
+      if (_pvShown !== id) return;
+      _pvPlace(host, c);
     }
   } finally { try { await doc.destroy(); } catch (e) {} }
 }
+function _pvPlace(host, c) {
+  var body = document.getElementById('pvBody');
+  var wait = body && body.querySelector('.pv-wait');
+  if (wait) wait.remove();
+  host.appendChild(c);
+}
+var _PV_SUB = 'Preview: nothing is downloaded or kept';
+function _pvSaying(id, text) {
+  if (_pvShown !== id) return;
+  var el = document.querySelector('#pvOver .pv-sub');
+  if (el) el.textContent = text ? _PV_SUB + '. ' + text + '\u2026' : _PV_SUB;
+}
+var _tplPv = { seq: 0, t: null, busy: false, again: false, drawn: '', who: '', pages: null };
+var _TPL_PV_KIND = { report: 'engagement', vuln_report: 'engagement', attestation: 'engagement', proposal: 'proposal', invoice: 'invoice' };
+var _TPL_PV_SLOT = { report: 'report', vuln_report: 'vuln_report', attestation: 'loa', proposal: 'proposal', invoice: 'invoice' };
+function _tplPvOn() {
+  return !!(S.modal && S.modal.type === 'templateeditor' && S.modal.pv !== false && _TPL_PV_KIND[S.modal.editType || 'report'] && _pvAllowed());
+}
+function _tplPvRecords(type) {
+  var kind = _TPL_PV_KIND[type];
+  var when = function (x) { return Date.parse((x && (x.updated_at || x.created_at)) || '') || 0; };
+  var client = function (id) { var c = (S.data.clients || []).filter(function (x) { return x.id === id; })[0]; return c ? (c.name || '') : ''; };
+  var named = function (a, b) { return b ? a + ', ' + b : a; };
+  if (kind === 'engagement') {
+    var n = {};
+    (S.data.findings || []).forEach(function (f) { if (f && f.assessment_id) n[f.assessment_id] = (n[f.assessment_id] || 0) + 1; });
+    var word = !!(S.modal && S.modal._pvWord);
+    var slot = _TPL_PV_SLOT[type];
+    return (S.data.assessments || []).filter(function (a) {
+      if (!a || !a.id || a.archived_at) return false;
+
+      if (type === 'attestation' && (a.status || '') !== 'delivered') return false;
+      if (word) return true;
+      try { return !_rtWith(a.id, function () { return _getDocxTemplateMeta(slot); }); } catch (e) { return true; }
+    }).sort(function (a, b) { return ((n[b.id] ? 1 : 0) - (n[a.id] ? 1 : 0)) || (when(b) - when(a)); })
+      .map(function (a) { return { id: a.id, label: named(a.name || 'Engagement', client(a.client_id)), sub: n[a.id] ? n[a.id] + (n[a.id] === 1 ? ' finding' : ' findings') : 'no findings' }; });
+  }
+  if (kind === 'proposal') return (S.data.proposals || []).filter(function (p) { return p && p.id && !p.archived_at; })
+    .sort(function (a, b) { return when(b) - when(a); })
+    .map(function (p) { return { id: p.id, label: named(p.title || 'Proposal', client(p.client_id)), sub: '' }; });
+  if (kind === 'invoice') return (S.data.invoices || []).filter(function (i) { return i && i.id && !i.archived_at; })
+    .sort(function (a, b) { return when(b) - when(a); })
+    .map(function (i) { return { id: i.id, label: named(i.invoice_number || i.title || 'Invoice', client(i.client_id)), sub: '' }; });
+  return [];
+}
+function _tplPvNone(type) {
+  if (type === 'attestation') return 'There is no delivered engagement of yours to make it from yet: a letter is made once its engagement is delivered. Once there is one, its pages are drawn here.';
+  return _TPL_PV_NONE[_TPL_PV_KIND[type]] || '';
+}
+function _tplPvRec(type) {
+  var list = _tplPvRecords(type);
+  var want = S.modal && S.modal.pvRec;
+  return list.filter(function (r) { return r.id === want; })[0] || list[0] || null;
+}
+var _TPL_PV_NONE = { engagement: 'There is no engagement of yours to make it from yet. Once there is one, its pages are drawn here.',
+  proposal: 'There is no proposal of yours to make it from yet. Once there is one, its pages are drawn here.',
+  invoice: 'There is no invoice of yours to make it from yet. Once there is one, its pages are drawn here.' };
+function _tplPvPaneHtml(type, on) {
+  if (!_TPL_PV_KIND[type] || !_pvAllowed()) return '';
+  if (!on) return '<div class="tpl-pv tpl-pv-off"><button type="button" class="btn btn-secondary btn-sm" data-tpl-pv-show onclick="_tplPvToggle(true)">' + IC.eye + ' Show preview</button></div>';
+  var list = _tplPvRecords(type), rec = _tplPvRec(type);
+  var h = '<div class="tpl-pv" data-tpl-pv role="region" aria-label="Preview">';
+  h += '<div class="tpl-pv-head"><div class="tpl-pv-title">Preview</div>';
+  if (list.length) {
+    h += '<label class="tpl-pv-pick"><span>From</span><select class="form-select" data-tpl-pv-pick onchange="_tplPvPick(this.value)" aria-label="What the preview is made from">';
+    list.forEach(function (r) { h += '<option value="' + esc(r.id) + '"' + (rec && r.id === rec.id ? ' selected' : '') + '>' + esc(r.label + (r.sub ? ' (' + r.sub + ')' : '')) + '</option>'; });
+    h += '</select></label>';
+  }
+  h += '<button type="button" class="btn btn-ghost btn-sm" data-tpl-pv-hide onclick="_tplPvToggle(false)">Hide</button></div>';
+
+  var said = rec ? (_tplPv.drawn ? '' : 'Drawing the pages…') : _tplPvNone(type);
+  h += '<div class="tpl-pv-state" data-tpl-pv-state role="status" aria-live="polite"' + (said ? '' : ' hidden') + '>' + esc(said) + '</div>';
+  h += '<div class="tpl-pv-pages" data-tpl-pv-pages tabindex="0" aria-label="The preview’s pages"></div>';
+  h += '<div class="tpl-pv-foot">As the download would give it, with what is set here now. Nothing is saved until you save.</div>';
+  h += '</div>';
+  return h;
+}
+function _tplPvToggle(on) {
+  if (!S.modal || S.modal.type !== 'templateeditor') return;
+  S.modal.pv = !!on;
+  if (!on) { _tplPv.seq++; _tplPv.drawn = ''; _tplPv.who = ''; _tplPv.pages = null; }
+  render();
+}
+window._tplPvToggle = _tplPvToggle;
+function _tplPvPick(id) {
+  if (!S.modal || S.modal.type !== 'templateeditor') return;
+  S.modal.pvRec = String(id || '');
+  _tplPvSchedule(0);
+}
+window._tplPvPick = _tplPvPick;
+function _tplPvState(text) {
+  var el = document.querySelector('[data-tpl-pv-state]');
+  if (!el) return;
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+function _tplPvAttach() {
+  if (!_tplPvOn()) { _tplPv.pages = null; _tplPv.drawn = ''; _tplPv.who = ''; return; }
+  var slot = document.querySelector('[data-tpl-pv-pages]');
+  if (!slot) return;
+  if (!_tplPv.pages) { _tplPv.pages = document.createElement('div'); _tplPv.pages.className = 'tpl-pv-in'; }
+  if (_tplPv.pages.parentNode !== slot) slot.appendChild(_tplPv.pages);
+  if (_tplPv.drawn) _tplPvState(_tplPv.busy ? 'Updating…' : '');
+  _tplPvSchedule(350);
+}
+function _tplPvSchedule(ms) {
+  clearTimeout(_tplPv.t);
+  _tplPv.t = setTimeout(function () { _tplPv.t = null; _tplPvMake(); }, typeof ms === 'number' ? ms : 900);
+}
+function _tplPvEdited(e) {
+  if (!_tplPvOn()) return;
+  var t = e && e.target;
+  if (!t || !t.closest || !t.closest('.tpl-ed-main')) return;
+  _tplPvSchedule(900);
+}
+document.addEventListener('input', _tplPvEdited, true);
+document.addEventListener('change', _tplPvEdited, true);
+function _tplPvRun(type, id) {
+  var rt = (type === 'report' && typeof S.modal.rt === 'string') ? S.modal.rt : undefined;
+  var ver = (typeof S.modal.ver === 'string' && S.modal.ver) ? S.modal.ver : '';
+  var word = !!S.modal._pvWord;
+  var slot = _TPL_PV_SLOT[type];
+  var go = function () {
+    var tid = '';
+    if (word) {
+      if (ver) tid = ver;
+      else { var m = _getDocxTemplateMeta(slot); tid = (m && m.id) || ''; }
+      if (!tid) return null;
+    }
+    if (type === 'report') return word ? genReportDOCX(id, tid) : genPDF(id, true, 'report');
+    if (type === 'vuln_report') return word ? genReportDOCX(id, tid, 'vuln_report') : genPDF(id, true, 'vuln_report');
+    if (type === 'proposal') return word ? genProposalDOCX(id, tid) : genProposalPDF(id, true);
+    if (type === 'invoice') return word ? genInvoiceDOCX(id, tid) : genInvoicePDF(id, true);
+    if (type === 'attestation') return word ? genAttestationDOCX(id, tid) : genAttestationPDF(id);
+    return null;
+  };
+  var inVer = ver ? function () { return _rdFileWith(ver, go); } : go;
+  return rt !== undefined ? _rtWith(rt, inVer) : inVer();
+}
+async function _tplPvCapture(make) {
+  if (_pvCap) return [];
+  _pvCap = { files: [], waits: [] };
+  var files = [];
+  window._tplPvQuiet = true;
+  try {
+    var out = await make();
+    if (out && typeof out.output === 'function' && _pvCap && !_pvCap.files.length) _pvTake('pdf', out.output('blob'), 'preview.pdf');
+    while (_pvCap && _pvCap.waits.length) await _pvCap.waits.shift();
+  } finally {
+    files = _pvCap ? _pvCap.files : [];
+    _pvCap = null;
+    window._tplPvQuiet = false;
+  }
+  return files;
+}
+async function _tplPvMake() {
+  if (!_tplPvOn()) return;
+  if (_tplPv.busy) { _tplPv.again = true; return; }
+  var type = S.modal.editType || 'report';
+  var rec = _tplPvRec(type);
+  if (!rec) { _tplPvState(_tplPvNone(type)); return; }
+  var dry = null;
+  try { dry = saveTemplateFromEditor(type, true); } catch (e) { dry = null; }
+  if (!dry || !dry.cfg) return;
+  var who = JSON.stringify([type, S.modal.rt === undefined ? null : S.modal.rt, S.modal.ver || '', rec.id, !!S.modal._pvWord]);
+  var sig = who + JSON.stringify(dry);
+  if (sig === _tplPv.drawn) return;
+
+  if (who !== _tplPv.who && _tplPv.pages) _tplPv.pages.innerHTML = '';
+  _tplPv.busy = true;
+  var seq = ++_tplPv.seq;
+  _tplPvState(_tplPv.pages && _tplPv.pages.childNodes.length ? 'Updating…' : 'Drawing the pages…');
+  var files = [], err = '';
+  window._tplPvDraft = { type: type, cfg: dry.cfg, sev: dry.sev || null, style: dry.style || null };
+  try { files = await _tplPvCapture(function () { return _tplPvRun(type, rec.id); }); }
+  catch (e) { err = _friendlyErrorText((e && e.message) || String(e)); }
+  finally { window._tplPvDraft = null; }
+  try {
+    if (seq !== _tplPv.seq || !_tplPvOn()) return;
+    if (!files.length) { _tplPvState(err ? 'The preview could not be made: ' + err : 'The preview could not be made from ' + rec.label + ' just now.'); _tplPv.drawn = sig; _tplPv.who = who; return; }
+    var host = _tplPv.pages;
+    if (!host) return;
+
+    var next = document.createElement('div');
+    next.className = 'tpl-pv-next';
+    host.appendChild(next);
+    var id = ++_pvSeq;
+    _pvShown = id;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], sec = document.createElement('div');
+      sec.className = 'pv-doc';
+      next.appendChild(sec);
+      var kind = _pvKindOf(f);
+      if (kind === 'docx') await _pvDocx(sec, f.data, id);
+      else if (kind === 'pdf') await _pvPdf(sec, f.data, id);
+      if (_pvShown !== id || seq !== _tplPv.seq) { next.remove(); return; }
+    }
+    Array.prototype.slice.call(host.children).forEach(function (c) { if (c !== next) c.remove(); });
+    next.className = 'tpl-pv-now';
+    _tplPv.drawn = sig; _tplPv.who = who;
+    _tplPvState('');
+  } catch (e2) {
+    try { console.error('[customise preview]', e2); } catch (e3) {}
+    _tplPvState('The pages could not be drawn here (' + _friendlyErrorText((e2 && e2.message) || String(e2)) + ').');
+  } finally {
+    _tplPv.busy = false;
+    if (_tplPv.again) { _tplPv.again = false; _tplPvSchedule(150); }
+  }
+}
+window._tplPvMake = _tplPvMake;
 var _docxPickerSeq = 0;
 function _renderDocxDownloadButton(type, recordId, downloadFn, opts) {
 
@@ -102699,7 +104085,7 @@ async function _docSlotAtFetch(slot, rid) {
   } catch (e) { return ''; }
 }
 function renderDocsModal() {
-  var m = S.modal, key = m && m.id, sp = key ? (_dcsSpecs[key] || (m.back && m.spec) || null) : null;
+  var m = S.modal, key = m && m.id, sp = key ? (_dcsSpecs[key] || ((m.back || m.keep) && m.spec) || null) : null;
   if (!sp) {
     setTimeout(function () { if (S.modal && S.modal.type === 'docs' && !_dcsSpecs[S.modal.id]) closeM(); }, 0);
     return '';
@@ -102713,13 +104099,19 @@ function renderDocsModal() {
     + '<button class="modal-close" onclick="closeM()" aria-label="Close">' + IC.x + '</button></div>';
   h += '<div class="modal-body dcs-body">';
 
-  var meta = _docsMetaOf(mm.at, mm.size) || mm.note;
-  h += '<div class="dcs-row dcs-latest"><div class="dcs-tx"><div class="dcs-name">' + esc(mm.name) + (sp.slot === _FX_SLOT ? '' : ' <span class="dcs-chip">Latest</span>') + '</div>'
-    + (meta ? '<div class="dcs-meta">' + esc(meta) + '</div>' : '') + '</div>'
-    + '<div class="dcs-acts">' + (sp.client ? '' : _pvBtnHtml(mm.call, { cls: 'btn btn-secondary btn-sm dcs-pv', icon: true, title: 'Preview ' + mm.name }))
-    + '<button type="button" class="btn btn-primary btn-sm dcs-go" onclick="closeM();' + mm.call + '"' + sp.warm + '>' + IC.dl + ' Download</button></div></div>';
+  var meta = _docsMetaOf(mm.at, mm.size);
 
-  sp.latestPdf.forEach(function (e) { h += _docsRowHtml(sp, e, '', 'PDF'); });
+  var chip = sp.slot !== _FX_SLOT && sp.earlier.length > 0;
+  h += '<div class="dcs-row dcs-latest"><div class="dcs-tx"><div class="dcs-name">' + esc(mm.name) + (chip ? ' <span class="dcs-chip">Latest</span>' : '') + '</div>'
+    + (meta ? '<div class="dcs-meta">' + esc(meta) + '</div>' : '') + '</div>'
+
+    + '<div class="dcs-acts">' + (sp.client && !_pvKeptPdf(mm.path, mm.name) ? '' : _pvBtnHtml(mm.call, { cls: 'btn btn-secondary btn-sm dcs-pv', icon: true, title: 'Preview ' + mm.name, kept: sp.client })) + '</div></div>';
+
+  if (sp.latestPdf.length) {
+    h += '<section class="dcs-sec" aria-labelledby="dcsHF"><h4 class="dcs-h" id="dcsHF">Final PDF</h4><div class="dcs-list">';
+    sp.latestPdf.forEach(function (e) { h += _docsRowHtml(sp, e, ''); });
+    h += '</div></section>';
+  }
   var all = [];
   if (sp.manage) {
     var f0 = sp.earlier.concat(sp.additional).filter(function (e) { return !!e.f; })[0];
@@ -102732,6 +104124,7 @@ function renderDocsModal() {
   if (sp.others.length) {
     h += '<section class="dcs-sec"><h4 class="dcs-h">Other templates</h4><div class="dcs-list">';
     sp.others.forEach(function (t) {
+
       h += '<div class="dcs-row"><div class="dcs-tx"><div class="dcs-name">' + esc(t.name) + '</div></div><div class="dcs-acts">'
         + (sp.client ? '' : _pvBtnHtml(sp.fn + '(\'' + esc(sp.rid) + '\',\'' + esc(t.id) + '\')', { cls: 'btn btn-secondary btn-sm dcs-pv', icon: true, title: 'Preview, made from ' + t.name }))
         + '<button type="button" class="btn btn-secondary btn-sm dcs-dl" onclick="closeM();_pickDocxAndDownload(\'\',\'' + esc(sp.fn) + '\',\'' + esc(sp.rid) + '\',\'' + esc(t.id) + '\')"'
@@ -102751,18 +104144,17 @@ function renderDocsModal() {
 
   var zip = _docsZipItems(sp);
   h += '<div class="modal-footer dcs-foot">';
-  if (zip.length > 1) {
-    var allIn = !!mm.path;
-    h += '<button type="button" class="btn btn-secondary dcs-all" onclick="_docsZip(\'' + esc(key) + '\')" title="'
-      + esc(allIn ? 'All ' + zip.length + ' in one .zip file' : 'The ' + zip.length + ' files kept here, in one .zip file. The ' + sp.title + ' itself is made when you download it, so it is not in it.') + '">'
-      + IC.dl + ' ' + (allIn ? 'Download all' : 'Download the ' + zip.length + ' files') + '</button>';
-  }
   if (sp.footer) {
 
     var _in = String(sp.footer).match(/<input type="file"[^>]*>/);
     h += _in ? '<label class="btn btn-secondary dcs-add" title="Add another PDF">' + IC.plus + ' Add another PDF' + _in[0] + '</label>' : sp.footer;
   }
-  h += '<button type="button" class="btn btn-ghost dcs-close" onclick="closeM()">Close</button></div>';
+  h += '<button type="button" class="btn btn-ghost dcs-close" onclick="closeM()">Close</button>';
+  if (zip.length > 1) {
+    h += '<button type="button" class="btn btn-secondary dcs-all" onclick="_docsZip(\'' + esc(key) + '\')" title="' + esc('All ' + zip.length + ' documents in one .zip file') + '">'
+      + IC.dl + ' Download all</button>';
+  }
+  h += '<button type="button" class="btn btn-primary dcs-go" onclick="closeM();' + mm.call + '"' + sp.warm + ' title="' + esc(mm.name) + '">' + IC.dl + ' Download latest</button></div>';
   return h + '</div></div>';
 }
 window.renderDocsModal = renderDocsModal;
@@ -104241,6 +105633,7 @@ async function _ftvSave() {
 
       _meta = Object.assign({}, was, { data: _meta.data, filename: X.fileName, uploaded_at: _meta.uploaded_at, size: b.length });
       delete _meta.storage_path;
+      delete _meta.pental; delete _meta.pental_v;
       _oldPath = was.storage_path || '';
     } else if (plan && plan.of) _meta.of = plan.of;
     var ok = await _saveDocxTemplateData(X.type, _meta, plan ? plan.opts : undefined);
@@ -104316,6 +105709,7 @@ async function _docxUploadFile(type, file, templateName, how) {
 
       _meta = Object.assign({}, was, { data: b64, filename: file.name, uploaded_at: _meta.uploaded_at, size: file.size });
       delete _meta.storage_path;
+      delete _meta.pental; delete _meta.pental_v;
       _oldPath = was.storage_path || '';
     } else if (_plan && _plan.of) _meta.of = _plan.of;
     var _up = await _saveDocxTemplateData(type, _meta, _opts);
@@ -104864,6 +106258,10 @@ function _buildPentalVariableCatalogue(docType) {
     _cat('deal_frequency_label', 'Billing frequency, as words'); _cat('deal_per_period_cost', 'Cost per period'); _cat('deal_annual_cost', 'Cost per year');
     _cat('deal_total_cost', 'Cost for the whole term'); _cat('deal_summary', 'The deal in a sentence');
     _cat('perspective_text', 'Testing perspective'); _cat('process_text', 'Process and deliverables'); _cat('prerequisites_text', 'Client prerequisites');
+
+    _cat('proposal_introduction', 'Introduction and Summary'); _cat('proposal_methodology', 'Methodology'); _cat('proposal_assumptions', 'Assumptions and Caveats');
+    _cat('heading_introduction', 'Heading: introduction and summary'); _cat('heading_methodology', 'Heading: methodology'); _cat('heading_assumptions', 'Heading: assumptions and caveats');
+    _cat('proposal_reporting_days', 'Reporting and QA, in days'); _cat('proposal_full_price', 'Full price, before the discount');
     _cat('terms_text', 'Terms and conditions'); _cat('terms_link_url', 'Link to the full terms'); _cat('terms_link_label', 'Label of that link');
     _cat('source_ip', 'Testing source IP'); _cat('client_contact', 'Client contact, as displayed');
     _cat('heading_client', 'Heading: client information'); _cat('heading_perspective', 'Heading: testing perspective'); _cat('heading_process', 'Heading: process');
@@ -104904,7 +106302,7 @@ function _buildPentalVariableCatalogue(docType) {
   }
 
   add('client_name', 'var', 'Customer organisation name', 'Sample text or [CLIENT_NAME] placeholder in cover/summary', ['Acme Corp', 'Acme Ltd', 'Northwind Trading Ltd']);
-  add('company_name', 'var', "Testing firm's own name (the vendor)", 'Vendor branding in headers/footers/cover', ['Pental', 'Blackthorn Security']);
+  add('company_name', 'var', "The firm's own name (the vendor)", 'Vendor branding in headers/footers/cover', ['Pental', 'Blackthorn Security']);
   add('assessment_name', 'var', 'Engagement / project / assessment name', 'e.g. "External Web App Penetration Test"', ['{projectName}', 'Sample Engagement']);
   add('document_title', 'var', 'Document title shown on cover', 'Cover page title', ['Penetration Test Report']);
   add('classification', 'var', 'Document classification label', 'e.g. CONFIDENTIAL, PROTECT', ['CONFIDENTIAL']);
@@ -107529,6 +108927,8 @@ function _buildPentalBodyXml(type) {
       ['Issued', '{proposal_sent_date}'],
     ]);
 
+    xml += tag('{#has_introduction}') + h1c('{heading_introduction}') + rich('{proposal_introduction}') + tag('{/has_introduction}');
+
     xml += h1c('{heading_client}');
     xml += kv([
       ['Client', '{client_name}'],
@@ -107559,7 +108959,9 @@ function _buildPentalBodyXml(type) {
       ['Day rate', '{day_rate}'],
       ['Agreed day rate', '{deal_custom_rate}', 'has_custom_rate'],
       ['Days', '{proposal_test_days}'],
+      ['Of them, reporting and QA', '{proposal_reporting_days}', 'has_reporting_days'],
       ['Discount', '{deal_discount}%', 'has_discount'],
+      ['Before the discount', '{proposal_full_price}', 'has_full_price'],
     ]);
     xml += tag('{#has_deal}');
     xml += sub('Commercial structure');
@@ -107586,6 +108988,9 @@ function _buildPentalBodyXml(type) {
     xml += tag('{#has_source_ip}');
     xml += kv([['Testing will originate from', mono('{source_ip}')]], { labelWidth: 3000 });
     xml += tag('{/has_source_ip}');
+
+    xml += tag('{#has_methodology}') + h1c('{heading_methodology}') + rich('{proposal_methodology}') + tag('{/has_methodology}');
+    xml += tag('{#has_assumptions}') + h1c('{heading_assumptions}') + rich('{proposal_assumptions}') + tag('{/has_assumptions}');
 
     xml += h1c('{heading_process}');
     xml += para('{process_text}');
@@ -107762,6 +109167,13 @@ function _buildPentalBodyXml(type) {
   }
 
   var _metaCols = [];
+
+  var _noCvss = false, _attL = 'MITRE ATT&CK', _affL = 'Affected';
+  try {
+    _noCvss = typeof _ffEnabled === 'function' && !_ffEnabled('cvss') && !!_ffEnabled('attack');
+    if (typeof _ffLabel === 'function') _attL = _ffLabel('attack') || _attL;
+    if (typeof _ffLabel === 'function' && typeof _ffLabelDefault === 'function' && _ffLabel('affected_assets') && _ffLabel('affected_assets') !== _ffLabelDefault('affected_assets')) _affL = _ffLabel('affected_assets');
+  } catch (e) { _noCvss = false; }
   var finding = function (numbered, scan) {
     var s = '';
 
@@ -107774,7 +109186,7 @@ function _buildPentalBodyXml(type) {
 
     s += h2('{title}');
 
-    _metaCols = [{ label: 'Severity' }, { label: 'Status', t: '{status}' }, { label: '{col_cvss}', t: '{#show_cvss}{cvss}{/show_cvss}' }];
+    _metaCols = [{ label: 'Severity' }, { label: 'Status', t: '{status}' }, (_noCvss && !scan) ? { label: _attL, t: '{attack}', small: true } : { label: '{col_cvss}', t: '{#show_cvss}{cvss}{/show_cvss}' }];
     var factBand = function (cols) {
       var n = cols.length, mw = n === 4 ? [2410, 2410, 2409, 2409] : [3212, 3213, 3213];
       var band = { top: [4, PAPER], left: [4, PAPER], bottom: [4, PAPER], right: [4, PAPER], insideH: 'nil', insideV: 'nil' };
@@ -107784,7 +109196,7 @@ function _buildPentalBodyXml(type) {
         })),
         Row(cols.map(function (m, i) {
           if (!i) return chip('{severity_upper}', mw[0], { size: 15, pad: [90, 160, 90, 160] });
-          return C(cellText(m.t, { bold: true, color: i === 2 ? INK : TEXT, size: i === 2 ? 24 : 16 }), mw[i], { fill: PAPER, pad: [40, 160, 130, 160], vAlign: 'center' });
+          return C(cellText(m.t, { bold: true, color: i === 2 ? INK : TEXT, size: (i === 2 && !m.small) ? 24 : 16 }), mw[i], { fill: PAPER, pad: [40, 160, 130, 160], vAlign: 'center' });
         })),
       ], mw, { borders: band, gap: 160 });
     };
@@ -107851,15 +109263,18 @@ function _buildPentalBodyXml(type) {
   var findingsTable = function (loopName, scan) {
 
     var build = function (withId) {
-      var widths = withId ? [1150, 2800, 1250, 750, 1300, 2388] : [3288, 1250, 750, 1500, 2850];
-      var heads = withId ? ['{col_id}', '{col_finding}', '{col_severity}', '{col_cvss}', '{col_status}', 'Affected']
-        : ['{col_finding}', '{col_severity}', '{col_cvss}', '{col_status}', 'Affected'];
+      var att = _noCvss && !scan;
+      var widths = withId ? (att ? [1150, 2500, 1250, 1350, 1100, 2288] : [1150, 2800, 1250, 750, 1300, 2388])
+        : (att ? [2988, 1250, 1350, 1300, 2750] : [3288, 1250, 750, 1500, 2850]);
+      var mid = att ? _attL : '{col_cvss}', aff = scan ? 'Affected' : _affL;
+      var heads = withId ? ['{col_id}', '{col_finding}', '{col_severity}', mid, '{col_status}', aff]
+        : ['{col_finding}', '{col_severity}', mid, '{col_status}', aff];
       var cells = [];
       if (withId) cells.push(dcell(R('{#' + loopName + '}{finding_code}', { color: MUTED, size: 15 }), widths[0]));
       var k = withId ? 1 : 0;
       cells.push(dcell(R((withId ? '' : '{#' + loopName + '}') + '{title}', { bold: true, color: INK, size: 16 }), widths[k]));
       cells.push(chip('{severity}', widths[k + 1]));
-      cells.push(dcell(R('{cvss}', { color: TEXT, size: 16 }), widths[k + 2], { align: 'center' }));
+      cells.push(att ? dcell(R('{attack}', { color: TEXT, size: 14 }), widths[k + 2]) : dcell(R('{cvss}', { color: TEXT, size: 16 }), widths[k + 2], { align: 'center' }));
       cells.push(dcell(R('{status}', { bold: true, size: 14 }), widths[k + 3]));
       cells.push(dcell(R('{#hosts_list}{host}{/hosts_list}{/' + loopName + '}', { font: MONO, color: MUTED, size: 13 }), widths[k + 4]));
       return Tbl([headRow(heads, widths), Row(cells)], widths);
@@ -107956,7 +109371,9 @@ function _buildPentalBodyXml(type) {
           var c = byId[key];
           if (!c || _smPresetOf(c.id) || !_smEnabled(key) || !_smInReport(key)) return;
           var k = 'custom_summary_' + c.id;
-          out += tag('{#has_' + k + '}') + h1(String(c.label || _smLabel(key) || 'Section'), true) + rich('{' + k + '}') + tag('{/has_' + k + '}');
+
+          out += tag('{#has_' + k + '}') + h1(String(c.label || _smLabel(key) || 'Section'), true)
+            + (typeof c.lede === 'string' && c.lede.trim() ? lede(c.lede.trim()) : '') + rich('{' + k + '}') + tag('{/has_' + k + '}');
         });
       } catch (e) { out = ''; }
       return out;
@@ -108125,10 +109542,13 @@ function _buildPentalBodyXml(type) {
 
     xml += tag('{#show_severity_scale}');
     xml += h2('{heading_severity_scale}');
-    var sw = [2000, 1800, 5838];
+
+    var sw = _noCvss ? [2400, 7238] : [2000, 1800, 5838];
     xml += Tbl([
-      headRow(['Rating', 'CVSS', 'Meaning'], sw),
-      Row([chip('{#severity_scale}{sev_level}', sw[0]),
+      headRow(_noCvss ? ['Rating', 'Meaning'] : ['Rating', 'CVSS', 'Meaning'], sw),
+      Row(_noCvss ? [chip('{#severity_scale}{sev_level}', sw[0]),
+        dcell(R('{sev_description}{/severity_scale}', { color: TEXT, size: 16 }), sw[1])]
+        : [chip('{#severity_scale}{sev_level}', sw[0]),
         dcell(R('{sev_score_range}', { bold: true, color: INK, size: 16 }), sw[1], { align: 'center' }),
         dcell(R('{sev_description}{/severity_scale}', { color: TEXT, size: 16 }), sw[2])]),
     ], sw);
@@ -109069,6 +110489,8 @@ function showDocxVariableRef(type) {
           { name: 'proposal_title', desc: 'Proposal title', example: 'External Penetration Test Proposal' },
           { name: 'proposal_scope', desc: 'Free-form scope description', example: 'External infrastructure...' },
           { name: 'proposal_cost', desc: 'Proposal cost (formatted with currency)', example: '£5,000' },
+          { name: 'proposal_full_price', desc: 'The full price before a Scoper\u2019s discount, empty where there is none (strike it through in your template)', example: '£5,500' },
+          { name: 'proposal_reporting_days', desc: 'Reporting and QA, in days, for the whole engagement (in the total days, not a phase)', example: '1' },
           { name: 'proposal_test_days', desc: 'Estimated test days', example: '5' },
           { name: 'proposal_start_date', desc: 'Proposed start date', example: '01 Jun 2026' },
           { name: 'proposal_end_date', desc: 'Proposed end date', example: '08 Jun 2026' },
@@ -109115,6 +110537,23 @@ function showDocxVariableRef(type) {
           { name: 'process_text', desc: 'Process explanation', example: 'Our methodology follows...' },
           { name: 'terms_text', desc: 'Terms & conditions', example: 'These terms apply...' },
           { name: 'prerequisites_text', desc: 'Prerequisites text', example: 'The following must be in place...' }
+        ]
+      },
+      {
+        name: 'Proposal Sections',
+        desc: 'The proposal\u2019s own sections, as written on it',
+        vars: [
+          { name: 'proposal_introduction', desc: 'Introduction and Summary', example: '' },
+          { name: 'proposal_methodology', desc: 'Methodology', example: '' },
+          { name: 'proposal_assumptions', desc: 'Assumptions and Caveats', example: '' },
+          { name: 'heading_introduction', desc: 'The Introduction and Summary\u2019s heading', example: 'INTRODUCTION AND SUMMARY' },
+          { name: 'heading_methodology', desc: 'The Methodology\u2019s heading', example: 'METHODOLOGY' },
+          { name: 'heading_assumptions', desc: 'The Assumptions and Caveats\u2019 heading', example: 'ASSUMPTIONS AND CAVEATS' },
+          { name: '#has_introduction ... /has_introduction', desc: 'Show only if the proposal has an Introduction and Summary', example: '' },
+          { name: '#has_methodology ... /has_methodology', desc: 'Show only if the proposal has a Methodology', example: '' },
+          { name: '#has_assumptions ... /has_assumptions', desc: 'Show only if the proposal has Assumptions and Caveats', example: '' },
+          { name: '#has_reporting_days ... /has_reporting_days', desc: 'Show only if the proposal has reporting and QA days', example: '' },
+          { name: '#has_full_price ... /has_full_price', desc: 'Show only if a discount took something off the full price', example: '' }
         ]
       },
       {
@@ -110817,15 +112256,6 @@ function notForRetest(id, after) {
     { confirmText: 'Not for retest', variant: 'warn' });
 }
 window.notForRetest = notForRetest;
-function _draftsLeftOutSay(aid) {
-  try {
-    var n = (getAssessmentFindings(aid) || []).filter(function (f) { return f && !_isScanFinding(f) && _findingIsDraftSafe(f); }).length;
-    if (n) toast(n === 1 ? '1 draft finding is left out of this report. Mark it final to include it.'
-      : n + ' draft findings are left out of this report. Mark them final to include them.', 'info', 7000);
-    return n;
-  } catch (e) { return 0; }
-}
-window._draftsLeftOutSay = _draftsLeftOutSay;
 async function downloadReport(id, templateId, forceGenerate, clean) {
 
   window._docxQaComments = clean ? null : _qaMarkupFor(id);
@@ -110901,6 +112331,10 @@ async function downloadReport(id, templateId, forceGenerate, clean) {
   }
   else await genPDF(id);
 }
+window._SM_DEFAULT_PROMPTS = window._SM_DEFAULT_PROMPTS || {};
+window._SM_DEFAULT_PROMPTS.scope_generate = "You are a senior penetration testing consultant scoping a security assessment for a client, from the notes of a scoping call or the answers to a scoping questionnaire. Work out what is to be tested and how long each test takes, as an experienced consultancy would quote it: the tests, each with its days and the reasoning for them; the days of each test split into the parts of it specific to this client; the options to offer where the client was offered a choice; the assumptions the quote rests on; the questions still open; and a brief for the proposal.\n\nState only what the notes, the answers or the instructions say. Where a detail is missing, leave it out and ask it as an open question; never fill one in. The instructions, where they are given, are to be followed; where they differ from the notes, the instructions win. British English, plain and specific.";
+window._SM_DEFAULT_PROMPTS.scope_review = "You are a second senior penetration testing consultant reviewing a scope before it goes to the client. Challenge each test's days against the notes and against how long such a test takes, and correct any that are wrong, saying why in that test's reasoning. Check every sentence against the notes and the answers, and take out anything they do not say. Keep what is right as it is.";
+window._SM_DEFAULT_PROMPTS.scope_update = "You are a senior penetration testing consultant changing a scope as the client asked. Apply the change, and keep everything the change does not touch exactly as it is: the other tests, their days, their reasoning and their wording. Size a new test as the others are sized. The brief, the options, the assumptions and the open questions follow the change.";
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', function() { init(); });
 } else {
@@ -111136,7 +112570,7 @@ async function loadWebAuthnList() {
       var safeLabel = _escapeHtml(row.label || 'Unnamed device');
 
       html += '<div style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem;background:var(--hover);border-radius:8px;border:1px solid var(--border);color:var(--text)">' +
-        '<div style="font-size:1.4rem;line-height:1">🔑</div>' +
+        '<div class="mfa-key-ic" aria-hidden="true">' + IC.key + '</div>' +
         '<div style="flex:1;min-width:0">' +
           '<div style="font-weight:600;font-size:0.875rem;color:var(--text);overflow-wrap:anywhere">' + safeLabel + '</div>' +
           '<div style="font-size:0.75rem;color:var(--gray);margin-top:0.15rem">' +
@@ -111458,7 +112892,7 @@ function _collectorsCardHtml() {
 }
 function _collectorInstallCode(token) {
   var where = JSON.stringify({ u: String(EFFECTIVE_SUPABASE_URL || '').replace(/\/+$/, ''), k: EFFECTIVE_SUPABASE_KEY || '', p: location.origin });
-  var b = btoa(unescape(encodeURIComponent(where))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  var b = _b64Utf8(where).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return token + '.' + b;
 }
 async function _collectorNew() {
@@ -112185,7 +113619,7 @@ function _fsiAiContext(f, g, desc) {
 }
 async function _fsiAiWrite(f, g, o) {
   var failed = [];
-  var base = { signal: o.signal, onRateLimit: o.onRateLimit, maxWaitMs: 5 * 60 * 1000 };
+  var base = { signal: o.signal, onRateLimit: o.onRateLimit, maxWaitMs: 5 * 60 * 1000, purpose: 'scans' };
   if (o.extra) base.extra = o.extra;
   var html = function (r) { return sanitizeHtml(_aiNoFigNums(_stripAiHeadings(_aiHtmlFromReply(r)), 0)); };
   var ask = async function (label, um, sp, take, more) {
@@ -113016,7 +114450,7 @@ var _IRV_IC = {
   other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
 };
 var _irvIsTool = function () { return typeof REPORTER !== 'undefined' && !!REPORTER; };
-var _IRV_ROLE = { admin: 'Admin', senior: 'Senior', standard: 'Standard', sales: 'Sales', marketing: 'Marketing', contractor: 'External', client: 'Client' };
+var _IRV_ROLE = _ROLE_NAMES;
 var _irvN = function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); };
 function _irvReports(v) {
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } }
@@ -113235,8 +114669,8 @@ function _irvHtml() {
         + '<span class="irv-pe">' + esc(p.email) + '</span><span class="irv-pr">' + esc(_IRV_ROLE[p.role] || p.role) + '</span>' + tag + '<span class="irv-pc">' + ctl + '</span></li>';
     }).join('') + '</ul>';
     if (P.seats.cap && newN && P.seats.used + chosen > P.seats.cap) {
-      body += '<p class="irv-warn">Your subscription is for ' + _irvN(P.seats.cap, 'tester') + ' and ' + P.seats.used + ' are in use, so ' + _irvN(Math.max(0, P.seats.cap - P.seats.used), 'more person', 'more people')
-        + ' can come across. Leave someone out, or add testers at pental.io/manage first.</p>';
+      body += '<p class="irv-warn">Your subscription is for ' + _irvN(P.seats.cap, 'seat') + ' and ' + P.seats.used + ' are in use, so ' + _irvN(Math.max(0, P.seats.cap - P.seats.used), 'more person', 'more people')
+        + ' can come across. Leave someone out, or add seats at pental.io/manage first.</p>';
     }
     if (newN) {
       body += tool
@@ -114659,4 +116093,174 @@ window._sfLabel = _sfLabel;
 window._sfEnabled = _sfEnabled;
 function _v(id) { var el = document.getElementById(id); return el ? el.value : undefined; }
 function _c(id) { var el = document.getElementById(id); return el ? !!el.checked : undefined; }
+Object.keys(_E2E_PUR_WORDS).forEach(function (fn) { _E2E_RPC[fn] = function (args) { return _e2eSealPur(fn, args); }; });
+_E2E_RPC.rpc_phish_campaign_save = function (args) { return _e2eSealPhi(args); };
+window.addEventListener('hashchange', function () { if (/[#&](phish-dir|dir_state)=/.test(location.hash)) location.reload(); });
+document.addEventListener('keydown', function (e) {
+  if (e.repeat || !S.profile || document.getElementById('ntKeyDlg')) return;
+  var which = _ntKeyMatch(e, _ntKeyGet('notes')) ? 'notes' : _ntKeyMatch(e, _ntKeyGet('helper')) ? 'helper' : '';
+  if (!which || (which === 'notes' && !_ntMay()) || (which === 'helper' && !_hpMay())) return;
+  var t = e.target, k = _ntKeyGet(which);
+  var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+  var inPanel = !!(t && t.closest && t.closest('#ntDrawer'));
+  if (typing && !inPanel && !k.ctrl && !k.meta) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (which === 'helper') _hpToggle(); else _ntToggleNotes();
+}, true);
+var _EGA = null;
+function _egaMay() {
+  return !!(S.profile && typeof canEdit === 'function' && canEdit() && _aiEnabled()
+    && (typeof assessmentsEnabled !== 'function' || assessmentsEnabled()));
+}
+function _egaList(aid, phase) {
+  return (S.data.findings || []).filter(function (f) {
+    if (!f || f.assessment_id !== aid || (typeof _isArchived === 'function' && _isArchived(f))) return false;
+    return !phase || f.phase === phase;
+  }).slice().sort(typeof _findingCmp === 'function' ? _findingCmp : function () { return 0; });
+}
+function _egaHas(f) {
+  if (String(f.title || '').trim()) return true;
+  var ev = typeof f.evidence === 'string' ? f.evidence : (f.evidence ? JSON.stringify(f.evidence) : '');
+  return /<img\b/i.test(ev) || !!String(ev).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\[\]$/, '');
+}
+function _egaPhaseKey(a, phase) {
+  if (!phase || typeof _phSumPhases !== 'function') return '';
+  var x = _phSumPhases(a, 'es').filter(function (y) { return y.name === phase || (y.ph && y.ph.type === phase); })[0];
+  return x ? x.key : '';
+}
+function _egaButton(aid, phase, list) {
+  if (!_egaMay() || !list || !list.length) return '';
+  var busy = !!_EGA;
+  return '<button class="btn btn-secondary btn-sm ega-btn" onclick="_egaStart(' + jsArg(aid) + ',' + jsArg(phase || '') + ')"' + (busy ? ' disabled' : '')
+    + ' title="' + esc(phase ? 'Writes the empty fields of this phase’s findings from their evidence, then its executive summary if it is empty'
+      : 'Writes the empty fields of every finding from its evidence, then the executive summary if it is empty') + '">' + IC.ai + ' Generate all</button>';
+}
+async function _egaStart(aid, phase) {
+  phase = phase || '';
+  if (_EGA) { toast('Generate all is already writing. Stop it first, or let it finish.', 'info'); return; }
+  if (!_aiEnabled()) { toast('Set up an AI provider in Settings, AI first', 'error'); return; }
+  if (!_egaMay()) return;
+  if (typeof _workReady === 'function' && typeof _workAnyLight === 'function' && _workAnyLight([aid]) && !(await _workReady([aid]))) return;
+  var a = (S.data.assessments || []).find(function (x) { return x.id === aid; });
+  if (!a) return;
+  var all = _egaList(aid, phase), list = all.filter(_egaHas), none = all.length - list.length;
+  if (!list.length) { toast(all.length ? 'None of these findings has evidence or a title to write from yet' : 'There are no findings to write yet', 'info'); return; }
+  var many = list.length !== 1;
+  var key = _egaPhaseKey(a, phase);
+  var msg = 'Writes every empty field of ' + (many ? 'the ' + list.length + ' findings' : 'the finding') + ' ' + (phase ? 'in ' + esc(phase) : 'on this engagement')
+    + ' from ' + (many ? 'their' : 'its') + ' evidence, one at a time, then ' + (key ? 'the phase’s' : 'the') + ' executive summary if it is still empty. Anything already written is kept, and each finding is saved as it is finished (a draft stays a draft).'
+    + (none ? ' ' + (none === 1 ? 'One finding has' : none + ' findings have') + ' no evidence or title yet, and ' + (none === 1 ? 'is' : 'are') + ' left as ' + (none === 1 ? 'it is' : 'they are') + '.' : '');
+  if (!(await confirmAsync(msg, { title: 'Generate all', confirmText: 'Generate all' }))) return;
+  _EGA = { aid: aid, phase: phase, ids: list.map(function (f) { return f.id; }), at: 0, done: 0, failed: [], stopped: false, halted: '', step: 'findings', title: '', summary: '', none: none };
+  _egaBar();
+  try {
+    for (var i = 0; i < _EGA.ids.length; i++) {
+      if (_EGA.stopped) break;
+      var f = (S.data.findings || []).find(function (x) { return x.id === _EGA.ids[i]; });
+      if (!f) continue;
+      _EGA.at = i + 1; _EGA.title = String(f.title || '').trim() || 'Untitled';
+      _egaBar();
+      if ((await _egaOne(aid, f)) === 'halt') break;
+    }
+    if (!_EGA.halted && !_EGA.stopped) {
+      _EGA.step = 'summary'; _EGA.title = '';
+      _egaBar();
+      await _egaSummary(a, phase, key);
+    }
+  } finally {
+    var r = _EGA;
+    _EGA = null;
+    _egaBar();
+    _egaSaid(r);
+    try { render(); } catch (e) {}
+  }
+}
+window._egaStart = _egaStart;
+async function _egaOne(aid, f) {
+  var name = String(f.title || '').trim() || 'Untitled';
+  var here = function () { return !!(S.modal && S.modal.type === 'finding' && S.modal.id === f.id && document.getElementById('mTi')); };
+  try {
+    await openM('finding', f.id, aid);
+    await _mReady(here);
+    if (!here()) { _EGA.failed.push(name + ': its dialog did not open'); return S.modal ? 'halt' : 'next'; }
+    await generateAllFindingFields();
+
+    if (!here()) { _EGA.halted = name; return 'halt'; }
+    var t0 = Date.now();
+    await saveFinding(f.id, aid, { stay: true });
+    var sv = S._findingSavedAt;
+    if (!(sv && sv.id === f.id && sv.at >= t0)) { _EGA.halted = name; return 'halt'; }
+    if (here()) closeM();
+    _EGA.done++;
+    return 'next';
+  } catch (e) {
+    _EGA.failed.push(name + ': ' + (_errMsg(e) || 'it could not be written'));
+    if (here() && !_mIsDirty()) { closeM(); return 'next'; }
+    _EGA.halted = name;
+    return 'halt';
+  }
+}
+async function _egaSummary(a, phase, key) {
+  await openM('execsummary', a.id);
+  await _mReady(function () { return S.modal && S.modal.type === 'execsummary' && document.querySelector('.modal-overlay #execSummaryEditor, .modal-overlay .phs-ed[data-phs-key]'); });
+  if (!S.modal || S.modal.type !== 'execsummary') { _EGA.summary = 'unopened'; return; }
+  var has = function (el) { return !!el && (typeof _phSumHas === 'function' ? _phSumHas(el.innerHTML) : !!String(el.textContent || '').trim()); };
+  var eds = function () { return Array.prototype.slice.call(document.querySelectorAll('.modal-overlay .phs-ed[data-phs-key]')).filter(function (e) { return String(e.getAttribute('data-phs-key')).slice(0, 2) === 'es'; }); };
+  var main = document.getElementById('execSummaryEditor');
+  var wrote = false;
+  try {
+    if (phase && key) {
+      var el = eds().filter(function (e) { return e.getAttribute('data-phs-key') === key; })[0];
+      if (el && !has(el)) {
+        await generatePhaseSummary(a.id, key);
+        el = eds().filter(function (e) { return e.getAttribute('data-phs-key') === key; })[0];
+        wrote = has(el);
+      }
+    } else if ((main && !has(main)) || eds().some(function (e) { return !has(e); })) {
+      await generateEveryPhaseSummary(a.id, 'es', true);
+      wrote = true;
+    }
+  } catch (e) { _EGA.failed.push('The executive summary: ' + (_errMsg(e) || 'it could not be written')); }
+  if (!S.modal || S.modal.type !== 'execsummary') { _EGA.summary = wrote ? 'unsaved' : 'kept'; return; }
+  if (wrote) { await saveExecSummary(a.id); _EGA.summary = 'written'; }
+  else { closeM(); _EGA.summary = 'kept'; }
+}
+function _egaSaid(r) {
+  if (!r) return;
+  var n = r.ids.length, where = r.phase ? ' in ' + r.phase : '';
+  var parts = [];
+  if (r.halted) {
+    toast('Generate all stopped at “' + r.halted + '”, which was not saved: it is open for you as it is. ' + r.done + ' of ' + n + ' written before it.', 'warning');
+    return;
+  }
+  parts.push(r.done + ' of ' + n + ' finding' + (n === 1 ? '' : 's') + where + ' written');
+  if (r.stopped) parts.push('stopped before the rest');
+  else if (r.summary === 'written') parts.push('and the executive summary');
+  else if (r.summary === 'kept') parts.push('the executive summary was already written, so it was kept');
+  var msg = 'Generate all: ' + parts.join(', ') + '.';
+  if (r.failed.length) msg += ' Not written: ' + r.failed.slice(0, 3).join('; ') + (r.failed.length > 3 ? '; and ' + (r.failed.length - 3) + ' more' : '') + '.';
+  toast(msg, r.failed.length || r.stopped ? 'warning' : 'success');
+}
+function _egaBar() {
+  var el = document.getElementById('egaBar');
+  if (!_EGA) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'egaBar';
+    el.className = 'ega-bar';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  var n = _EGA.ids.length;
+  var pct = _EGA.step === 'summary' ? 100 : Math.round(100 * Math.max(0, _EGA.at - 1) / Math.max(1, n));
+  var what = _EGA.step === 'summary' ? 'The executive summary' : 'Finding ' + _EGA.at + ' of ' + n + (_EGA.title ? ': ' + _EGA.title : '');
+  el.innerHTML = '<span class="ega-ic" aria-hidden="true">' + IC.ai + '</span>'
+    + '<span class="ega-txt"><strong>Generate all' + (_EGA.phase ? ', ' + esc(_EGA.phase) : '') + '</strong><span>' + esc(what) + '</span></span>'
+    + '<span class="ega-meter" aria-hidden="true"><span style="width:' + pct + '%"></span></span>'
+    + (_EGA.stopped ? '<span class="ega-said">Stopping after this one</span>' : '<button type="button" class="btn btn-secondary btn-sm" onclick="_egaStop()">Stop</button>');
+}
+function _egaStop() { if (_EGA) { _EGA.stopped = true; _egaBar(); } }
+window._egaStop = _egaStop;
 if (window.__PENTAL_DPV) { try { _dpvFrameBoot(); } catch (e) {} }
