@@ -11,12 +11,14 @@ var _DASH_WIDGETS = {};
 var _E2E_GRC_WORDS = {};
 var _E2E_PUR_WORDS = {};
 var _GRC_PAGES = [];
+var _HP = {};
 var _HPC_HELD = {};
 var _PHI_PAGES = [];
 var _PP_PROMPT_KEYS = [];
 var _PUR_PAGES = [];
 function _SCAN_FIELD_DEFS() { return []; }
 var _SCAN_GUIDE = '';
+var _SCAN_LIVE_SINCE = 0;
 var _SCAN_NOT_UPDATED = '';
 var _SCAN_PROVIDER_COLS = null;
 var _SCAN_SEV_ORDER = {};
@@ -43,6 +45,7 @@ function _checkProposalPdfCache() { return; }
 function _clientDocDownloadHtml() { return ''; }
 function _clientDocPickerHtml() { return ''; }
 function _clientDocShows() { return false; }
+function _dashBandCheck() { return false; }
 function _dashEdAvailableWidgets() { return; }
 function _dashEdFresh() { return {}; }
 function _dashEdLoadLayoutForRole() { return {}; }
@@ -83,6 +86,7 @@ function _engInvoices() { return []; }
 function _findingTicketsHtml() { return ''; }
 async function _finishDocsConnect() { return; }
 async function _finishXeroConnect() { return Promise.resolve(null); }
+function _grcAiEnsure() { return; }
 function _grcClientHas() { return; }
 function _grcOffNote() { return ''; }
 function _grcPerson() { return; }
@@ -117,13 +121,18 @@ function _mayDeliver() { return false; }
 function _migPanelHtml() { return ''; }
 function _ntDockEnsure() { return; }
 function _ntDockHtml() { return ''; }
+function _ntFirmCardHtml() { return ''; }
 function _ntKeepAfter() { return; }
 function _ntKeepBefore() { return; }
 function _ntKeyGet() { return; }
+function _ntKeyHas() { return; }
 function _ntKeyMatch() { return; }
 function _ntMay() { return; }
 function _ntPreload() { return; }
+function _ntProfileCardHtml() { return ''; }
+function _ntRestore() { return; }
 function _ntShow() { return; }
+function _ntToggleBoth() { return; }
 function _ntToggleNotes() { return; }
 function _onScanFindingPage() { return false; }
 function _ownMay() { return false; }
@@ -150,6 +159,7 @@ function _proposalFilename() { return; }
 function _pstCfg() { return {}; }
 function _pstClientCardHtml() { return ''; }
 function _pstMay() { return false; }
+function _purAiEnsure() { return; }
 function _purClientHas() { return; }
 function _purEngCardHtml() { return ''; }
 function _purSettingsHtml() { return ''; }
@@ -225,6 +235,8 @@ function _scanCapNow() { return; }
 function _scanFindingContext() { return {}; }
 function _scanFinish() { return; }
 function _scanImportParse() { return {}; }
+async function _scanLiveFindings() { return Promise.resolve(null); }
+function _scanLiveHeard() { return; }
 function _scanMapTargets() { return; }
 function _scanProvidersHtml() { return; }
 function _scanRow() { return; }
@@ -238,6 +250,7 @@ function _selfScanModuleOn() { return false; }
 async function _showPushToken() { return Promise.resolve(null); }
 function _signatureOn() { return false; }
 function _socClientMonitored() { return; }
+function _socConnStandalone() { return Promise.resolve(null); }
 function _socOffNote() { return ''; }
 function _socPerson() { return; }
 function _socSettingsHtml() { return ''; }

@@ -492,6 +492,17 @@ input[type="date"]{font-family:var(--font-mono);font-size:0.85rem}
 [data-theme="light"] .alert-info{background-color:var(--card);background-image:linear-gradient(rgba(59,130,246,0.08),rgba(59,130,246,0.08));border-color:rgba(59,130,246,0.5)}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}@media (max-width:1100px){.grid-3{grid-template-columns:1fr 1fr}}@media (max-width:700px){.grid-3{grid-template-columns:1fr}}.clickable{cursor:pointer}.clickable:hover{color:var(--accent)}.flex{display:flex;align-items:center}.flex-wrap{flex-wrap:wrap}.gap-1{gap:0.25rem}.gap-2{gap:0.5rem}.mb-2{margin-bottom:0.5rem}.mb-4{margin-bottom:1rem}.mt-2{margin-top:0.5rem}.mt-4{margin-top:1rem}.mono{font-family:var(--font-mono);font-size:0.85rem}.small-text{font-size:0.8rem}.sub-text{font-size:0.75rem;color:var(--gray);font-family:var(--font-mono)}.text-muted{color:var(--text)}.empty{text-align:center;color:var(--gray);padding:2rem;font-size:0.85rem}.empty-page{text-align:center;padding:4rem;color:var(--gray)}.empty-page h2{color:var(--text);margin-bottom:0.5rem}.empty-page p{color:var(--gray);font-size:0.9rem}.finding-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem}.finding-title{font-size:1.3rem;font-weight:700}
 .toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:200;display:flex;flex-direction:column;gap:0.5rem}.toast{padding:0.8rem 1rem;border-radius:6px;font-size:0.85rem;animation:toastIn 0.2s ease-out;display:flex;align-items:center;gap:0.5rem;background:var(--toast-bg,#18181b);color:var(--toast-text,#fff)}.toast svg{stroke:var(--toast-text,#fff)}.toast-success{background:var(--toast-success,#22c55e);color:#fff}.toast-success svg{stroke:#fff}.toast-error{background:#991b1b;color:#fff}.toast-error svg{stroke:#fff}.toast-warning,.toast-warn{background:#d97706;color:#fff}.toast-warning svg,.toast-warn svg{stroke:#fff}.toast-info{background:#3b82f6;color:#fff}.toast-info svg{stroke:#fff}@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}.toast.hiding{opacity:0;transform:translateY(10px);transition:opacity 0.3s,transform 0.3s}
+/* 2289: a toast said in a few words, with Details and Undo as buttons of its own (Details keeps it up until it is closed) */
+.toast.toast-has-acts{align-items:flex-start;max-width:min(560px,calc(100vw - 3rem))}
+.toast-has-acts .toast-icon{margin-top:0.1rem}
+.toast-has-acts .toast-content{flex:1 1 auto;min-width:0}
+.toast-acts{display:flex;align-items:center;gap:0.3rem;flex:none;margin-left:0.6rem}
+.toast-act{background:rgba(255,255,255,0.18);border:0;color:inherit;font:inherit;font-size:0.78rem;font-weight:600;padding:0.22rem 0.6rem;border-radius:4px;cursor:pointer;white-space:nowrap}
+.toast-act:hover{background:rgba(255,255,255,0.3)}
+.toast-x{background:none;border:0;color:inherit;font-size:1.15rem;line-height:1;padding:0.1rem 0.3rem;cursor:pointer;opacity:0.85}
+.toast-x:hover{opacity:1}
+.toast-act:focus-visible,.toast-x:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.toast-more{margin-top:0.45rem;white-space:pre-line;font-size:0.8rem;line-height:1.45;max-height:50vh;overflow-y:auto}
 .confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:250;animation:confirmOverlayIn 0.2s ease}@keyframes confirmOverlayIn{0%{opacity:0}100%{opacity:1}}.confirm-dialog{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:1.5rem;max-width:400px;text-align:center}.confirm-dialog-modern{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.75rem 1.5rem 1.25rem;max-width:420px;width:calc(100% - 2rem);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.03) inset;animation:confirmDialogIn 0.25s cubic-bezier(0.16,1,0.3,1)}@keyframes confirmDialogIn{0%{opacity:0;transform:translateY(8px) scale(0.97)}100%{opacity:1;transform:none}}.confirm-dialog-modern .confirm-icon{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;margin:0 auto 0.9rem}.confirm-dialog-modern .confirm-title{font-family:var(--font-display);font-size:1.08rem;font-weight:700;color:var(--text);letter-spacing:0.01em;margin-bottom:0.5rem}.confirm-dialog-modern .confirm-message{color:var(--gray);font-size:0.88rem;line-height:1.55;margin-bottom:1.3rem}.confirm-dialog-modern .confirm-actions{display:flex;gap:0.5rem;justify-content:flex-end}.confirm-dialog-modern .confirm-actions .btn{min-width:92px;padding:0.55rem 1.1rem;font-size:0.85rem;border-radius:8px}.confirm-title{font-family:var(--font-display);font-size:1rem;margin-bottom:0.75rem}.confirm-message{color:var(--text);margin-bottom:1.5rem}.confirm-actions{display:flex;gap:0.75rem;justify-content:center}.confirm-actions .btn-danger{background:var(--red);color:#fff !important;border:1px solid var(--red)}.confirm-actions .btn-danger:hover{background:#7f1515;border-color:#7f1515}
 /* 1686: a second copy of the .grid-3 rule stood here, after the media queries
    that take it to two columns under 1100px, and put three back: three cards a
@@ -546,7 +557,15 @@ input[type="date"]{font-family:var(--font-mono);font-size:0.85rem}
 .modal-content{background:var(--card);border:1px solid var(--border);border-radius:10px;max-width:700px;width:95%;max-height:90vh;max-height:min(90vh,100%);overflow:auto;box-shadow:0 25px 60px rgba(0,0,0,0.5)}
 .modal-content.modal-lg{max-width:1060px}
 @media(max-width:900px){.sidebar{display:none;position:fixed;z-index:60}.sidebar.open{display:flex}.mobile-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:55}.mobile-overlay.open{display:block}.main{margin-left:0}.header{padding-left:1rem}.mob-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:none;border:1px solid var(--border);border-radius:6px;color:var(--text);cursor:pointer;flex-shrink:0;margin-right:0.75rem}.mob-toggle svg{width:20px;height:20px}.form-row,.grid-2,.grid-3{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.page-header{flex-direction:column;gap:0.75rem}.modal{max-width:95vw}.content{padding:1rem}.mob-table{display:none}.mob-cards{display:flex!important}}
-@media(min-width:901px){.mob-toggle{display:none}.mobile-overlay{display:none!important}.mob-cards{display:none!important}}
+@media(min-width:901px){.mob-toggle{display:none}.mobile-overlay{display:none!important}.mob-cards:where(:not(.main .mob-cards)){display:none!important}}
+/* 2286: THE PAGE LAID OUT BY ITS OWN WIDTH TOO ("fix low width areas"). Beside the notes panel the page can be far
+   narrower than the window. The page is a container (`page`), and each `@media (max-width: N)` rule below has a twin
+   for it, made by the portal as the stylesheet is read (_pageCqAll in app.js): at N less 265 pixels (the sidebar and a
+   scrollbar), a phone's rule at its own width up to 635. So the page beside the panel is laid out as a window that
+   leaves it that width. A rule for wide screens that lays out the page is the page's to meet as well (here, Settings
+   from 1600px, the dashboard's charts from 1200px, a QA comment's rail from 1101px). */
+.main{container-type:inline-size;container-name:page}
+@media(min-width:901px){@container page (min-width:636px){.mob-cards{display:none!important}}}
 
 /* Signature canvas */
 .sig-canvas{border:2px dashed var(--border);border-radius:4px;background:#ffffff;cursor:crosshair;display:block;width:100%;max-width:100%;height:200px;touch-action:none}
@@ -1062,7 +1081,46 @@ mark.qa-sugg.active{box-shadow:inset 0 -1.15em 0 rgba(var(--notification-color-r
    none at all in the summary cards. One rule now, with the Word report's
    indent (a quarter of an inch a level), bullets going disc, circle, square
    down the levels as Word draws them, and numbers at every level. */
+/* 2308: what the AI GRC made, marked; its card on the GRC overview */
+.grc-ai-chip{display:inline-flex;align-items:center;gap:0.25rem;margin-left:0.35rem;padding:0.05rem 0.45rem;border-radius:999px;font-size:0.68rem;font-weight:600;line-height:1.5;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);white-space:nowrap;vertical-align:middle}
+.grc-ai-chip svg{width:11px;height:11px}
+.grc-ai-note{display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;margin:0.4rem 0 0}
+.grc-ai-note svg{width:14px;height:14px;flex-shrink:0}
+.grc-ai-card .card-title svg{width:16px;height:16px;vertical-align:-2px}
+
+/* 2306: a written section's versions, beside it */
+.sv-bar{display:flex;justify-content:flex-end;margin:0 0 0.3rem}
+.sv-open{display:inline-flex;align-items:center;gap:0.35rem;background:none;border:1px solid var(--border);border-radius:999px;padding:0.15rem 0.65rem;font-size:0.74rem;color:var(--gray);cursor:pointer;font-family:inherit}
+.sv-open svg{width:13px;height:13px}
+.sv-open:hover,.sv-open[aria-expanded="true"]{color:var(--text);border-color:var(--accent)}
+.sv-n{font-size:0.68rem;min-width:1.1rem;padding:0 0.3rem;border-radius:999px;background:var(--bg);color:var(--text);text-align:center}
+.sv-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.9rem;align-items:start}
+.sv-left,.sv-right{min-width:0}
+.sv-side-h{font-size:0.72rem;font-weight:600;color:var(--gray);margin:0 0 0.3rem}
+.sv-right{border:1px solid var(--border);border-radius:8px;padding:0.6rem;background:var(--bg)}
+.sv-head{display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem}
+.sv-title{font-weight:600;font-size:0.82rem;flex:1}
+.sv-list{display:flex;flex-direction:column;gap:0.3rem;max-height:420px;overflow:auto}
+.sv-row{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:0.45rem 0.6rem;cursor:pointer;color:var(--text);font-family:inherit}
+.sv-row:hover:not(:disabled){border-color:var(--accent)}
+.sv-row:disabled{cursor:default;opacity:0.7}
+.sv-rn{font-size:0.8rem;font-weight:600;overflow-wrap:anywhere}
+.sv-rm{font-size:0.7rem;color:var(--gray);overflow-wrap:anywhere}
+.sv-empty,.sv-said{font-size:0.78rem;color:var(--gray);margin:0.2rem 0 0.4rem}
+.sv-name{margin-bottom:0.4rem}
+.sv-meta{font-size:0.7rem;color:var(--gray);margin:0.3rem 0}
+.sv-acts{display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.4rem}
+@media (max-width:900px){.sv-cols{grid-template-columns:minmax(0,1fr)}}
+/* 2305: a tab opened before a newer portal was deployed says so */
+.np-bar{display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.9rem;margin-bottom:1rem;border:1px solid var(--accent);border-radius:8px;background:var(--card)}
+.np-bar>svg{width:18px;height:18px;flex-shrink:0;color:var(--accent)}
+.np-words{flex:1;min-width:0}
+.np-title{font-weight:600;font-size:0.82rem;color:var(--text)}
+.np-sub{font-size:0.74rem;color:var(--gray);margin-top:1px;overflow-wrap:anywhere}
+@media (max-width:640px){.np-bar{flex-wrap:wrap}.np-words{flex-basis:100%}}
 .rich-content ul,.rich-content ol,.rich-editor ul,.rich-editor ol,[data-qa-field] ul,[data-qa-field] ol{margin:0 0 0.75rem;padding-left:1.5rem;list-style-position:outside}
+/* 2304: a list saved before 2304 with the space a pasted page gave it (padding:0) drew its markers beyond the editor's edge, out of sight while the report printed them; drawn at the portal's indent. One that names its own marker (none among them) is left as it is. */
+:is(.rich-content,.rich-editor,[data-qa-field]) :is(ul,ol)[style*="padding"]:not([style*="list-style"]){padding-left:1.5rem !important}
 .rich-content ul,.rich-editor ul,[data-qa-field] ul{list-style-type:disc}
 .rich-content ul ul,.rich-editor ul ul,[data-qa-field] ul ul{list-style-type:circle}
 .rich-content ul ul ul,.rich-editor ul ul ul,[data-qa-field] ul ul ul{list-style-type:square}
@@ -2035,6 +2093,41 @@ td > .co-peer-slot,.mob-card-title > .co-peer-slot{position:relative;display:inl
 td > .co-peer-slot > .co-peers,.mob-card-title > .co-peer-slot > .co-peers{position:absolute;left:0.3rem;top:0;transform:translateY(-50%);margin:0;padding:1px;gap:0.15rem;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--border);white-space:nowrap}
 td > .co-peer-slot .co-peer,.mob-card-title > .co-peer-slot .co-peer{width:1.25rem;height:1.25rem;font-size:0.55rem}
 td > .co-peer-slot .co-peers-label,.mob-card-title > .co-peer-slot .co-peers-label{display:none}
+/* 2310: WHO IS HERE STAYS SHORT OF THE NEXT COLUMN. [stated] Arian, 14 December 2026, with a screenshot of Other
+   Assessments at a narrow width: "fix ui bug here". The initials of two people in an engagement stood over its dates:
+   2127's chips stand over the gap after the name, and two chips were wider than the gap. A row's chips (`.co-row`,
+   wherever the slot is in its cell) are one chip now: one person's initials, or how many there are (the names are in
+   the tip), no wider than the gap; where a table's gaps are narrower than that (the sizer marks the table `dt-gap-s`,
+   app.js _dtAllot), a dot in its place, ringed blue where one of them is writing. They still take no room: every gap
+   between a table's columns stays the same, ink to ink (1689), and nothing moves when somebody comes or goes. In a
+   card's title, the end of the name keeps room for the chip (a card is not spaced by its gaps). A badge a name ends
+   in and the chip after it are kept on one line (`.co-keep`, app.js _coKeep). */
+.co-peer-slot.co-row{position:relative;display:inline-block;width:0;height:0;vertical-align:middle}
+.co-peer-slot.co-row:empty{display:none}
+.co-peer-slot.co-row > .co-peers{position:absolute;left:0.15rem;top:0;transform:translateY(-50%);margin:0;padding:1px;gap:0;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--border);white-space:nowrap}
+.co-peer-slot.co-row .co-peer{width:1.15rem;height:1.15rem;font-size:0.5rem}
+.co-peer-slot.co-row .co-peers-label{display:none}
+.co-peers > .co-peer.co-row-more{display:none}
+.co-peer-slot.co-row .co-many > .co-peer:not(.co-row-more){display:none}
+.co-peer-slot.co-row .co-many > .co-peer.co-row-more{display:inline-flex}
+table.dt-gap-s .co-peer-slot.co-row > .co-peers{left:1px;padding:0;background:none;box-shadow:none}
+table.dt-gap-s .co-peer-slot.co-row .co-peer{width:0.4rem;height:0.4rem;font-size:0;border:0;background:var(--gray);box-shadow:none}
+table.dt-gap-s .co-peer-slot.co-row .co-peer.editing{background:var(--blue)}
+.mob-card-title .co-peer-slot.co-row{display:inline;width:auto;height:auto;vertical-align:baseline}
+.mob-card-title .co-peer-slot.co-row::after{content:'\00a0';font-size:0;letter-spacing:1.6rem}
+.mob-card-title .co-peer-slot.co-row > .co-peers{top:50%}
+.co-keep{white-space:nowrap}
+/* 2312: the AI Purple Team: an exercise's hosts under its heading; the summary of its report, as paragraphs */
+.pur-hosts{margin:0.35rem 0 0}
+.pur-summary p{margin:0 0 0.6rem;line-height:1.55}
+.pur-summary p:last-child{margin-bottom:0}
+/* 2310: a picture the helper's model is not given, said on its chip; and a picture the model refused, under its answer */
+.hp-file-w.hp-file-nopic{color:var(--amber);white-space:normal}
+.hp-picnote{margin:0.25rem 0 0;font-size:0.72rem;color:var(--amber)}
+/* 2311: a page the helper wrote, shown working */
+.hp-html-acts{display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.35rem}
+.it-dlg.hp-preview-dlg{width:min(1100px,96vw);max-width:96vw}
+iframe.hp-preview{display:block;width:100%;height:min(70vh,720px);border:1px solid var(--border);border-radius:6px;background:#fff}
 
 .co-conflict{border:1px solid var(--border);border-left:2px solid var(--amber);border-radius:8px;padding:0.9rem 1rem;background:var(--card)}
 .co-conflict-head{display:flex;align-items:center;gap:0.45rem;font-size:0.9rem;margin-bottom:0.35rem}
@@ -3196,6 +3289,8 @@ body.rb-barred{min-height:calc(100vh - var(--rb-bar,3rem))}
 .ss-prog-bar { height: 100%; background: var(--accent); border-radius: 3px;
   transition: width 0.6s ease; width: 0; }
 .ss-prog-idle { width: 35%; animation: ss-prog-slide 1.4s ease-in-out infinite; }
+/* 2263: held by its scanner: where it got to, still, in the quieter colour. */
+.ss-prog-held { background: var(--gray); transition: none; }
 @keyframes ss-prog-slide {
   0%   { margin-left: -35%; }
   100% { margin-left: 100%; }
@@ -4220,10 +4315,10 @@ table.dt.dt-tight th.ar-cb,table.dt.dt-tight td.ar-cb{width:calc(16px + 2 * var(
   [data-theme="light"] .qa-diff-panel .qa-editor-slot .qa-edit-acts{background:var(--input-bg,var(--bg))}
   /* Comment, pressed: the box to write it in holds under the head too, beside
      the words being read, where the comments sit beside the field. */
-  @media (min-width:1101px){
+  @media (min-width:1101px){@container page (min-width:836px){
     .qa-field-wrap > .qa-cmt-rail{align-self:stretch}
     .qa-cmt-rail > .qa-cmt-new{position:sticky;top:calc(var(--qa-stick,0px) + var(--qa-head-h,2.4rem) + 0.5rem);z-index:5}
-  }
+  }}
 }
 @media (max-width:900px){@supports selector(:has(a)) and (overflow:clip){.qa-editor-slot .qa-edit-acts{bottom:calc(66px + env(safe-area-inset-bottom,0px))}}}
 @media (prefers-reduced-motion:reduce){.qa-frow-head.qa-stick{transition:none}}
@@ -6044,7 +6139,7 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
 .pst-kpi-sub{font-size:0.72rem;color:var(--gray);margin-top:0.35rem;line-height:1.45}
 .pst-note{margin:-0.8rem 0 1rem}
 .pst-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:1rem;margin-bottom:1rem}
-@media (min-width:1200px){.pst-charts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1200px){@container page (min-width:935px){.pst-charts{grid-template-columns:repeat(3,minmax(0,1fr))}}}
 .pst-charts .card{margin:0}
 .pst-chart{width:100%;height:auto;display:block}
 .pst-grid{stroke:var(--border);stroke-width:1}
@@ -6435,7 +6530,7 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
    wide as the page now: the column of tabs (0.9rem, its headings 0.78rem,
    15rem wide; they were 0.8rem, 0.72rem and 12.5rem), and in a card its
    title, its sentences and its small buttons. */
-@media (min-width:1600px){
+@media (min-width:1600px){@container page (min-width:1335px){
   .set-layout{grid-template-columns:15rem minmax(0,1fr);gap:2rem}
   .set-nav .settings-tabs-bar{gap:2px}
   .set-nav .settings-tab{gap:0.55rem;padding:0.45rem 0.85rem;font-size:0.9rem}
@@ -6446,7 +6541,7 @@ body.afm-dragging,body.afm-dragging *{cursor:grabbing!important;-webkit-user-sel
   .set-main .sub-text,.set-main .hint,.set-main .rt-strip-t{font-size:0.875rem}
   .set-main .set-p{font-size:0.9rem}
   .set-main .btn-sm{font-size:0.84rem}
-}
+}}
 /* A module's tile on Feature Modules: where its own settings are. */
 .mod-go{display:inline-block;margin-top:0.4rem;padding:0;border:none;background:none;color:var(--accent);font:inherit;font-size:0.74rem;font-weight:600;cursor:pointer}
 .mod-go:hover{text-decoration:underline}
@@ -7064,6 +7159,12 @@ table.dt.dt-spread:not(.dt-tight) > * > tr > :last-child{padding-right:1.25rem}
 .tpl-pv-in{position:relative;min-height:100%}
 .tpl-pv-next{position:absolute;left:0;right:0;top:0;visibility:hidden;pointer-events:none}
 .tpl-pv-foot{padding:0.4rem 0.75rem;font-size:0.72rem;color:var(--gray);border-top:1px solid var(--border);background:var(--card)}
+/* 2302: a Word file's own styles for each kind of content, in its Customise's Style tab (app.js _tplStylesHtml) */
+.tpl-sm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 1rem;align-items:end}
+.tpl-sm-grid .form-group{margin-bottom:0.85rem;min-width:0}
+.tpl-sm-grid .form-label{flex-wrap:wrap;row-gap:0.1rem}
+.tpl-sm-grid .form-label .hint{flex-basis:100%}
+.tpl-sm-grid .form-select{padding:0.5rem 0.75rem;font-size:0.88rem}
 @media (max-width:1100px){
   .tpl-ed-body{flex-direction:column;overflow:auto!important}
   .tpl-ed-with-pv .tpl-ed-main{flex:0 0 auto;max-height:60vh}
@@ -7665,6 +7766,30 @@ input.sc-el-name:hover,input.sc-el-name:focus{border-color:var(--border);outline
 .soc-cl-inc-h{display:flex;align-items:center;flex-wrap:wrap;gap:0.45rem}
 .soc-cl-rep{padding:0.5rem 0;border-top:1px solid var(--border)}
 .soc-cl-rep > summary{cursor:pointer}
+/* 2293: what was done on a client's systems for an incident raised with them */
+.soc-cl-done{margin:0.5rem 0 0;padding:0.45rem 0.7rem;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 6px 6px 0;font-size:0.85rem}
+.soc-cl-done ul{margin:0.25rem 0 0;padding-left:1.1rem;line-height:1.55}
+/* 2294: a GRC programme's reports, and their layouts in Settings, GRC */
+.grc-reps{display:flex;flex-direction:column}
+.grc-rep{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0.7rem 0;border-top:1px solid var(--border)}
+.grc-rep:first-child{border-top:0;padding-top:0}
+.grc-rep-t{min-width:0;flex:1}
+.grc-rep-t .sc-dim{font-size:0.82rem;margin-top:0.15rem;line-height:1.45}
+@media (max-width:640px){.grc-rep{flex-direction:column;align-items:flex-start}}
+/* 2251c: a client's sensor, on Monitoring (their card's own block, above their sources) and in their portal */
+.soc-sensor{margin:0 0 0.9rem;padding:0.65rem 0.8rem;border:1px solid var(--border);border-radius:8px;background:rgba(127,127,127,0.04)}
+.soc-sensor-h{display:flex;align-items:center;flex-wrap:wrap;gap:0.45rem}
+.soc-sensor-said{margin:0.35rem 0 0;font-size:0.85rem;line-height:1.55;overflow-wrap:anywhere}
+.soc-sensor-acts{margin-top:0.55rem}
+.soc-sensor-bad{color:var(--red-text)}
+/* 2265: a client's connection to their cloud, beside their sensor (Monitoring) and on their own page */
+.soc-conn{margin:0 0 0.9rem;padding:0.65rem 0.8rem;border:1px solid var(--border);border-radius:8px;background:rgba(127,127,127,0.04)}
+.soc-conn-h{display:flex;align-items:center;flex-wrap:wrap;gap:0.45rem}
+.soc-conn-acts{margin-top:0.55rem}
+.soc-conn code{overflow-wrap:anywhere}
+.soc-cl-sensor .card-header{flex-wrap:wrap;gap:0.5rem}
+.soc-cl-sensor .card-body > p{line-height:1.55}
+.soc-cl-sensor .soc-sensor-h{margin-bottom:0.5rem}
 .it-dlg.soc-dlg-wide{max-width:52rem}
 /* 2248 (#877): an agent's script, saved with its token, and what it is for */
 .soc-agent{display:flex;align-items:center;flex-wrap:wrap;gap:0.5rem 0.75rem;margin:0.5rem 0 0}
@@ -7796,6 +7921,11 @@ td.grc-due-now{color:var(--red-text);font-weight:600}
 .pur-test{align-items:flex-start;margin:0.15rem 0 0.15rem 0.5rem}
 .pur-test > span{display:flex;flex-direction:column;min-width:0}
 .pur-attr{font-size:0.75rem;margin:0.25rem 0 0}
+/* 2310: the SOC's alerts matched to a test */
+.pur-alerts-n{font-size:0.78rem}
+.pur-alerts{display:flex;flex-direction:column;gap:0.35rem;margin:0 0 0.8rem;max-height:16rem;overflow:auto}
+.pur-alert{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap}
+.pur-alert-t{flex:1;min-width:12rem}
 .pur-cmd summary{cursor:pointer;font-size:0.8rem;color:var(--gray)}
 .pur-cmd pre{white-space:pre-wrap;word-break:break-word;font-size:0.78rem;margin:0.3rem 0 0;max-height:12rem;overflow:auto}
 .pur-res-said{margin:0 0 0.5rem}
@@ -7875,6 +8005,34 @@ code.phi-rec{font-size:0.78rem;word-break:break-all;white-space:pre-wrap}
 .nt-pin{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .nt-item-ex{font-size:0.78rem;color:var(--gray);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nt-item-meta{font-size:0.7rem;color:var(--gray)}
+/* 2303: their notes' groups in the list, each folding away, and a note's tabs (app.js _ntListHtml, _ntTabsHtml) */
+.nt-fold-head{display:flex;align-items:center;gap:0.1rem;padding:0.15rem 0.2rem 0.05rem}
+.nt-fold-btn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:0.4rem;background:none;border:0;color:var(--gray);font:inherit;font-size:0.74rem;font-weight:600;padding:0.32rem 0.45rem;border-radius:6px;cursor:pointer;text-align:left}
+.nt-fold-btn:hover{background:var(--hover);color:var(--text)}
+.nt-fold-chev{display:inline-flex;flex:0 0 auto;transition:transform 0.15s;transform:rotate(90deg)}
+.nt-fold-chev svg{width:12px;height:12px}
+.nt-fold.is-shut .nt-fold-chev{transform:none}
+.nt-fold-name{min-width:0;overflow-wrap:anywhere}
+.nt-fold-n{margin-left:auto;padding-left:0.4rem;font-weight:500;font-variant-numeric:tabular-nums}
+.nt-fold-act{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:none;color:var(--gray);cursor:pointer}
+.nt-fold-act svg{width:13px;height:13px}
+.nt-fold-act:hover{background:var(--hover);color:var(--text)}
+.nt-fold-btn:focus-visible,.nt-fold-act:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.nt-fold-chev{transition:none}}
+.nt-grp input{width:11rem;max-width:100%;padding:0.3rem 0.55rem;font-size:0.8rem}
+.nt-pgs-row{display:flex;align-items:flex-end;gap:0.5rem;padding:0.5rem 1.25rem 0;border-bottom:1px solid var(--border)}
+.nt-pgs-row:empty{display:none}
+.nt-pgs{display:flex;gap:0.15rem;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.nt-pg{flex:0 0 auto;max-width:14rem;padding:0.42rem 0.85rem;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--gray);font:inherit;font-size:0.8rem;font-weight:600;cursor:pointer;overflow-wrap:anywhere;text-align:left;margin-bottom:-1px}
+.nt-pg:hover{color:var(--text);background:var(--hover)}
+.nt-pg.is-on{color:var(--white);background:var(--card);border-color:var(--border)}
+.nt-pg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.nt-pg-acts{display:flex;gap:0.1rem;padding-bottom:0.3rem;flex:0 0 auto}
+.nt-pg-act{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--gray);cursor:pointer}
+.nt-pg-act svg{width:14px;height:14px}
+.nt-pg-act:hover{background:var(--hover);color:var(--text)}
+.nt-pg-act:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:860px){.nt-pgs-row{padding-left:0.9rem;padding-right:0.9rem}}
 .nt-empty{color:var(--gray);font-size:0.85rem;line-height:1.55;padding:0.6rem 0.7rem}
 .nt-empty p{margin:0 0 0.5rem}
 .nt-empty strong{color:var(--text)}
@@ -7934,6 +8092,16 @@ body.nt-dragging iframe{pointer-events:none}
   body.nt-open.nt-full .toast-container:not(.in-wizard){right:1.5rem}
   body.nt-open.nt-full .e2e-bar,body.nt-open.nt-full .ega-bar,body.nt-open.nt-full .apx-undo{left:50%}
   body.nt-open.nt-full .f-bulkbar{right:8px}
+  /* 2285: the page makes its room as the panel slides in, and gives it back as the panel slides out, in the panel's
+     own time and curve (it had made it at once, the panel still on its way); filling the window, the page keeps its
+     width until the panel is over it, and coming back it has its width again before the panel uncovers it. A dragged
+     edge and a window being resized are followed at once, as before */
+  body.nt-moving .main{transition:margin-right .28s cubic-bezier(.2,.8,.2,1)}
+  body.nt-moving .toast-container:not(.in-wizard),body.nt-moving .f-bulkbar{transition:right .28s cubic-bezier(.2,.8,.2,1)}
+  body.nt-moving .ega-bar,body.nt-moving .apx-undo{transition:left .28s cubic-bezier(.2,.8,.2,1)}
+  body.nt-moving .e2e-bar{transition:left .28s cubic-bezier(.2,.8,.2,1),opacity .22s ease,transform .22s ease,border-color .3s ease}
+  body.nt-open.nt-full .main{transition:margin-right 0s linear .22s}
+  body.nt-dragging .main{transition:none}
 }
 /* its width, dragged at its left edge */
 .nt-edge{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:4;cursor:col-resize;outline:none;touch-action:none}
@@ -7941,7 +8109,7 @@ body.nt-dragging iframe{pointer-events:none}
 .nt-edge:hover::after,.nt-edge:focus-visible::after,body.nt-dragging .nt-edge::after{background:var(--accent)}
 .nt-drawer.is-full .nt-edge{display:none}
 .nt-d-head{display:flex;align-items:center;gap:0.6rem;min-height:3.5rem;padding:0.5rem 0.75rem 0.5rem 0.9rem;border-bottom:1px solid var(--border)}
-.nt-d-acts{margin-left:auto;display:flex;align-items:center;gap:0.3rem}
+.nt-d-acts{margin-left:auto;display:flex;align-items:center;gap:0.3rem;flex:none}
 .nt-d-ib{width:2.1rem;height:2.1rem;border-radius:9px;border:0;background:transparent;color:var(--gray);display:grid;place-items:center;cursor:pointer;flex:none;transition:color .15s,background .15s}
 .nt-d-ib svg{width:1rem;height:1rem}
 .nt-d-ib:hover{color:var(--white);background:var(--hover)}
@@ -7950,7 +8118,7 @@ body.nt-dragging iframe{pointer-events:none}
 .nt-d-title{display:inline-flex;align-items:center;gap:0.45rem;font-weight:600;font-size:0.9rem;color:var(--white);padding-left:0.2rem}
 .nt-d-title .nt-tab-ic{color:var(--accent)}
 /* what it shows: Notes, the helper with its own face, or both */
-.nt-views{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:rgba(127,127,127,0.1);min-width:0}
+.nt-views{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:rgba(127,127,127,0.1);flex:none}
 .nt-views:empty{display:none}
 .nt-views:has(> .nt-d-title){background:none;padding:0}
 .nt-tab{position:relative;display:inline-flex;align-items:center;gap:0.45rem;height:2rem;padding:0 0.8rem 0 0.55rem;border:0;border-radius:8px;background:transparent;color:var(--gray);font:inherit;font-weight:600;font-size:0.84rem;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s,box-shadow .15s}
@@ -7988,6 +8156,11 @@ body.nt-dragging iframe{pointer-events:none}
 .nt-search-ic svg{width:0.9rem;height:0.9rem}
 .nt-drawer .nt-search{padding-left:2.05rem;border-radius:9px}
 .nt-drawer .nt-list{flex:1;min-height:0;max-height:none}
+/* 2287: who can see them, said: under the list, always ("only for you, no one else can see them, unless you make them
+   visible"), and beside a note's switch, which it is */
+.nt-private{display:flex;align-items:flex-start;gap:0.45rem;margin:0;padding:0.6rem 0.2rem 0;border-top:1px solid var(--border);font-size:0.78rem;line-height:1.45;color:var(--gray);flex:none}
+.nt-private svg{width:0.8rem;height:0.8rem;flex:none;margin-top:0.13rem}
+.nt-who{order:10;flex:1 1 100%;font-size:0.75rem;color:var(--gray);margin-top:-0.15rem}
 .nt-drawer .nt-item{border-radius:9px}
 .nt-drawer .nt-main{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1rem 1.25rem 1.25rem}
 /* 2254: the note's words scroll; its title, toolbar and the AI's buttons stay in sight */
@@ -8050,21 +8223,40 @@ body.nt-dragging iframe{pointer-events:none}
 @container nt (max-width:30rem){
   .nt-views .nt-tab{padding:0 0.55rem 0 0.45rem}
 }
+/* 2261: [stated] Arian, 12 December 2026, "fix this as well": Both pressed against the edge of its pill, beside New
+   Note, the pill squeezed narrower than its words. The head is kept to its room instead, measured as it is drawn and
+   as the panel's width changes (_ntHeadFit): its pill is never squeezed; where the room runs short their shortcut goes
+   first, then New Note's words, then the names of the choices not shown (each keeps its icon, its name in its title
+   and to a screen reader), then every name. Only past all of that (narrower than any phone) does the pill give. */
+.nt-d-head.fit-1 .nt-key-btn{display:none}
+.nt-d-head.fit-2 .nt-new .nt-new-t{display:none}
+.nt-d-head.fit-3 .nt-tab:not(.is-on) .nt-tab-l,.nt-d-head.fit-4 .nt-tab .nt-tab-l{display:none}
+.nt-d-head.fit-3 .nt-tab:not(.is-on),.nt-d-head.fit-4 .nt-tab{gap:0;padding:0 0.4rem}
+.nt-d-head.fit-3 .nt-tab:not(.is-on) .nt-tab-dot,.nt-d-head.fit-4 .nt-tab .nt-tab-dot{position:absolute;top:0.3rem;right:0.3rem}
+.nt-d-head.fit-5 .nt-views{flex:0 1 auto;min-width:0;overflow:hidden}
 @media (max-width:760px){:root{--nt-w:100vw}.nt-drawer{border-left:0}.nt-d-head{padding-top:max(0.5rem,env(safe-area-inset-top))}.nt-d-acts .nt-full-btn,.nt-drawer .nt-edge{display:none}}
 /* the helper's own button and window wait while the panel is open: it is the panel's tab then */
 .hp-dock[hidden]{display:none!important}
 /* 2254: Notes and the helper, two toggles in one pill. 2255: in the header, where Shared with you was, beside the
-   page's search; gone while the panel is open (its own Notes, Helper and Both are there then) */
-.nt-dock{position:relative;flex:0 0 auto;margin-left:0.6rem;display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--bg);border:1px solid var(--border)}
+   page's search; gone while the panel is open (its own Notes, Helper and Both are there then).
+   2279: [stated] Arian, 13 December 2026, 14:25: "ALSO MAKE IT LOOK BETTER HERE AS WELL". Drawn as the panel's own
+   choices are, since they are the same three: a soft tray with no line round it, each a rounded square lit in the
+   firm's colour when it is pointed at, and a hairline before Both, the other two together. The icons stay in the
+   firm's colour. */
+.nt-dock{position:relative;flex:0 0 auto;margin-left:0.6rem;display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:rgba(127,127,127,0.1)}
 .nt-dock.is-open,body.nt-open .header .nt-dock{display:none}
 /* [stated] "also notes to have same accent colour": both in the firm's colour */
-.nt-dock-btn{position:relative;width:1.875rem;height:1.875rem;border-radius:999px;border:0;background:transparent;color:var(--accent);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s,box-shadow .15s}
+.nt-dock-btn{position:relative;width:2rem;height:2rem;border-radius:8px;border:0;background:transparent;color:var(--accent);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s,box-shadow .15s,transform .1s}
 .nt-dock-btn svg{width:1.05rem;height:1.05rem}
-.nt-dock-btn:hover{background:rgba(var(--accent-rgb),0.12)}
-.nt-dock-btn.is-on{background:rgba(var(--accent-rgb),0.16);box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),0.3)}
-.nt-dock-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nt-dock-btn:hover{background:rgba(var(--accent-rgb),0.14)}
+.nt-dock-btn.is-on{background:rgba(var(--accent-rgb),0.16)}
+.nt-dock-btn:active{transform:scale(0.94)}
+.nt-dock-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .nt-dock-hp .hp-pic{width:1.45rem;height:1.45rem}
-.nt-dock-btn .hp-dot{top:0.1rem;right:0.1rem;box-shadow:0 0 0 2px var(--bg)}
+.nt-dock-btn .hp-dot{top:0.15rem;right:0.15rem;box-shadow:0 0 0 2px var(--card)}
+.nt-dock-btn + .nt-dock-both{margin-left:7px}
+.nt-dock-btn + .nt-dock-both::before{content:'';position:absolute;left:-6px;top:0.5rem;bottom:0.5rem;width:1px;background:var(--border);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.nt-dock-btn{transition:none}.nt-dock-btn:active{transform:none}}
 @media print{.nt-dock{display:none!important}}
 /* 2255: THE HEADER STAYS. [stated] Arian, 12 December 2026: "can we made the header stay when scrolled". `.main` held
    its width in by hiding what went past it, which made it a box of its own to scroll in that never scrolls, so the
@@ -8181,6 +8373,40 @@ body.nt-dragging iframe{pointer-events:none}
 .hp-compose textarea:focus{border-color:var(--accent)}
 .hp-compose .btn{height:2.4rem;flex:none}
 .hp-compose .btn svg{width:0.95rem;height:0.95rem}
+/* 2303: files for the helper: in the box (taken out by their x), with a message sent, and opened (app.js _hpfChipHtml) */
+.hp-files{display:flex;flex-wrap:wrap;gap:0.35rem;padding:0.5rem 0.9rem 0}
+.hp-files[hidden]{display:none}
+.hp-files-sent{padding:0;justify-content:flex-end}
+.hp-file{display:flex;align-items:stretch;max-width:min(17rem,100%);border:1px solid var(--border);border-radius:10px;background:var(--bg);overflow:hidden}
+.hp-file.is-bad{border-color:rgba(239,68,68,0.45)}
+.hp-file.is-reading{opacity:0.75}
+.hp-file-open{display:flex;align-items:center;gap:0.5rem;min-width:0;flex:1 1 auto;padding:0.35rem 0.55rem;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.hp-file-open:hover{background:var(--hover)}
+.hp-file-ic{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border-radius:7px;background:rgba(var(--accent-rgb),0.12);color:var(--accent);overflow:hidden}
+.hp-file-ic svg{width:1rem;height:1rem}
+.hp-file-ic img{width:100%;height:100%;object-fit:cover}
+.hp-file-t{display:flex;flex-direction:column;min-width:0}
+.hp-file-n{font-size:0.78rem;font-weight:600;color:var(--white);overflow-wrap:anywhere;line-height:1.3}
+.hp-file-w{font-size:0.7rem;color:var(--gray);line-height:1.3}
+.hp-file.is-bad .hp-file-w{color:var(--red-text,#ef4444)}
+.hp-file-x{flex:none;display:grid;place-items:center;width:1.9rem;border:0;border-left:1px solid var(--border);background:none;color:var(--gray);cursor:pointer}
+.hp-file-x svg{width:0.8rem;height:0.8rem}
+.hp-file-x:hover{color:var(--text);background:var(--hover)}
+.hp-file-open:focus-visible,.hp-file-x:focus-visible,.hp-clip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.hp-clip{flex:none;display:grid;place-items:center;width:2.4rem;height:2.4rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--gray);cursor:pointer}
+.hp-clip svg{width:1rem;height:1rem}
+.hp-clip:hover{color:var(--text);border-color:rgba(var(--accent-rgb),0.5)}
+.hp-clip:disabled{opacity:0.5;cursor:not-allowed}
+.nt-pane-hp .hp-clip{height:2.9rem;width:2.9rem;border-radius:12px}
+.nt-pane-hp .hp-files{width:100%;max-width:49rem;margin:0 auto;padding-left:1.5rem;padding-right:1.5rem;box-sizing:border-box}
+.hp-compose.is-drop textarea{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.18)}
+.hp-fv-box{width:min(56rem,calc(100vw - 2rem));max-height:calc(100vh - 3rem);display:flex;flex-direction:column}
+.hp-fv-head{display:flex;align-items:center;gap:0.75rem;justify-content:space-between}
+.hp-fv-head .confirm-title{overflow-wrap:anywhere}
+.hp-fv-body{flex:1 1 auto;min-height:0;overflow:auto;margin-top:0.75rem}
+.hp-fv-text{margin:0;padding:0.8rem 0.9rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-family:var(--font-mono);font-size:0.78rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-fv-img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:6px}
+@media (max-width:640px){.nt-pane-hp .hp-files{padding-left:1rem;padding-right:1rem}}
 .hp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.25rem 0.75rem;padding:0.45rem 0.9rem 0.6rem;font-size:0.7rem;color:var(--gray);border-top:1px solid var(--border)}
 .hp-foot strong{color:var(--text);font-weight:600}
 .hp-month{display:inline-flex;align-items:center;gap:0.35rem}
@@ -8336,3 +8562,96 @@ body.has-hp .toast-container:not(.in-wizard){bottom:5.25rem}
 /* 2258: the clients' helper in Settings, AI */
 .ai-hp-clients{margin:1rem 0 0.25rem;padding-top:0.9rem;border-top:1px solid var(--border)}
 .ai-hp-clients .ai-sub{margin:0 0 0.6rem;font-size:0.9rem;font-weight:600;color:var(--white)}
+/* 2267: one button for both, the header's buttons and shortcuts chosen (Customise, Profile) */
+.nt-dock-both{width:auto;padding:0 0.55rem;display:inline-flex;align-items:center;gap:0.3rem}
+.nt-dock-both .nt-dock-ic{display:inline-grid;place-items:center}
+.nt-dock-both .nt-dock-ic svg{width:1rem;height:1rem}
+.nt-dock-both .hp-pic{width:1.3rem;height:1.3rem}
+.nt-cust{display:flex;flex-direction:column;gap:1.25rem}
+.nt-cust-h{font-size:0.8rem;font-weight:700;color:var(--text);margin:0 0 0.5rem}
+.nt-cust-opts,.nt-cust-keys{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.nt-cust-opt{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:0.75rem;margin:0;padding:0.65rem 0.85rem;border-top:1px solid var(--border);cursor:pointer;transition:background 0.12s}
+.nt-cust-opt:first-child,.nt-cust-key:first-child{border-top:0}
+.nt-cust-opt:hover{background:var(--hover)}
+.nt-cust-opt input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.nt-cust-ic{display:inline-flex;align-items:center;justify-content:center;min-width:2rem;height:1.9rem;padding:0 0.4rem;border-radius:999px;background:var(--bg);border:1px solid var(--border);color:var(--accent)}
+.nt-cust-ic svg{width:1rem;height:1rem}
+.nt-cust-ic .hp-pic{width:1.2rem;height:1.2rem}
+.nt-cust-two{display:inline-flex;align-items:center;gap:0.25rem}
+.nt-cust-t{display:flex;flex-direction:column;min-width:0}
+.nt-cust-t strong{font-size:0.86rem;color:var(--text)}
+.nt-cust-t small{font-size:0.74rem;line-height:1.4;color:var(--gray)}
+.nt-cust-note{margin:0.45rem 0 0;font-size:0.74rem;line-height:1.5;color:var(--gray)}
+.nt-cust-sec>.btn{margin-top:0.65rem}
+.nt-cust-key{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.45rem 0.85rem;border-top:1px solid var(--border)}
+.nt-cust-key-l{font-size:0.86rem;color:var(--text)}
+/* 2268: Profile: who they are and their details across the top, two columns below on a wide screen, one on a narrow */
+.mp{display:flex;flex-direction:column;gap:1rem}
+.mp .card{margin-bottom:0!important}   /* (the columns' gap between them: mb-4 is !important) */
+.mp-id-in{display:grid;grid-template-columns:minmax(15rem,21rem) minmax(0,1fr);gap:1.75rem;align-items:center;padding:1.25rem 1.5rem}
+.mp-who{display:flex;align-items:center;gap:1.1rem;min-width:0}
+.mp-av{position:relative;flex:0 0 auto;padding:0;border:0;background:none;border-radius:50%;cursor:pointer}
+.mp-av:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mp-av-img{width:80px;height:80px;box-sizing:border-box;border-radius:50%;border:3px solid var(--accent);background-size:cover;background-position:center}
+.mp-av-ed{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--border);color:var(--text)}
+.mp-av-ed svg{width:13px;height:13px}
+.mp-who-t{min-width:0}
+.mp-name{font-family:var(--font-display);font-size:1.2rem;font-weight:700;line-height:1.25;color:var(--text);overflow-wrap:anywhere}
+.mp-role{display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem;margin-top:0.35rem;font-size:0.8rem;color:var(--gray)}
+.mp-chip{display:inline-flex;align-items:center;padding:0.1rem 0.55rem;border-radius:999px;background:rgba(var(--accent-rgb),0.1);color:var(--accent);font-size:0.74rem;font-weight:600}
+.mp-photo{display:flex;flex-wrap:wrap;gap:0.25rem;margin:0.5rem 0 0 -0.5rem}
+.mp-photo .btn{font-size:0.78rem}
+.mp-photo .mp-photo-rm{color:var(--red-text)}
+.mp-details{min-width:0}
+.mp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.6rem 1rem}
+.mp-fields .form-group{margin-bottom:0}
+.mp-save{display:flex;justify-content:flex-end;margin-top:0.85rem}
+.mp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+.mp-col{display:flex;flex-direction:column;gap:1rem;min-width:0}
+.mp-col:empty{display:none}
+@media (max-width:1180px){.mp-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.mp-id-in{grid-template-columns:minmax(0,1fr);gap:1.1rem;padding:1.1rem}}
+@media (max-width:560px){.mp-fields{grid-template-columns:minmax(0,1fr)}}
+/* 2268: each way in to their account, one row: what it is, where it stands, what to do */
+.sec-list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.sec-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0.4rem 0.85rem;padding:0.8rem 0.95rem;border-top:1px solid var(--border)}
+.sec-row:first-child{border-top:0}
+.sec-ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--accent-rgb),0.1);color:var(--accent)}
+.sec-ic svg{width:17px;height:17px}
+.sec-n{font-size:0.88rem;font-weight:600;color:var(--text)}
+.sec-d{margin-top:0.1rem;font-size:0.76rem;color:var(--gray)}
+.sec-d.is-ok{color:#16a34a}
+.sec-d.is-ok::before{content:'';display:inline-block;width:6px;height:6px;margin-right:0.35rem;border-radius:50%;background:currentColor;vertical-align:1px}
+.sec-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0.25rem}
+.sec-acts .btn{font-size:0.78rem;white-space:nowrap}
+.sec-acts .sec-rm{color:var(--red-text)}
+.sec-keys{grid-column:2 / -1}
+.sec-keys:empty{display:none}
+.sec-keys-wait{font-size:0.76rem;color:var(--gray)}
+.sec-tip{margin:0.75rem 0 0;font-size:0.76rem;line-height:1.5;color:var(--gray)}
+@media (max-width:520px){.sec-row{grid-template-columns:auto minmax(0,1fr)}.sec-acts{grid-column:1 / -1;justify-content:flex-start}.sec-keys{grid-column:1 / -1}}
+/* 2268: Settings' words run the width of their card ([stated] Arian, 13 December 2026: "some text in settings is like width restricted") */
+.set-main :is(.mod-lead,.mod-note,.mod-d,.ds-lead,.ds-muted,.mvz-p,.tpl-pental-tx,.rtk-head small){max-width:none}
+
+/* 2271: THE HELPER'S GREETING IN LESS ROOM. [stated] Arian, 13 December 2026: "more efficient use of space here". Its
+   icon beside its words, the words to the left at the width of the conversation, the suggestions in a row of small
+   buttons under them, all of it near where they type. */
+.nt-pane-hp .hp-body > .hp-hello:only-child{margin-top:auto;margin-bottom:0}
+.nt-pane-hp .hp-hello{font-size:0.88rem;text-align:left}
+.nt-pane-hp .hp-hello p{max-width:none;margin:0 0 0.35rem}
+.hp-hello-top{display:flex;align-items:flex-start;gap:0.7rem}
+.hp-hello-t{flex:1 1 auto;min-width:0}
+.hp-hello-t p:last-child{margin-bottom:0}
+.nt-pane-hp .hp-hello-face{flex:0 0 auto;width:2.1rem;height:2.1rem;margin:0.05rem 0 0}
+.nt-pane-hp .hp-hello-face svg{width:1.1rem;height:1.1rem}
+.nt-pane-hp .hp-starts{display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.7rem 0 0 2.8rem}
+.nt-pane-hp .hp-start{padding:0.34rem 0.75rem;border-radius:999px;font-size:0.8rem;line-height:1.35}
+.nt-pane-hp .hp-cvp{margin-left:2.8rem}
+@container ntp (max-width:30rem){
+  .nt-pane-hp .hp-starts,.nt-pane-hp .hp-cvp{margin-left:0}
+}
+/* 2271: Both's own icon in the header (one, unless it is the two), and the icons' rows where they are chosen */
+.nt-dock-both:not(.is-two){width:2rem;padding:0;display:grid;place-items:center}
+.nt-dock-btn.has-pic .hp-pic{width:1.45rem;height:1.45rem}
+.nt-icon-l{display:inline-flex;align-items:center;gap:0.6rem}
+.nt-icon-l .nt-cust-ic{min-width:1.9rem}

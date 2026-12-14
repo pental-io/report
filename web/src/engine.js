@@ -889,7 +889,7 @@ function _hideLoading() {
 var _toastQueue = [];
 function _flushToastQueue() {
   var q = _toastQueue.splice(0);
-  q.forEach(function(t) { _showToast(t.message, t.type, t.title, t.duration, t.clickHandler); });
+  q.forEach(function(t) { _showToast(t.message, t.type, t.title, t.duration, t.clickHandler, t.o); });
 }
 var _phaseTypes = [
   {name:"Web Application",days:5},{name:"Internal Infrastructure",days:5},{name:"External Infrastructure",days:2},
@@ -7782,7 +7782,7 @@ function _dtHeadCells(t) {
 }
 var _DT_SHORT = 176;
 var _DT_PAD_LEAST = 4;
-function _dtMainHard() { return (typeof window !== 'undefined' && window.innerWidth <= 480) ? 56 : 112; }
+function _dtMainHard() { return (typeof window !== 'undefined' && _pageNarrowW() <= 480) ? 56 : 112; }
 function _dtAllot(t, availKnown) {
   var nat = t._dtNat, min = t._dtMin, cols = t._dtCols;
   if (!nat || !min || !cols || cols.length !== nat.length) return;
@@ -7862,6 +7862,8 @@ function _dtAllot(t, availKnown) {
   if (give) t.style.setProperty('--dt-pad', Math.round((pad / 2 - give) * 100) / 100 + 'px');
   else t.style.removeProperty('--dt-pad');
 
+  var gapPx = Math.max(0, pad - 2 * give);
+
   var fixed = t._dtFixed || [];
   var align = t._dtAlign || [];
 
@@ -7910,6 +7912,7 @@ function _dtAllot(t, availKnown) {
       for (var it = 0; it < 48; it++) { var mid = (loV + hiV) / 2; if (given(mid) < spare) loV = mid; else hiV = mid; }
 
       if (mi >= 0 && !t.classList.contains('dt-spread') && hiV > 64) hiV = 64;
+      gapPx = Math.max(gapPx, hiV);
 
       var want = 0, got = 0, frac = [];
       for (var ei = 0; ei < n; ei++) {
@@ -7933,6 +7936,10 @@ function _dtAllot(t, availKnown) {
   w.forEach(function (x, i) { if (i !== mi) total += x; });
   cols.forEach(function (c, i) { c.style.width = i === mi ? (out ? main + 'px' : '') : (w[i] + 'px'); });
   t.style.minWidth = out ? total + 'px' : '';
+
+  var chipPx = 25.6;
+  try { chipPx = 1.6 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16); } catch (e) {}
+  if ((gapPx < chipPx) !== t.classList.contains('dt-gap-s')) t.classList.toggle('dt-gap-s', gapPx < chipPx);
   _dtCards(t, out);
 }
 function _dtCardsBox(t) {
@@ -8980,8 +8987,8 @@ function _renderFindingRow(f, a, isClient, opts) {
   }
 
   var _draftChip = _findingDraftBadge(f);
-  r += '<td class="clickable" onclick="viewFinding(\'' + f.id + '\',\'' + a.id + '\')"><strong>' + _findingTitleHtml(f) + '</strong>' + _draftChip
-    + (_coStaff() ? _coPeerSlot('findings', f.id) : '') + '</td>';
+  r += '<td class="clickable" onclick="viewFinding(\'' + f.id + '\',\'' + a.id + '\')"><strong>' + _findingTitleHtml(f) + '</strong>'
+    + _coKeep(_draftChip, _coStaff() ? _coPeerSlot('findings', f.id, true) : '') + '</td>';
 
   var _c = (opts && opts.cols) || null;
 
@@ -9032,7 +9039,7 @@ function _renderFindingMobCard(f, a) {
   var fCode = (typeof _isScanFinding === 'function' && _isScanFinding(f))
     ? '' : _findCodeOf(f, a);
   var r = '<div class="mob-card" style="cursor:pointer" onclick="viewFinding(\'' + f.id + '\',\'' + a.id + '\')">';
-  r += '<div class="mob-card-head"><div class="mob-card-title">' + _findingTitleHtml(f) + (_coStaff() ? _coPeerSlot('findings', f.id) : '') + '</div><div class="mob-card-sub">' + esc(fCode || '') + '</div></div>';
+  r += '<div class="mob-card-head"><div class="mob-card-title">' + _findingTitleHtml(f) + (_coStaff() ? _coPeerSlot('findings', f.id, true) : '') + '</div><div class="mob-card-sub">' + esc(fCode || '') + '</div></div>';
   r += '<div class="mob-card-badges">' + badge(f.severity, f.severity) + ' ' + badge(f.status, f.status) + _findingDraftBadge(f);
   if (f.cvss) r += ' <span class="badge mono" style="font-size:0.7rem">CVSS ' + (f.cvss || 0).toFixed(1) + '</span>';
   if (f.category) r += ' <span class="badge" style="font-size:0.7rem">' + esc(f.category) + '</span>';
@@ -9248,7 +9255,7 @@ function _friendlyErrorText(message) {
   }
   return m;
 }
-function toast(message,type,titleOrDuration,clickHandler){
+function toast(message,type,titleOrDuration,clickHandler,o){
 
   if (type === 'error') { try { _setFailSeq++; } catch (e) {} }
 
@@ -9270,10 +9277,10 @@ function toast(message,type,titleOrDuration,clickHandler){
   _lastToast = { msg: message, ts: now };
 
   var _noSpin = !_loadVisible && typeof _mStayReq !== 'undefined' && !!_mStayReq && !!S && !!S.modal && _mStayReq.ref === S.modal;
-  if (_loadCount > 0 && !_noSpin) { _toastQueue.push({message:message,type:type||'info',title:title,duration:duration,clickHandler:clickHandler}); return; }
-  _showToast(message,type,title,duration,clickHandler);
+  if (_loadCount > 0 && !_noSpin) { _toastQueue.push({message:message,type:type||'info',title:title,duration:duration,clickHandler:clickHandler,o:o}); return; }
+  _showToast(message,type,title,duration,clickHandler,o);
 }
-function _showToast(message,type,title,duration,clickHandler){
+function _showToast(message,type,title,duration,clickHandler,o){
   type=type||"info";var container=ensureToastContainer();
 
   try { container.classList.toggle('in-wizard', !!(typeof S !== 'undefined' && S && S.wizard)); } catch (e) {}
@@ -9281,6 +9288,37 @@ function _showToast(message,type,title,duration,clickHandler){
   var icons={success:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',error:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',warning:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'};
   icons.warn = icons.warning;
   var t=document.createElement("div");t.className="toast toast-"+type;
+
+  var _acts = !!(o && (o.details || o.undo));
+  if (_acts) {
+    var _hideT = null;
+    var _gone = function () { if (_hideT) clearTimeout(_hideT); t.classList.add('hiding'); setTimeout(function () { t.remove(); }, 300); };
+    t.classList.add('toast-has-acts');
+    t.innerHTML = '<div class="toast-icon">' + icons[type] + '</div><div class="toast-content">' + (title ? '<div class="toast-title">' + esc(title) + '</div>' : '')
+      + '<div class="toast-message">' + esc(message) + '</div>'
+      + (o.details ? '<div class="toast-more" hidden>' + esc(o.details) + '</div>' : '') + '</div>'
+      + '<div class="toast-acts">' + (o.details ? '<button type="button" class="toast-act" data-act="details" aria-expanded="false">Details</button>' : '')
+      + (o.undo && typeof clickHandler === 'function' ? '<button type="button" class="toast-act" data-act="undo">Undo</button>' : '')
+      + '<button type="button" class="toast-x" data-act="close" aria-label="Close"' + (o.details ? ' hidden' : '') + '>&times;</button></div>';
+    t.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b) return;
+      var a = b.getAttribute('data-act');
+      if (a === 'details') {
+
+        var more = t.querySelector('.toast-more'), x = t.querySelector('.toast-x');
+        var open = more.hidden;
+        more.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false'); b.textContent = open ? 'Less' : 'Details';
+        if (open) { if (_hideT) { clearTimeout(_hideT); _hideT = null; } if (x) x.hidden = false; }
+        return;
+      }
+      if (a === 'undo') { try { clickHandler(); } catch (er) { console.warn('Toast undo error:', er); } _gone(); return; }
+      if (a === 'close') _gone();
+    });
+    container.appendChild(t);
+    _hideT = setTimeout(_gone, (typeof duration === 'number' && duration > 0) ? duration : 4000);
+    return;
+  }
   if (typeof clickHandler === 'function') t.style.cursor = 'pointer';
   t.innerHTML='<div class="toast-icon">'+icons[type]+'</div><div class="toast-content">'+(title?'<div class="toast-title">'+esc(title)+'</div>':'')+'<div class="toast-message">'+esc(message)+'</div></div>';
   if (typeof clickHandler === 'function') {
@@ -10831,6 +10869,8 @@ function _rtHandleChange(payload) {
     try { _coTheirsArrived(table, payload.old.id, payload.old, 'DELETE'); } catch (e) {}
   }
 
+  if (table === 'scan_runs' && payload.new && typeof _scanLiveHeard === 'function') { try { _scanLiveHeard(payload.new); } catch (e) {} }
+
   _rtRender();
 }
 var _rtInLoad = [];
@@ -11952,11 +11992,14 @@ function _coDoing(p) {
 function _coChipRow(peers, label) {
   if (!peers.length) return '';
   var title = peers.map(function (p) { var d = _coDoing(p); return p.name + (d ? ', ' + d : ''); }).join('\n');
-  var h = '<span class="co-peers" title="' + esc(title) + '">';
+
+  var many = peers.length > 1;
+  var h = '<span class="co-peers' + (many ? ' co-many' : '') + '" title="' + esc(title) + '">';
   peers.slice(0, 4).forEach(function (p) {
     h += '<span class="co-peer' + (p.field ? ' editing' : '') + '">' + esc(_coInitials(p.name)) + '</span>';
   });
   if (peers.length > 4) h += '<span class="co-peer more">+' + (peers.length - 4) + '</span>';
+  if (many) h += '<span class="co-peer more co-row-more' + (peers.some(function (p) { return !!p.field; }) ? ' editing' : '') + '">' + peers.length + '</span>';
   if (label !== false) h += '<span class="co-peers-label">' + (peers.length === 1 ? esc(_coFirst(peers[0].name)) + ' is here' : peers.length + ' others here') + '</span>';
   h += '</span>';
   return h;
@@ -12056,13 +12099,20 @@ function _coPeersChanged(table, id) {
     if (typeof _lfPaintSoon === 'function') _lfPaintSoon();
   } catch (e) {}
 }
-function _coPeerSlot(table, id) {
-  return '<span class="co-peer-slot" data-co-peers="' + esc(_coKey(table, id)) + '">' + _coPeerChips(table, id) + '</span>';
+function _coPeerSlot(table, id, row) {
+  return '<span class="co-peer-slot' + (row ? ' co-row' : '') + '" data-co-peers="' + esc(_coKey(table, id)) + '">' + _coPeerChips(table, id) + '</span>';
 }
 function _coInSlot(aid, quiet) {
   if (!aid) return '';
-  return '<span class="co-peer-slot co-in" data-co-in="' + esc(aid) + '"' + (quiet ? ' data-co-label="off"' : '') + '>'
+
+  return '<span class="co-peer-slot co-in' + (quiet ? ' co-row' : '') + '" data-co-in="' + esc(aid) + '"' + (quiet ? ' data-co-label="off"' : '') + '>'
     + _coChipRow(_coPeersIn(aid), quiet ? false : undefined) + '</span>';
+}
+function _coKeep(last, slot) {
+  if (!slot) return last || '';
+  if (!last) return slot;
+  var m = /^(\s*)([\s\S]*)$/.exec(String(last));
+  return m[1] + '<span class="co-keep">' + m[2] + slot + '</span>';
 }
 function _coPageSlot(page) {
   return '<span class="co-peer-slot" data-co-page="' + esc(page) + '">' + _coChipRow(_coPeersOnPage(page)) + '</span>';
@@ -22006,9 +22056,9 @@ async function _loadAllDataInner() {
   + ',self_scan_default_cooldown_hours,self_scan_window_start,self_scan_window_end'
   + ',self_scan_notify,self_scan_report';
 
-  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules';
+  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons';
 
-  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules' : _settingsCols_staff);
+  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons' : _settingsCols_staff);
 
   p1.settings = _syncApi('1:settings', 'settings', _settingsCols);
 
@@ -23956,7 +24006,7 @@ async function logout() {
   try { sessionStorage.removeItem('pental_scroll'); } catch (e) {}
   try {
     Object.keys(localStorage).forEach(function(k) {
-      if (k.indexOf('pental-portal-') === 0 ||
+      if (k.indexOf('pental-portal-') === 0 || k === 'pental_nt_open' ||
           (k.indexOf('sb-') === 0 && k.indexOf('-auth-token') !== -1)) {
         localStorage.removeItem(k);
       }
@@ -24250,6 +24300,13 @@ async function init() {
           consent: _hashParams.get('consent') === '1', code: _hashParams.get('code') || null, error: _hashParams.get('dir_error') || null, done: _hashParams.get('dir_done') === '1' };
     try { window.history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) {}
   }
+
+  window._pendingSocConn = null;
+  if (_hashParams && (_hashParams.get('soc-link') || _hashParams.get('soc_state'))) {
+    window._pendingSocConn = _hashParams.get('soc-link') ? { link: _hashParams.get('soc-link') }
+      : { state: _hashParams.get('soc_state'), p: _hashParams.get('soc_p') === 'google' ? 'google' : 'microsoft', id_token: _hashParams.get('id_token') || null, consent: _hashParams.get('consent') === '1', error: _hashParams.get('soc_error') || null };
+    try { window.history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) {}
+  }
   if (window._ssoError) {
     window.history.replaceState({}, '', window.location.pathname + window.location.hash);
   }
@@ -24337,6 +24394,14 @@ async function init() {
     window._pendingPhiDir = null;
     _suppressRender = true;
     _phdStandalone(_pd);
+    return;
+  }
+
+  if (window._pendingSocConn) {
+    var _psc = window._pendingSocConn;
+    window._pendingSocConn = null;
+    _suppressRender = true;
+    _socConnStandalone(_psc);
     return;
   }
 
@@ -25008,8 +25073,15 @@ async function loadProfile__portal() {
   } catch(e) {} })(),
 
   (async function () { try {
-    var _qaRes = await supabaseClient.from('profiles').select('dashboard_quick_actions').eq('id', profile.id).maybeSingle();
-    if (_qaRes.data && !_qaRes.error) profile.dashboard_quick_actions = _qaRes.data.dashboard_quick_actions || null;
+
+    var _qaRes = await supabaseClient.from('profiles').select('dashboard_quick_actions,panel_buttons,panel_icons').eq('id', profile.id).maybeSingle();
+    if (_qaRes.error) _qaRes = await supabaseClient.from('profiles').select('dashboard_quick_actions,panel_buttons').eq('id', profile.id).maybeSingle();
+    if (_qaRes.error) _qaRes = await supabaseClient.from('profiles').select('dashboard_quick_actions').eq('id', profile.id).maybeSingle();
+    if (_qaRes.data && !_qaRes.error) {
+      profile.dashboard_quick_actions = _qaRes.data.dashboard_quick_actions || null;
+      profile.panel_buttons = Array.isArray(_qaRes.data.panel_buttons) ? _qaRes.data.panel_buttons : null;
+      profile.panel_icons = _qaRes.data.panel_icons && typeof _qaRes.data.panel_icons === 'object' ? _qaRes.data.panel_icons : null;
+    }
   } catch(e) {} })(),
   ]);
   try { await _mfaJob; } catch (e) {}
@@ -25641,6 +25713,8 @@ function _doRender() {
   if (_suppressRender) return;
 
   if (_afmDrag && _afmDrag.on) { _afmDrag.owed = true; return; }
+
+  if (typeof _evHeld === 'function' && _evHeld()) { _evHold.owed = true; return; }
   _MORPH.cur = null;
 
   _fcOrderMemo = null;
@@ -25833,6 +25907,7 @@ function _doRender() {
   try { if (typeof _mkAfterSwap === 'function') _mkAfterSwap(_mkAsked); } catch (e) {}
 
   try { if (S.modal) _coDecorateDialog(); } catch (e) {}
+  try { _svDecorate(); } catch (e) {}
 
   try { if (typeof _lfTidy === 'function') _lfTidy(); } catch (e) {}
   try { if (typeof _lfPaint === 'function') _lfPaint(); } catch (e) {}
@@ -25840,8 +25915,11 @@ function _doRender() {
   try { if (typeof _rtKeepAfter === 'function') _rtKeepAfter(); } catch (e) {}
   try { if (typeof _ntKeepAfter === 'function') _ntKeepAfter(); } catch (e) {}
   try { if (typeof _hpEnsure === 'function') _hpEnsure(); } catch (e) {}
+  try { if (typeof _grcAiEnsure === 'function') _grcAiEnsure(); } catch (e) {}
+  try { if (typeof _purAiEnsure === 'function') _purAiEnsure(); } catch (e) {}
   try { if (typeof _ntPreload === 'function') _ntPreload(); } catch (e) {}
   try { if (typeof _ntDockEnsure === 'function') _ntDockEnsure(); } catch (e) {}
+  try { if (typeof _ntRestore === 'function') _ntRestore(); } catch (e) {}
   try { if (typeof _fdGenAfterDraw === 'function') _fdGenAfterDraw(); } catch (e) {}
   try { if (typeof _tblCardsAfterDraw === 'function') _tblCardsAfterDraw(); } catch (e) {}
   try { if (typeof _apxAfterDraw === 'function') _apxAfterDraw(); } catch (e) {}
@@ -25970,6 +26048,7 @@ function _doRender() {
   try { if (typeof _carryIntoDialog === 'function') _carryIntoDialog(); } catch (e) {}
 
   try { if (typeof _e2eDress === 'function' && typeof E2E !== 'undefined' && E2E.on && (E2E.waiting || E2E.lockedN)) _e2eDress(document.getElementById('app')); } catch (e) {}
+  try { if (typeof _pageWatch === 'function') _pageWatch(); } catch (e) {}
   var _morphOk = true;
   try { _morphOk = _morphAfter(); } catch (e) { _MORPH.cur = null; }
   if (!_morphOk && !_doRender._again) {
@@ -27217,73 +27296,29 @@ function _renderSecurityCardHtml() {
   var enrolled = (methods && methods.enrolled) || { totp: !!p.totp_secret, webauthn: false };
   var webauthnCount = (methods && methods.webauthn_count) || 0;
 
-  var h = '';
-
-  {
-    h += '<div style="display:flex;align-items:center;gap:0.8rem;padding:0.85rem 1rem;border:1px solid var(--border);border-radius:8px;margin-bottom:1rem">';
-    h += '<div style="flex:1;min-width:0"><div style="font-weight:600;color:var(--text);font-size:0.88rem">Password</div>';
-    h += '<div style="font-size:0.75rem;color:var(--gray);margin-top:2px">Change the password you use to sign in. You will need your current one.</div></div>';
-    h += '<button class="btn btn-secondary btn-sm" onclick="openChangePassword()" style="font-size:0.75rem;white-space:nowrap">Change password</button>';
-    h += '</div>';
-  }
-  h += '<p style="font-size:0.82rem;color:var(--gray);margin-bottom:1rem;line-height:1.5">';
-  h += 'You can have both an authenticator app and one or more security keys enrolled at the same time. We recommend setting up both so that losing one device does not lock you out. At least one method must remain enrolled at all times.';
-  h += '</p>';
-
+  var row = function (ic, name, said, ok, acts, more) {
+    return '<div class="sec-row"><span class="sec-ic" aria-hidden="true">' + ic + '</span><div class="sec-t"><div class="sec-n">' + name + '</div>'
+      + '<div class="sec-d' + (ok ? ' is-ok' : '') + '">' + said + '</div></div><div class="sec-acts">' + acts + '</div>' + (more || '') + '</div>';
+  };
+  var h = '<div class="sec-list">';
+  h += row(IC.lock, 'Password', 'Changing it asks for your current one', false, '<button class="btn btn-secondary btn-sm" onclick="openChangePassword()">Change Password</button>');
   if (allowed.totp) {
-    h += '<div style="border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem;margin-bottom:0.75rem;background:var(--bg)">';
-    h += '<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">';
-    h += '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);flex-shrink:0"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
-    h += '<div style="flex:1"><div style="font-size:0.88rem;font-weight:700;color:var(--text)">Authenticator app (TOTP)</div>';
-    h += '<div style="font-size:0.74rem;color:var(--gray);margin-top:1px">';
-    h += enrolled.totp ? '<span style="color:#16a34a">● Configured</span>' : '<span style="color:var(--gray)">Not set up</span>';
-    h += '</div></div>';
-    h += '</div>';
-
-    h += '<div style="display:flex;gap:0.5rem;margin-top:0.6rem">';
-    if (enrolled.totp) {
-      h += '<button class="btn btn-ghost btn-sm" onclick="openTotpSetupModal(true)" style="font-size:0.78rem">Replace</button>';
-      h += '<button class="btn btn-ghost btn-sm" onclick="confirmClearOwnTotp()" style="font-size:0.78rem;color:var(--red-text)">Remove</button>';
-    } else {
-      h += '<button class="btn btn-primary btn-sm" onclick="openTotpSetupModal(false)" style="font-size:0.78rem">Set up</button>';
-    }
-    h += '</div>';
-    h += '</div>';
+    h += row('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
+      'Authenticator App', enrolled.totp ? 'Set up' : 'Not set up', !!enrolled.totp,
+      enrolled.totp ? '<button class="btn btn-ghost btn-sm" onclick="openTotpSetupModal(true)">Replace</button><button class="btn btn-ghost btn-sm sec-rm" onclick="confirmClearOwnTotp()">Remove</button>'
+        : '<button class="btn btn-primary btn-sm" onclick="openTotpSetupModal(false)">Set Up</button>');
   }
-
   if (allowed.webauthn) {
-    h += '<div style="border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem;background:var(--bg)">';
-    h += '<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem">';
-    h += '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);flex-shrink:0"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M12 12h8"/></svg>';
-    h += '<div style="flex:1"><div style="font-size:0.88rem;font-weight:700;color:var(--text)">Security key / passkey (WebAuthn)</div>';
-    h += '<div style="font-size:0.74rem;color:var(--gray);margin-top:1px">';
-    if (webauthnCount > 0) {
-      h += '<span style="color:#16a34a">● ' + webauthnCount + ' key' + (webauthnCount === 1 ? '' : 's') + ' enrolled</span>';
-    } else {
-      h += '<span style="color:var(--gray)">No keys enrolled</span>';
-    }
-    h += '</div></div>';
-    h += '</div>';
 
-    var cachedListHtml = (window.__webauthnListHtml && typeof window.__webauthnListHtml === 'string')
-      ? window.__webauthnListHtml
-      : '<div style="padding:0.5rem 0;color:var(--gray);font-size:0.78rem">Loading...</div>';
-    h += '<div id="webauthnList" style="margin-top:0.5rem">' + cachedListHtml + '</div>';
-
-    h += '<div style="display:flex;gap:0.5rem;margin-top:0.6rem;flex-wrap:wrap">';
-    h += '<button class="btn btn-primary btn-sm" onclick="enrollWebAuthnGated()" style="font-size:0.78rem">Add security key</button>';
-    h += '</div>';
-    h += '</div>';
-
-    if (!window.__webauthnListHtml) {
-      setTimeout(function() { if (typeof loadWebAuthnList === 'function') loadWebAuthnList(); }, 100);
-    }
+    var cachedListHtml = typeof window.__webauthnListHtml === 'string' ? window.__webauthnListHtml : '';
+    h += row(IC.key, 'Security Keys and Passkeys', webauthnCount > 0 ? webauthnCount + ' set up' : 'None yet', webauthnCount > 0,
+      '<button class="btn ' + (webauthnCount > 0 ? 'btn-ghost' : 'btn-primary') + ' btn-sm" onclick="enrollWebAuthnGated()">Add a Security Key</button>',
+      '<div id="webauthnList" class="sec-keys">' + cachedListHtml + '</div>');
+    if (window.__webauthnListHtml == null) setTimeout(function () { if (typeof loadWebAuthnList === 'function') loadWebAuthnList(); }, 100);
   }
-
-  if (!allowed.totp && !allowed.webauthn) {
-    h += '<div style="padding:1rem;color:var(--gray);font-size:0.85rem;text-align:center">No MFA methods are allowed by your administrator. Contact them to enable at least one.</div>';
-  }
-
+  h += '</div>';
+  if (allowed.totp && allowed.webauthn) h += '<p class="sec-tip">Have both an authenticator app and a security key: losing one device then never locks you out. One of them always stays set up.</p>';
+  if (!allowed.totp && !allowed.webauthn) h += '<p class="sec-tip">Your administrator allows no second factor yet: ask them to allow one.</p>';
   return h;
 }
 async function _refreshSecurityCard() {
@@ -28436,7 +28471,7 @@ function renderMainRegion() {
   var _under = !!(S.wizard && (S.page === 'settings' || S.page === 'contractors'));
 
   var _trail = _under ? '' : renderBreadcrumbs();
-  return '<main class="main"><header class="header' + (_trail ? ' has-trail' : '') + '"><button class="mob-toggle" onclick="toggleMobileMenu()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>' + (_trail || '<h2>' + getTitle() + _headBeta() + '</h2>') + (_under ? '' : renderHeaderSearch() + _ntDockHtml()) + '</header><div class="content">' + (_under ? '' : renderMoveBanner() + renderReadsShortBanner() + renderOverLimitBanner() + renderMailboxStoppedBanner() + renderSchemaUpdateBanner() + _rtPageDraw()) + '</div></main>';
+  return '<main class="main"><header class="header' + (_trail ? ' has-trail' : '') + '"><button class="mob-toggle" onclick="toggleMobileMenu()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>' + (_trail || '<h2>' + getTitle() + _headBeta() + '</h2>') + (_under ? '' : renderHeaderSearch() + _ntDockHtml()) + '</header><div class="content">' + (_under ? '' : '<div id="npSlot">' + _npHtml() + '</div>' + renderMoveBanner() + renderReadsShortBanner() + renderOverLimitBanner() + renderMailboxStoppedBanner() + renderSchemaUpdateBanner() + _rtPageDraw()) + '</div></main>';
 }
 async function _dashReadAgain() {
   toast('Reading your work again\u2026', 'info');
@@ -28511,6 +28546,47 @@ function renderOverLimitBanner() {
     + '</div>';
 }
 window.renderOverLimitBanner = renderOverLimitBanner;
+var _NP = { cur: null, newer: '', later: '', at: 0, busy: false, started: false };
+function _npRunning() {
+  if (_NP.cur !== null) return _NP.cur;
+  var sc = document.querySelector('script[src*="/assets/app-"]');
+  var m = sc ? /\/assets\/(app-[A-Za-z0-9_.-]+\.js)/.exec(sc.getAttribute('src') || '') : null;
+  _NP.cur = m ? m[1] : '';
+  return _NP.cur;
+}
+async function _npCheck(now) {
+  if (!_npRunning() || _NP.busy) return;
+  var t = Date.now();
+  if (!now && t - _NP.at < 60000) return;
+  _NP.at = t; _NP.busy = true;
+  try {
+    var r = await fetch('/?np=' + t, { cache: 'no-store', credentials: 'same-origin' });
+    if (r && r.ok) {
+      var m = /\/assets\/(app-[A-Za-z0-9_.-]+\.js)/.exec(await r.text());
+      if (m && m[1] !== _NP.cur && m[1] !== _NP.newer) { _NP.newer = m[1]; _npPaint(); }
+    }
+  } catch (e) {} finally { _NP.busy = false; }
+}
+function _npStart() {
+  if (_NP.started || !_npRunning()) return;
+  _NP.started = true;
+  try {
+    setInterval(function () { if (document.visibilityState === 'visible') _npCheck(); }, 300000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') _npCheck(); });
+  } catch (e) {}
+}
+function _npHtml() {
+  _npStart();
+  if (!_NP.newer || _NP.later === _NP.newer) return '';
+  return '<div class="np-bar" role="status">' + IC.refresh
+    + '<div class="np-words"><div class="np-title">Newer Version Available</div><div class="np-sub">This tab is still on the earlier one.</div></div>'
+    + '<button type="button" class="btn btn-primary btn-sm" onclick="_npReload()">Reload</button>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="_npLater()">Later</button></div>';
+}
+function _npPaint() { var el = document.getElementById('npSlot'); if (el) el.innerHTML = _npHtml(); }
+function _npReload() { try { window.location.reload(); } catch (e) {} }
+function _npLater() { _NP.later = _NP.newer; _npPaint(); }
+Object.assign(window, { _npCheck: _npCheck, _npReload: _npReload, _npLater: _npLater });
 function renderApp() {
   _dcsSpecs = {};
   return '<div class="app"><div class="mobile-overlay" id="mobOverlay" onclick="closeMobileMenu()"></div>' + renderSidebar() + renderMainRegion() + renderMobBottomNav() + '</div>' + '<div id="rbBanner">' + _rbRunBanner() + '</div>' + '<div id="e2eBar">' + _e2eBarHtml() + '</div>' + (S.modal && !S.wizard ? renderModal() : '') + (S.wizard ? renderSetupWizard() : '');
@@ -28933,6 +29009,7 @@ function _wizModalSync(inner) {
     try { _mBaselineSync(); } catch (e) {}
     try { _mkAfterSwap(asked); } catch (e) {}
     try { _coDecorateDialog(); } catch (e) {}
+    try { _svDecorate(); } catch (e) {}
     try { _lfTidy(); _lfPaint(); } catch (e) {}
   }
 }
@@ -28967,11 +29044,17 @@ var _FEATURE_MODULES = [
 
     { key: 'tester_vpn_enabled',   label: 'Tester VPN', desc: 'A VPN for each of your testers through your firm\u2019s own hub, made and watched on a page of its own: all of their traffic goes out from the hub\u2019s address, so a client can allow one fixed IP for your testing. Each tester downloads theirs from My Profile. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120512' },
 
-    { key: 'soc_enabled',          label: 'SOC', desc: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
+    { key: 'soc_enabled',          label: 'SOC', desc: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac), a sensor of its own on their network (their devices\u2019 syslog, and Suricata with Proofpoint\u2019s Emerging Threats Open rules and your own on a mirror port of their switch) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
+
+    { key: 'ai_soc_enabled',       label: 'AI SOC', desc: 'AI triages each alert your SOC raises: it closes a false alarm with its reason, puts a real one in an incident (one already open, or a new one), tells the client where they need to be told (emailed as your people\u2019s are), and proposes a response for a Senior SOC Analyst or an administrator to approve. Your firm\u2019s own AI does it, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of alerts a month you set; your people can step in at any point. Needs SOC.', def: false, beta: true, needsCol: '2025121325', needsVer: 2025121325 },
 
     { key: 'grc_enabled',          label: 'GRC', desc: 'Governance, risk and compliance for your clients and your own firm: frameworks (NIST CSF 2.0, ISO/IEC 27001, SOC 2, PCI DSS, Cyber Essentials, UK GDPR, NIS2 and DORA built in, or your own) and how far each control is met, evidence and policies, the risk register and vendor risk, audits and questionnaires. Each client sees theirs, and does their part, on a Compliance page. Comes with two roles: GRC Analyst and Senior GRC Analyst.', def: false, beta: true, needsCol: '2025120515' },
 
-    { key: 'purple_enabled',       label: 'Purple Team', desc: 'Purple team exercises on your engagements: your testers run MITRE ATT&CK techniques against a client, by hand, from Pental\u2019s library of Atomic Red Team\u2019s tests or their own, and the defenders, the client\u2019s own team on their Purple Team page or your SOC, say what each one raised. The results by tactic, and each technique nobody saw a finding on the engagement. Needs Assessments.', def: false, beta: true, needsCol: '2025120517' },
+    { key: 'ai_grc_enabled',       label: 'AI GRC', desc: 'AI does your GRC people\u2019s steps as they come: it maps evidence to the controls it shows, assesses each control from its evidence and policies, answers the questionnaires your clients\u2019 customers send, drafts the policies you name, and proposes risks for what is not met. Your firm\u2019s own AI does it, in the portal of any of your GRC people who has it open, from Pental\u2019s prompts or your own, up to the number of steps a month you set. What goes to a client waits for one of your people, and they can pause it or step in at any point. Needs GRC.', def: false, beta: true, needsCol: '2025121337', needsVer: 2025121337 },
+
+    { key: 'purple_enabled',       label: 'Purple Team', desc: 'Purple team exercises on your engagements: your testers run MITRE ATT&CK techniques against a client, by hand or from the engagement\u2019s testing appliance, from Pental\u2019s library of Atomic Red Team\u2019s tests or their own, and the defenders, the client\u2019s own team on their Purple Team page or your SOC, say what each one raised. The results by tactic, and each technique nobody saw a finding on the engagement. Needs Assessments.', def: false, beta: true, needsCol: '2025120517' },
+
+    { key: 'ai_purple_enabled',    label: 'AI Purple Team', desc: 'AI runs your purple team exercises with your testers and your SOC: it plans an exercise’s tests for the hosts your testers list, sends them to the engagement’s testing appliance inside the window agreed, says what your SOC saw of each from its alerts where your SOC defends, finishes the exercise once its window has closed, and drafts a Sigma rule for each miss and the summary of its report. Your firm’s own AI does it, in the portal of any of the engagement’s people (or your SOC’s) who has it open, from Pental’s prompts or your own, up to the number of steps a month you set. What reaches a client waits for one of your people, and they can pause it or step in at any point. Needs Purple Team.', def: false, beta: true, needsCol: '2025121340', needsVer: 2025121340 },
 
     { key: 'phishing_enabled',     label: 'Phishing', desc: 'Phishing campaigns on your engagements, held to what each engagement\u2019s scope names and to its dates. Your firm\u2019s own hub sends each person their email from your own domains, and serves the pages their link leads to: a landing page, and an awareness page in the client\u2019s branding. Texts and calls go from your firm\u2019s own Twilio account, sent by your hub or by Pental\u2019s servers, as you choose; a tester calls from the portal. What a page is given, what a reply says and a call\u2019s recording are kept encrypted with your firm\u2019s key. Each client sees their people\u2019s results on a page of their own, and marks who reported it. Set up in Settings, Phishing. Needs Assessments.', def: false, beta: true, needsCol: '2025120518' },
 
@@ -28997,6 +29080,9 @@ var _MOD_GO = {
   purple_enabled: ['purple', 'Its settings'],
   phishing_enabled: ['phishing', 'Its settings'],
   ai_phishing_enabled: ['phishing', 'Its prompts, under Phishing'],
+  ai_soc_enabled: ['soc', 'Its limit and prompts, under SOC'],
+  ai_grc_enabled: ['grc', 'Its limit and prompts, under GRC'],
+  ai_purple_enabled: ['purple', 'Its limit and prompts, under Purple Team'],
   internal_testing_enabled: ['internal', 'Its settings'],
   trackers_enabled: ['@clients', 'Open Clients'],
 };
@@ -30002,6 +30088,7 @@ var _E2E_COLS = {
   qa_comments: ['comment', 'highlight'],
 
   assessment_qa: ['qa_notes', 'qa_comments', 'qa_ai_review'],
+  section_versions: ['name', 'body'],
   timeline_events: ['title', 'details', 'event'],
   tickets: ['subject', 'message', 'responses'],
   assets: ['name', 'label', 'notes', 'details', 'owner_name', 'owner_email', 'owner_team', 'tags'],
@@ -30042,7 +30129,7 @@ var E2E = {
   cacheBytes: 0,
   lockedN: 0,
   statusAt: 0, statusP: null, grantsDue: false,
-  clientOf: { findings: {}, assessments: {}, scan_runs: {}, qa_comments: {}, assessment_comments: {}, timeline_events: {}, scan_results: {}, tickets: {}, assets: {}, assessment_qa: {} },
+  clientOf: { findings: {}, assessments: {}, scan_runs: {}, qa_comments: {}, assessment_comments: {}, timeline_events: {}, scan_results: {}, tickets: {}, assets: {}, assessment_qa: {}, section_versions: {} },
   noted: [], noteT: null,
   stash: null,
   loops: null
@@ -30558,7 +30645,11 @@ async function _e2eHoldKeys() {
 }
 window._e2eHoldKeys = _e2eHoldKeys;
 function _e2eStashHas() { return !!(E2E.stash && E2E.stash.pw); }
-function _e2eNoKeysToHold() { var r = E2E.st && E2E.st.role; return r === 'sales' || r === 'marketing' || r === 'none' || r === 'soc_analyst' || r === 'soc_senior'; }
+function _e2eNoKeysToHold() {
+  var r = E2E.st && E2E.st.role;
+  if (r === 'soc_analyst' || r === 'soc_senior') return !((E2E.st && E2E.st.keys) || []).length;
+  return r === 'sales' || r === 'marketing' || r === 'none';
+}
 async function _e2eFactorsUp() {
   var stash = E2E.stash; E2E.stash = null;
   if (!stash) return;
@@ -31335,11 +31426,12 @@ function _e2eNoteSealed(path, kid, bucket) {
 }
 async function _e2eStorage(base, input, init, method, rest) {
 
-  var up = /^object\/(assessment-files|grc-evidence)\/(.+)$/.exec(rest);
-  var down = /^object\/(?:authenticated\/)?(assessment-files|grc-evidence)\/(.+)$/.exec(rest);
-  if (E2E.on && up && (method === 'POST' || method === 'PUT') && init && init.body && (up[1] === 'grc-evidence' || !_e2eFileOpen(up[2]))) {
+  var up = /^object\/(assessment-files|grc-evidence|ai-files)\/(.+)$/.exec(rest);
+  var down = /^object\/(?:authenticated\/)?(assessment-files|grc-evidence|ai-files)\/(.+)$/.exec(rest);
+  if (E2E.on && up && (method === 'POST' || method === 'PUT') && init && init.body && (up[1] !== 'assessment-files' || !_e2eFileOpen(up[2]))) {
     var path = up[2], bucket = up[1], k;
-    if (bucket === 'grc-evidence') {
+    if (bucket === 'ai-files') k = await _e2eKeyForClient((S.profile && S.profile.role === 'client') ? (S.profile.client_id || null) : null);
+    else if (bucket === 'grc-evidence') {
       var gc = await _e2eGrcFileClient(path);
       if (!gc.found) return _e2eRefused('This file was not saved: its programme could not be read. Reload the page and try again.');
       k = await _e2eKeyForClient(gc.client);
@@ -31390,7 +31482,7 @@ async function _e2eStorage(base, input, init, method, rest) {
   }
 }
 var _E2E_SWEEP = ['assessments', 'findings', 'qa_comments', 'assessment_comments', 'timeline_events', 'tickets',
-                  'assets', 'scan_runs', 'scan_results', 'co_live', 'assessment_qa'];
+                  'assets', 'scan_runs', 'scan_results', 'co_live', 'assessment_qa', 'section_versions'];
 var _E2E_SWEEP_SETTLE_MS = 10000;
 var _E2E_SWEEP_QUIET_MS = 30 * 60000;
 var _E2E_SWEEP_BUSY_MS = 5 * 60000;
@@ -31827,13 +31919,21 @@ function _e2eResting(runId) {
   try { var v = parseInt(localStorage.getItem(_e2eRestKey(runId)), 10); return isFinite(v) && v > Date.now(); } catch (e) { return false; }
 }
 function _e2eRest(runId, ms) { try { localStorage.setItem(_e2eRestKey(runId), String(Date.now() + ms)); } catch (e) {} }
-async function _e2eScanWaiting() {
+async function _e2eScanWaiting(o) {
   if (!_e2eStaff()) return 0;
-  var r = await supabaseClient.rpc('rpc_e2e_scan_queued');
-  if (r.error || !Array.isArray(r.data) || !r.data.length) return 0;
-  var n = 0, claims = _dbAtLeast(_E2E_DRAIN_SINCE), holder = _e2eHolder();
-  for (var i = 0; i < r.data.length; i++) {
-    var run = r.data[i];
+  var list;
+  if (o && Array.isArray(o.runs)) {
+    list = o.runs.filter(function (x) { return x && x.id && x.client_id; })
+      .map(function (x) { return { run_id: x.id, client_id: x.client_id, held: false }; });
+  } else {
+    var r = await supabaseClient.rpc('rpc_e2e_scan_queued');
+    if (r.error || !Array.isArray(r.data) || !r.data.length) return 0;
+    list = r.data;
+  }
+  if (!list.length) return 0;
+  var n = 0, claims = _dbAtLeast(_E2E_DRAIN_SINCE), holder = _e2eHolder(), whole = false, readRuns = [];
+  for (var i = 0; i < list.length; i++) {
+    var run = list[i];
     if (run.held || _e2eResting(run.run_id)) continue;
     var took = false, opened = 0, read = 0, failed = null;
 
@@ -31869,6 +31969,8 @@ async function _e2eScanWaiting() {
         }
         rounds = 0;
         read += dd.done || 0;
+
+        if ((dd.done || 0) > 0 && (dd.ended !== false || !_dbAtLeast(_SCAN_LIVE_SINCE))) whole = true;
         if (!dd.more) break;
         await _e2eBreath(typeof document !== 'undefined' && document && document.hidden ? 50 : 150);
       }
@@ -31879,8 +31981,12 @@ async function _e2eScanWaiting() {
       if (failed && !claims) _e2eRest(run.run_id, 10 * 60000);
     }
     n += read;
+    if (read) readRuns.push(run.run_id);
   }
-  if (n) { try { if (typeof refreshAndStay === 'function') await refreshAndStay(); } catch (e) {} }
+  if (n && whole) { try { if (typeof refreshAndStay === 'function') await refreshAndStay(); } catch (e) {} }
+  else if (n && !(o && o.runs) && S.currentScanRun && readRuns.indexOf(S.currentScanRun.id) >= 0) {
+    try { if (await _scanLiveFindings(S.currentScanRun.id)) _rtRender(); } catch (e) {}
+  }
   return n;
 }
 async function _e2eMailSeal(subject, body) {
@@ -34523,16 +34629,122 @@ function renderMyAccountModal() {
   if (!onPage && !window.__dashSessionsHtml) setTimeout(function () { _loadDashSessions(); }, 0);
   return h;
 }
+var _PAGE_CQ_SIDE = 265;
+function _pageCqWidth(n) { return n > 900 ? n - _PAGE_CQ_SIDE : Math.min(n, 900 - _PAGE_CQ_SIDE); }
+var _PAGE_CQ_WINDOW = /\.mob-toggle\b|\.mob-bottom-nav\b|\.mob-nav-item\b/;
+var _PAGE_CQ_FOOT = /66px \+ env\(safe-area-inset-bottom|padding-bottom:\s*70px/;
+function _pageCqSel(sel) {
+  var parts = [], depth = 0, cur = '';
+  for (var i = 0; i < sel.length; i++) {
+    var c = sel.charAt(i);
+    if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    if (c === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += c;
+  }
+  parts.push(cur);
+  return parts.map(function (p) { return p.trim(); }).filter(function (p) { return p && !_PAGE_CQ_WINDOW.test(p); }).join(', ');
+}
+function _pageCqRules(list) {
+  var out = '';
+  for (var j = 0; j < list.length; j++) {
+    var x = list[j];
+    if (x.type === 1) {
+      if (_PAGE_CQ_FOOT.test(x.cssText)) continue;
+      var s = _pageCqSel(x.selectorText || '');
+      if (!s) continue;
+      out += s === x.selectorText ? x.cssText : s + ' { ' + x.style.cssText + ' }';
+    } else if (x.type === 12 && x.cssRules) {
+      var inner = _pageCqRules(x.cssRules);
+      if (inner) out += '@supports ' + x.conditionText + ' { ' + inner + ' }';
+    }
+  }
+  return out;
+}
+function _pageCqQuery(c) {
+  var m = /^\(max-width:\s*(\d+)px\)(?:\s+and\s+\(min-width:\s*(\d+)px\))?$/.exec(String(c || '').trim());
+  if (!m) return '';
+  var q = '(max-width: ' + _pageCqWidth(+m[1]) + 'px)';
+  if (m[2]) q += ' and (min-width: ' + (_pageCqWidth(+m[2] - 1) + 1) + 'px)';
+  return q;
+}
+function _pageCqIn(parent) {
+  var list;
+  try { list = parent.cssRules; } catch (e) { return 0; }
+  if (!list) return 0;
+  var n = 0;
+  for (var i = list.length - 1; i >= 0; i--) {
+    var r = list[i];
+    if (r.type === 4) {
+      if (r.cssRules && r.cssRules.length && r.cssRules[0].type === 1 && Array.prototype.some.call(r.cssRules, function (x) { return x.type === 1 && /\.mob-bottom-nav\b/.test(x.selectorText || ''); })) continue;
+      var q = _pageCqQuery(r.conditionText || (r.media && r.media.mediaText));
+      if (q) {
+        var body = _pageCqRules(r.cssRules);
+        if (body) { try { parent.insertRule('@container page ' + q + ' { ' + body + ' }', i + 1); n++; } catch (e) {} }
+      } else n += _pageCqIn(r);
+    } else if (r.type === 12) n += _pageCqIn(r);
+  }
+  return n;
+}
+var _pageCqDone = typeof WeakSet === 'function' ? new WeakSet() : null;
+function _pageCqAll() {
+  if (!_pageCqDone || typeof document === 'undefined' || !document.styleSheets) return 0;
+  var n = 0;
+  for (var k = 0; k < document.styleSheets.length; k++) {
+    var sh = document.styleSheets[k], rules;
+    if (_pageCqDone.has(sh)) continue;
+    try { rules = sh.cssRules; } catch (e) { continue; }
+    if (!rules || !rules.length) continue;
+    _pageCqDone.add(sh);
+    n += _pageCqIn(sh);
+  }
+  return n;
+}
+window._pageCqAll = _pageCqAll;
+(function () {
+  try { _pageCqAll(); } catch (e) {}
+  try { window.addEventListener('load', function () { try { _pageCqAll(); } catch (e) {} }); } catch (e) {}
+  try { document.addEventListener('DOMContentLoaded', function () { try { _pageCqAll(); } catch (e) {} }); } catch (e) {}
+})();
+function _pageNarrowW() {
+  var w = window.innerWidth || 0;
+  try { var m = document.querySelector('main.main'); if (m && m.clientWidth > 0) w = Math.min(w, m.clientWidth); } catch (e) {}
+  return w;
+}
+var _PW = { ro: null, el: null, w: 0, vw: 0, t: 0, probe: null };
+function _pageWatch() {
+  if (typeof ResizeObserver !== 'function') return;
+  var m = document.querySelector('main.main');
+  if (m === _PW.el) return;
+  if (_PW.ro) _PW.ro.disconnect();
+  _PW.el = m;
+  if (!m) return;
+  _PW.w = Math.round(m.getBoundingClientRect().width); _PW.vw = window.innerWidth;
+  if (!_PW.ro) {
+    _PW.ro = new ResizeObserver(function (es) {
+      var w = Math.round(es[0].contentRect.width), vw = window.innerWidth;
+      if (w === _PW.w) return;
+      var own = vw === _PW.vw;
+      _PW.w = w; _PW.vw = vw;
+      if (!own) return;
+      clearTimeout(_PW.t);
+      _PW.t = setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 90);
+    });
+  }
+  _PW.ro.observe(m);
+}
+window._pageWatch = _pageWatch;
 (function _dashWidthWatch() {
   try {
     if (!window.matchMedia) return;
+    var on = function () {
+      try { if (typeof S !== 'undefined' && S && S.profile && S._bootReady && S.page === 'dashboard' && !S.modal && !S.wizard && document.querySelector('.dash-row, .dash-one')) render(); } catch (e) {}
+    };
     ['(min-width: 961px)', '(min-width: 1281px)', '(min-width: 2200px)'].forEach(function (q) {
       var m = window.matchMedia(q);
-      var on = function () {
-        try { if (typeof S !== 'undefined' && S && S.profile && S._bootReady && S.page === 'dashboard' && !S.modal && !S.wizard && document.querySelector('.dash-row, .dash-one')) render(); } catch (e) {}
-      };
       if (m.addEventListener) m.addEventListener('change', on); else if (m.addListener) m.addListener(on);
     });
+
+    window.addEventListener('resize', function () { _dashBandCheck(false); });
   } catch (e) {}
 })();
 function renderAssessments() {
@@ -34779,8 +34991,7 @@ function renderAssessmentTable(list, isC, opts) {
     if (_idsOn('assessment')) h += '<td class="mono refcode">' + esc(aCode || '-') + '</td>';
 
     h += '<td class="clickable" onclick="viewAssessment(\'' + a.id + '\')"><strong>' + esc(a.name) + '</strong>'
-      + _credPill(a, isC)
-      + (isC ? '' : _coInSlot(a.id, true))
+      + _coKeep(_credPill(a, isC), isC ? '' : _coInSlot(a.id, true))
       + '</td>';
     var _now = new Date(); _now.setHours(0,0,0,0);
     var _isActive = a.start_date && a.end_date && new Date(a.start_date + 'T00:00:00') <= _now && new Date(a.end_date + 'T23:59:59') >= _now;
@@ -41775,7 +41986,7 @@ function renderClients() {
 
     var cs = (typeof _scanRunsForClient === 'function') ? _scanRunsForClient(c.id) : [];
 
-    h += '<tr>' + _arTd('clients', c, c.name) + '<td class="clickable" onclick="viewClient(\'' + c.id + '\')">' + _plCompanyHtml(c) + (_coStaff() ? _coPeerSlot('clients', c.id) : '') + '</td>';
+    h += '<tr>' + _arTd('clients', c, c.name) + '<td class="clickable" onclick="viewClient(\'' + c.id + '\')">' + _plCompanyHtml(c, _coStaff() ? _coPeerSlot('clients', c.id, true) : '') + '</td>';
     h += '<td>' + _plContactHtml(c) + '</td>';
     if (_colAssess) h += '<td>' + ca.length + '</td>';
     if (_colScans) h += '<td>' + cs.length + '</td>';
@@ -42977,6 +43188,27 @@ function _libLinkFilter(q) {
   if (el) el.innerHTML = _libLinkListHtml(q);
 }
 window._libLinkFilter = _libLinkFilter;
+function _richEditorHtml(id, html, placeholder) {
+  var q = function (cmd) { return 'onmousedown="event.preventDefault();execCmd(\'' + cmd + '\')"'; };
+  var h = '<div class="form-group"><div class="editor-toolbar">';
+  h += '<button type="button" ' + q('bold') + ' title="Bold"><b>B</b></button>';
+  h += '<button type="button" ' + q('italic') + ' title="Italic"><i>I</i></button>';
+  h += '<button type="button" ' + q('underline') + ' title="Underline"><u>U</u></button>';
+  h += '<button type="button" ' + q('insertUnorderedList') + ' title="Bulleted list">&bull; List</button>';
+  h += '<button type="button" ' + q('insertOrderedList') + ' title="Numbered list">1. List</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();insertCodeBlock(\'' + id + '\')" title="Code block">&lt;/&gt;</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();insertTable(\'' + id + '\')" title="Table">&#9638; Table</button>';
+
+  h += '<button type="button" onmousedown="event.preventDefault();insertPageBreak(\'' + id + '\')" title="Page break (starts a new page in the report)">&#8863; Page break</button>';
+  h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'removeFormat\')" title="Clear formatting">Clear</button>';
+  h += '<span class="hint" style="margin-left:auto">Paste screenshots (Ctrl+V)</span>';
+  h += '</div>';
+  h += '<div class="rich-editor" id="' + esc(id) + '" contenteditable="true" style="min-height:220px"'
+    + (placeholder ? ' data-placeholder="' + esc(placeholder) + '"' : '') + '>'
+    + (html ? sanitizeHtml(_rewriteStorageSrc(html)) : '') + '</div></div>';
+  return h;
+}
+window._richEditorHtml = _richEditorHtml;
 function _aiEnabled() {
   var s = S.data.settings || {};
   return !!(s.ai_provider || S._hasAiKey);
@@ -44058,7 +44290,7 @@ function renderLibrary() {
 
   h += _findingActionsTh() + '</tr></thead><tbody>';
   list.forEach(function(k) {
-    h += '<tr>' + _arTd('library', k, k.title) + '<td><strong>' + esc(k.title) + '</strong>' + (_coStaff() ? _coPeerSlot('kb_entries', k.id) : '') + '</td>';
+    h += '<tr>' + _arTd('library', k, k.title) + '<td><strong>' + esc(k.title) + '</strong>' + (_coStaff() ? _coPeerSlot('kb_entries', k.id, true) : '') + '</td>';
 
     _libCols.forEach(function (c) { h += c.get(k); });
 
@@ -44891,84 +45123,74 @@ function renderMyProfile__portal() {
   var u = S.profile;
   if (!u || u.role === 'client') return '<div class="empty-page"><h2>Access Restricted</h2></div>';
 
-  var h = '<div class="card mb-4"><div class="card-body" style="display:flex;align-items:center;gap:1.5rem;padding:1.5rem">';
-  if (u.avatar_url) {
-    h += '<div style="position:relative;cursor:pointer" onclick="document.getElementById(\'mp_avatar_input\').click()" title="Change your picture">';
-    h += '<div style="width:80px;height:80px;border-radius:50%;background-image:url(' + esc(u.avatar_url) + ');background-size:cover;background-position:center;border:3px solid var(--accent)"></div>';
-    h += '<div style="position:absolute;bottom:-2px;right:-2px;width:28px;height:28px;border-radius:50%;background:var(--card);border:2px solid var(--border);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg></div>';
-    h += '</div>';
-  }
-  h += '<div style="flex:1"><div style="font-weight:700;font-size:1.1rem;margin-bottom:0.25rem">' + esc(u.name || 'User') + '</div>';
-  h += '<div style="font-family:JetBrains Mono,monospace;font-size:0.75rem;color:var(--gray);text-transform:uppercase;margin-bottom:0.5rem">' + esc(_roleWord(u.role)) + (u.job_title ? ' - ' + esc(u.job_title) : '') + '</div>';
-  h += '<div style="display:flex;gap:0.5rem;align-items:center">';
-  h += '<button class="btn btn-ghost btn-sm" data-mp-photo onclick="document.getElementById(\'mp_avatar_input\').click()" style="font-size:0.8rem;border-radius:6px">' + (u.avatar_url ? IC.edit + ' Change Photo' : IC.plus + ' Add a Photo') + '</button>';
-  if (u.avatar_url) h += '<button class="btn btn-ghost btn-sm" onclick="removeAvatar()" style="font-size:0.8rem;border-radius:6px;color:var(--red-text)">' + IC.trash + ' Remove</button>';
-  h += '</div>';
-  h += '<input type="file" id="mp_avatar_input" accept="image/*" style="display:none" onchange="uploadAvatar(this)">';
-  h += '</div></div></div>';
+  var h = '<div class="mp">', L = '', R = '';
+  h += '<div class="card mp-id"><div class="mp-id-in"><div class="mp-who">';
+  if (u.avatar_url) h += '<button type="button" class="mp-av" onclick="document.getElementById(\'mp_avatar_input\').click()" title="Change your picture" aria-label="Change your picture">'
+    + '<div class="mp-av-img" style="background-image:url(' + esc(u.avatar_url) + ')"></div><span class="mp-av-ed" aria-hidden="true">' + IC.edit + '</span></button>';
+  h += '<div class="mp-who-t"><div class="mp-name">' + esc(u.name || 'User') + '</div>'
+    + '<div class="mp-role"><span class="mp-chip">' + esc(_roleWord(u.role)) + '</span>' + (u.job_title ? '<span class="mp-job">' + esc(u.job_title) + '</span>' : '') + '</div>'
+    + '<div class="mp-photo"><button class="btn btn-ghost btn-sm" data-mp-photo onclick="document.getElementById(\'mp_avatar_input\').click()">' + (u.avatar_url ? IC.edit + ' Change Photo' : IC.plus + ' Add a Photo') + '</button>'
+    + (u.avatar_url ? '<button class="btn btn-ghost btn-sm mp-photo-rm" onclick="removeAvatar()">' + IC.trash + ' Remove</button>' : '') + '</div></div>'
+    + '<input type="file" id="mp_avatar_input" accept="image/*" style="display:none" onchange="uploadAvatar(this)"></div>';
 
-  h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.user + ' Personal Details</span></div><div class="card-body" data-page-edit>';
-  h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem 1rem">';
-  h += '<div class="form-group"><label>Name</label><input type="text" class="form-input" id="mp_name" value="' + esc(u.name || '') + '"></div>';
-  h += '<div class="form-group"><label>Email</label><input type="email" class="form-input" value="' + esc(u.email || '') + '" disabled></div>';
-  h += '<div class="form-group"><label>Phone</label><input type="text" class="form-input" id="mp_phone" value="' + esc(u.phone || '') + '" placeholder="+44 7XXX XXX XXX"></div>';
   var _roleTitles = ((S.data.settings || {}).pdf_templates || {}).proposal_role_titles || {};
   var _roleDefault = _roleTitles[u.role] || ({admin:'Director',senior:'Senior Penetration Tester',standard:'Penetration Tester',sales:'Account Manager'}[u.role] || '');
-  h += '<div class="form-group"><label>Job Title</label><input type="text" class="form-input" id="mp_job_title" value="' + esc(u.job_title || _roleDefault) + '" placeholder="' + esc(_roleDefault || 'e.g. Senior Penetration Tester') + '"></div>';
-  h += '</div>';
-
-  h += '<button class="btn btn-primary mt-2" onclick="saveMyProfile()">' + IC.check + ' Save Personal Details</button>';
+  h += '<div class="mp-details" data-page-edit><div class="mp-fields">'
+    + '<div class="form-group"><label for="mp_name">Name</label><input type="text" class="form-input" id="mp_name" value="' + esc(u.name || '') + '"></div>'
+    + '<div class="form-group"><label>Email</label><input type="email" class="form-input" value="' + esc(u.email || '') + '" disabled></div>'
+    + '<div class="form-group"><label for="mp_phone">Phone</label><input type="text" class="form-input" id="mp_phone" value="' + esc(u.phone || '') + '" placeholder="+44 7XXX XXX XXX"></div>'
+    + '<div class="form-group"><label for="mp_job_title">Job Title</label><input type="text" class="form-input" id="mp_job_title" value="' + esc(u.job_title || _roleDefault) + '" placeholder="' + esc(_roleDefault || 'e.g. Senior Penetration Tester') + '"></div>'
+    + '</div><div class="mp-save"><button class="btn btn-primary btn-sm" onclick="saveMyProfile()">' + IC.check + ' Save Details</button></div></div>';
   h += '</div></div>';
 
-  h += '<div class="card mb-4" id="sec-prof-security"><div class="card-header"><span class="card-title">';
-  h += '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px;margin-right:4px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
-  h += ' Security &amp; MFA</span></div><div class="card-body" data-security-card>';
-  h += _renderSecurityCardHtml();
-  h += '</div></div>';
+  L += '<div class="card" id="sec-prof-security"><div class="card-header"><span class="card-title">' + IC.shield + ' Security &amp; MFA</span></div><div class="card-body" data-security-card>';
+  L += _renderSecurityCardHtml();
+  L += '</div></div>';
 
-  h += _e2eMyCardShell();
+  L += _e2eMyCardShell();
 
-  h += _apiCardShell();
+  L += _apiCardShell();
+  R += _ntProfileCardHtml();
 
   var _canSignProposals = proposalsEnabled() && canSeeProposals() && (u.role === 'admin' || u.role === 'senior' || u.role === 'sales');
   if (_canSignProposals) {
-    h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg> My Signature</span></div><div class="card-body">';
-    h += '<p style="font-size:0.8rem;color:var(--gray);margin-bottom:0.75rem">Your saved signature appears on proposals you send as the vendor signature. You can override it per proposal.</p>';
+    R += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg> My Signature</span></div><div class="card-body">';
+    R += '<p style="font-size:0.8rem;color:var(--gray);margin-bottom:0.75rem">Your saved signature appears on proposals you send as the vendor signature. You can override it per proposal.</p>';
 
     if (u.signature_data) {
-      h += '<div style="background:#fff;border:1px solid var(--border);border-radius:6px;padding:0.75rem;width:100%;max-width:600px;margin-bottom:0.75rem">';
-      h += '<img src="' + esc(u.signature_data) + '" alt="My Signature" style="width:100%;height:auto;display:block;min-height:80px;object-fit:contain">';
-      h += '</div>';
-      h += '<div style="display:flex;gap:0.5rem">';
-      h += '<button class="btn btn-secondary btn-sm" onclick="S._profileSigMode=\'draw\';render()">Redraw</button>';
-      h += '<button class="btn btn-ghost btn-sm" onclick="clearProfileSignature()" style="color:var(--red-text)">Remove</button>';
-      h += '</div>';
+      R += '<div style="background:#fff;border:1px solid var(--border);border-radius:6px;padding:0.75rem;width:100%;max-width:600px;margin-bottom:0.75rem">';
+      R += '<img src="' + esc(u.signature_data) + '" alt="My Signature" style="width:100%;height:auto;display:block;min-height:80px;object-fit:contain">';
+      R += '</div>';
+      R += '<div style="display:flex;gap:0.5rem">';
+      R += '<button class="btn btn-secondary btn-sm" onclick="S._profileSigMode=\'draw\';render()">Redraw</button>';
+      R += '<button class="btn btn-ghost btn-sm" onclick="clearProfileSignature()" style="color:var(--red-text)">Remove</button>';
+      R += '</div>';
     }
 
     if (!u.signature_data || S._profileSigMode === 'draw') {
-      h += '<div style="margin-top:0.5rem;max-width:600px">';
-      h += '<div style="font-size:0.75rem;color:var(--gray);margin-bottom:0.25rem">Draw your signature below</div>';
-      h += '<canvas id="profileSigCanvas" class="sig-canvas" width="660" height="400" style="height:170px" onmousedown="_profileSigEvent(event)" onmousemove="_profileSigEvent(event)" onmouseup="_profileSigEvent(event)" onmouseleave="_profileSigEvent(event)" ontouchstart="_profileSigEvent(event)" ontouchmove="_profileSigEvent(event)" ontouchend="_profileSigEvent(event)"></canvas>';
-      h += '<div style="display:flex;gap:0.5rem;margin-top:0.35rem">';
-      h += '<button class="btn btn-primary btn-sm" onclick="saveProfileSignature()">Save Signature</button>';
-      h += '<button class="btn btn-ghost btn-sm" onclick="clearProfileSigCanvas()">Clear</button>';
-      if (u.signature_data && S._profileSigMode === 'draw') h += '<button class="btn btn-ghost btn-sm" onclick="S._profileSigMode=null;render()">Cancel</button>';
-      h += '</div></div>';
+      R += '<div style="margin-top:0.5rem;max-width:600px">';
+      R += '<div style="font-size:0.75rem;color:var(--gray);margin-bottom:0.25rem">Draw your signature below</div>';
+      R += '<canvas id="profileSigCanvas" class="sig-canvas" width="660" height="400" style="height:170px" onmousedown="_profileSigEvent(event)" onmousemove="_profileSigEvent(event)" onmouseup="_profileSigEvent(event)" onmouseleave="_profileSigEvent(event)" ontouchstart="_profileSigEvent(event)" ontouchmove="_profileSigEvent(event)" ontouchend="_profileSigEvent(event)"></canvas>';
+      R += '<div style="display:flex;gap:0.5rem;margin-top:0.35rem">';
+      R += '<button class="btn btn-primary btn-sm" onclick="saveProfileSignature()">Save Signature</button>';
+      R += '<button class="btn btn-ghost btn-sm" onclick="clearProfileSigCanvas()">Clear</button>';
+      if (u.signature_data && S._profileSigMode === 'draw') R += '<button class="btn btn-ghost btn-sm" onclick="S._profileSigMode=null;render()">Cancel</button>';
+      R += '</div></div>';
     }
 
-    h += '</div></div>';
+    R += '</div></div>';
   }
 
   if (isContractor()) {
-    h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.cash + ' Your Payment Details</span></div><div class="card-body" data-page-edit>';
-    h += '<div class="form-group"><label>Company / Trading Name</label><input type="text" class="form-input" id="mp_company" value="' + esc(u.contractor_company || '') + '" placeholder="Your Ltd / sole trader name"></div>';
-    h += '<button class="btn btn-primary mt-2" onclick="saveMyProfile()">' + IC.check + ' Save Payment Details</button>';
-    h += '</div></div>';
+    R += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.cash + ' Your Payment Details</span></div><div class="card-body" data-page-edit>';
+    R += '<div class="form-group"><label>Company / Trading Name</label><input type="text" class="form-input" id="mp_company" value="' + esc(u.contractor_company || '') + '" placeholder="Your Ltd / sole trader name"></div>';
+    R += '<button class="btn btn-primary mt-2" onclick="saveMyProfile()">' + IC.check + ' Save Payment Details</button>';
+    R += '</div></div>';
   }
 
-  try { h += _itMyWaysHtml(); } catch (e) {}
+  try { L += _itMyWaysHtml(); } catch (e) {}
 
-  return h;
+  return h + '<div class="mp-cols"><div class="mp-col">' + L + '</div><div class="mp-col">' + R + '</div></div></div>';
 }
 async function saveMyProfile() {
   _showLoading();
@@ -47599,12 +47821,30 @@ var _AI_VISION_MODELS = [
   /llama-?3\.2-(?:11|90)b/i, /llama-?4/i, /scout/i, /maverick/i,
   /pixtral/i, /qwen ?2?\.?5?-?vl/i, /llava/i, /moondream/i, /minicpm-?v/i, /gemma-?3/i,
   /gemma-?4/i, /qwen-?3\.[5-9]/i,
+  /qwen-?\d+(?:\.\d+)?-?vl/i, /llama-?3\.2-?vision/i, /phi-?4-?multimodal/i, /internvl/i, /kimi-vl/i, /deepseek-vl/i, /minicpm-?o/i,
 ];
-function _aiCanSeeImages() {
-  var model = (typeof _aiEffectiveModel === 'function') ? _aiEffectiveModel() : '';
+function _aiUseModel(purpose) {
+  var st = (S.data && S.data.settings) || {};
+
+  if (purpose === 'helper' && typeof _hpcIs === 'function' && _hpcIs()) { var me = (typeof _HP !== 'undefined' && _HP.me) || {}; return String(me.model || (me.provider ? _AI_DEFAULT_MODELS[String(me.provider).toLowerCase()] : '') || ''); }
+  return (typeof _aiModelFor === 'function' ? _aiModelFor(purpose, st) : null) || ((typeof _aiEffectiveModel === 'function') ? _aiEffectiveModel(st) : '');
+}
+window._aiUseModel = _aiUseModel;
+function _aiModelSaysVision(model) {
+  try {
+    var st = (S.data && S.data.settings) || {}, w = _aiModelsWhere(st.ai_provider || 'groq', true), c = _aiModelsCache[w.key];
+    var m = ((c && c.models) || []).find(function (x) { return x && typeof x === 'object' && x.id === model; });
+    return m && typeof m.vision === 'boolean' ? m.vision : null;
+  } catch (e) { return null; }
+}
+function _aiCanSeeImages(purpose) {
+  var model = _aiUseModel(purpose);
   if (!model) return false;
+  var said = _aiModelSaysVision(model);
+  if (said !== null) return said;
   return _AI_VISION_MODELS.some(function(re) { return re.test(model); });
 }
+window._aiCanSeeImages = _aiCanSeeImages;
 function _aiCallImages(opts) {
   opts = opts || {};
   if (opts._noImages) return [];
@@ -47677,6 +47917,7 @@ function _aiImageRetry(err, opts) {
   }
   if (k.none) {
     if (fromRun) { S._aiImagesRefused = k.said.slice(0, 160); S._aiImages = null; }
+    if (opts._via) opts._via.imagesRefused = k.said.slice(0, 160);
     return { _noImages: true };
   }
   return null;
@@ -47866,6 +48107,8 @@ function _evBlockItems(ed) {
       if (n.nodeType === 3) { if (String(n.nodeValue).replace(/[\s\u00a0]+/g, '')) pend = null; return; }
       if (n.nodeType !== 1) return;
       if (n.tagName === 'BLOCKQUOTE') { pend = null; walk(n); return; }
+
+      if (n.tagName === 'UL' || n.tagName === 'OL') { pend = null; Array.prototype.slice.call(n.children).forEach(function (li) { if (li.tagName === 'LI') walk(li); }); return; }
 
       if (_evIsLabel(n)) { pend = n; return; }
       if (_evIsCode(n)) {
@@ -48201,7 +48444,8 @@ function _evNoteWalk(ed) {
 
       if (_EV_NOT_NOTE.test(n.className || '') && !(n.classList && n.classList.contains(_EV_OWN) && claimed.indexOf(n) < 0)) { items.push(null); return; }
       var only = _evInlineOnly(n);
-      if (_EV_NOTE_WALK[n.tagName] || ((n.tagName === 'DIV' || n.tagName === 'LI') && !only && !_evIsItem(n))) { items.push({ notes: walk(n) }); return; }
+
+      if (_EV_NOTE_WALK[n.tagName] || (n.tagName === 'LI' && !only) || (n.tagName === 'DIV' && !only && !_evIsItem(n))) { items.push({ notes: walk(n) }); return; }
       if (_EV_NOTE_TAGS[n.tagName] && only) { items.push({ el: n, els: [n] }); return; }
       items.push(null);
     });
@@ -48935,6 +49179,16 @@ function _evAiTouched(ed) {
 window._evAiTouched = _evAiTouched;
 var _EV_EDIT_PROMPT = 'You edit the evidence of a penetration test finding: the tester’s notes, the lines and captions written about its screenshots, and the requests, responses, commands and tool output it holds. Do what the person asks. Keep everything they do not ask you to change as it is, and never add a host, address, version, path, value or result that the evidence does not hold, with one exception: where a table gives software with no fixed, supported or recommended version, or no date its support ended, fill that cell with the one you know, as of today.';
 var _EV_EDIT_LAYOUT = 'Asked to present, tidy, format, lay out or improve the evidence, or anything like it, lay it out: put each request, response, command, piece of code and tool output of more than one line in a <pre><code> block of its own, exactly as written, with a sentence above it saying what it is and what it shows; put a list of like things (accounts, groups, hosts, ports, services, versions, shares, endpoints) in a table under a sentence saying what it lists; write the tester\u2019s notes as clear, complete sentences; and take out a lead-in that only says again what the sentence above a block says.';
+var _evHold = null;
+function _evHoldOn(ed) { try { if (ed && !(ed.closest && ed.closest('.modal-overlay, .modal-content'))) _evHold = { ed: ed, page: S.page, owed: false }; } catch (e) {} }
+function _evHoldOff(ed) {
+  if (!_evHold || (_evHold.ed !== ed && !(_evHold.ed && !_evHold.ed.isConnected))) return;
+  var owed = _evHold.owed;
+  _evHold = null;
+  if (owed) { try { render(); } catch (e) {} }
+}
+function _evHeld() { return !!(_evHold && _evHold.ed && _evHold.ed.isConnected && S.page === _evHold.page && !S.modal); }
+var _EV_EDIT_PROMPT_RT = 'You edit the results of a retest of a penetration test finding: what was seen when the finding was tested again after the client\u2019s fix (the tester\u2019s notes, the lines and captions written about its screenshots, and the requests, responses, commands and tool output it holds). Do what the person asks. Keep everything they do not ask you to change as it is, and never add a host, address, version, path, value or result that the retest results do not hold. What the original test found, the fix the client was advised to make and what earlier retests found are given only to read the retest against: never copy any of it into the retest results, never present it as part of this retest, and never take out the retest\u2019s own evidence because the original says otherwise. Say that the issue is fixed, or still there, only where the retest\u2019s own evidence shows it.';
 var _EV_EDIT_CONTRACT = 'Reply with the whole of the evidence, edited, as HTML: <p> for paragraphs, <ul> or <ol> with <li> for lists, <table> with <thead>, <tbody>, <tr>, <th> and <td> for a table, <strong> for emphasis, <code> for short inline terms and <pre><code> for requests, responses, commands, code and any other output of more than one line. No headings, no markdown, no inline styles or colours, and no preamble. Keep each [[IMAGE n]] mark exactly as written, where its screenshot belongs.'
 
   + ' Where the person asks for a table, list, output or passage to go to an appendix, put [[APPENDIX]] (or [[APPENDIX: a short title for it]]) in a paragraph of its own directly before it; where they ask for one to stay in the evidence, put [[KEEP]] in a paragraph of its own directly before it. Put neither anywhere else.'
@@ -48988,13 +49242,25 @@ async function _evEditToInstructions(ed, o, k) {
   var wasEditable = ed.getAttribute('contenteditable');
   ed.setAttribute('contenteditable', 'false');
   S._evBusy = ed;
+  if (typeof _evHoldOn === 'function') _evHoldOn(ed);
   var beforeText = _fsTextOfHtml(ed.innerHTML);
+
+  var _again = function () {
+    var now = document.getElementById(k.editorId);
+    if (now === ed) return true;
+    if (!now || _fsTextOfHtml(now.innerHTML) !== beforeText) return false;
+    if (S._evBusy === ed) S._evBusy = now;
+    ed = now;
+    wasEditable = now.getAttribute('contenteditable');
+    now.setAttribute('contenteditable', 'false');
+    return true;
+  };
   try {
 
     var _q = null, _wholeAll = false;
     if (_apxAsked) {
       try { _q = await _evApxAsk(ed, instr, {}); } catch (e) { _q = null; }
-      if (document.getElementById(k.editorId) !== ed) throw new Error('the finding was drawn again meanwhile: ask again');
+      if (!_again()) throw new Error('the finding was drawn again meanwhile: ask again');
       if (_q && _q.read && !_q.other) return await _evApxOnly(ed, _q, k, '');
 
       if (cur.tooBig) {
@@ -49031,12 +49297,16 @@ async function _evEditToInstructions(ed, o, k) {
 
     var _evFirm = '';
     try { _evFirm = String(_stdFieldPrompt(o.promptKey || 'evidence') || '').trim(); } catch (e) { _evFirm = ''; }
-    var raw = await callAI(ctx + '\nToday is ' + _sgrDay(new Date().toISOString()) + '. The evidence of this finding is given below as it stands. Edit it as the person asks.',
-      _EV_EDIT_PROMPT + ' ' + _EV_EDIT_LAYOUT
+
+    var _rt = !!o.retest;
+    var _rtW = function (t) { return _rt ? String(t).replace(/the whole of the evidence/g, 'the whole of the retest results').replace(/\bthe evidence\b/g, 'the retest results') : t; };
+    var raw = await callAI(ctx + '\nToday is ' + _sgrDay(new Date().toISOString()) + '. '
+        + (_rt ? 'The results of this finding\u2019s retest are given below as they stand. Edit them as the person asks.' : 'The evidence of this finding is given below as it stands. Edit it as the person asks.'),
+      (_rt ? _EV_EDIT_PROMPT_RT : _EV_EDIT_PROMPT) + ' ' + _rtW(_EV_EDIT_LAYOUT)
         + (_evFirm ? '\n\nThe firm\'s own instructions for this part of a finding, which what you write follows wherever the person does not ask otherwise:\n' + _evFirm : '')
-        + '\n\n' + _EV_EDIT_CONTRACT, _evRoom, opts);
+        + '\n\n' + _rtW(_EV_EDIT_CONTRACT), _evRoom, opts);
     if (!raw || !String(raw).trim()) throw new Error('the model sent back nothing');
-    if (document.getElementById(k.editorId) !== ed) throw new Error('the finding was drawn again meanwhile: ask again');
+    if (!_again()) throw new Error('the finding was drawn again meanwhile: ask again');
 
     var _evT = _aiUnfence(String(raw).replace(/<think>[\s\S]*?<\/think>/gi, '').trim()).trim(), _evJson = false;
     if (/^[\[{]/.test(_evT)) { try { JSON.parse(_evT); _evJson = true; } catch (e) {} }
@@ -49088,6 +49358,7 @@ async function _evEditToInstructions(ed, o, k) {
     return { error: (e && e.message) || String(e) };
   } finally {
     if (S._evBusy === ed) S._evBusy = null;
+    if (typeof _evHoldOff === 'function') _evHoldOff(ed);
     if (wasEditable == null) ed.removeAttribute('contenteditable'); else ed.setAttribute('contenteditable', wasEditable);
     _genSoloDone(solo);
   }
@@ -49181,6 +49452,7 @@ async function _evLayoutRun(o) {
     return { error: noSee };
   }
   S._evBusy = ed;
+  if (typeof _evHoldOn === 'function') _evHoldOn(ed);
 
   var _evInstr = '';
   try { _evInstr = _aixGet(_aixK, (o.run && o.run.mref) || _aixDefRef()) || String((o.run && o.run.extra) || '').trim(); } catch (e) { _evInstr = ''; }
@@ -49508,6 +49780,7 @@ async function _evLayoutRun(o) {
     if (!boxKeep) { try { boxBack(); } catch (e4) {} }
     if (wasEditable === null) ed.removeAttribute('contenteditable'); else ed.setAttribute('contenteditable', wasEditable);
     if (S._evBusy === ed) S._evBusy = null;
+    if (typeof _evHoldOff === 'function') _evHoldOff(ed);
     _genSoloDone(solo);
   }
 }
@@ -50386,8 +50659,18 @@ function _genAgainSaid(run, secs, undo) {
   var bad = did.filter(function (s) { return s.state === 'fail'; });
   if (!ok.length && bad.length) { toast('Asked again: ' + bad[0].label + ' failed again (' + bad[0].note + ')', 'error'); return; }
   if (!ok.length) { toast('Asked again: nothing more was written', 'info'); return; }
-  toast(_genList(ok) + ' written in ' + secs + (bad.length ? ', but not ' + _genList(bad.map(function (s) { return s.label; })) : '') + '. Click here to undo the whole run.',
-    bad.length ? 'info' : 'success', 8000, undo);
+
+  toast(_genList(ok) + ' written in ' + secs + (bad.length ? ', but not ' + _genList(bad.map(function (s) { return s.label; })) : '') + '.',
+    bad.length ? 'info' : 'success', 8000, undo, { undo: !!undo, details: _genWhyNot(bad) });
+}
+function _genCap(t) { t = String(t || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+function _genWhyNot(fails) {
+  return (fails || []).map(function (s) { return s.label + ' was not written' + (s.note ? ': ' + String(s.note).replace(/\.$/, '') : '') + '.'; }).join('\n');
+}
+function _genDetails(notes, fails) {
+  var lines = (notes || []).map(function (n) { var t = _genCap(n); return t && !/[.!?]$/.test(t) ? t + '.' : t; }).filter(Boolean);
+  var why = _genWhyNot(fails);
+  return lines.concat(why ? [why] : []).join('\n');
 }
 function _genFindingSaid(run) {
   if (run.gone) return;
@@ -50401,15 +50684,17 @@ function _genFindingSaid(run) {
   var undo = run.wrote.length ? function () { _genUndoSaid(run); } : undefined;
   var n = c.wrote + c.lib;
 
+  if (_egaQuiet() && !run.cfg.page) { _egaNote('finding', { n: n, fails: c.fails.map(function (s) { return s.label; }), details: _genDetails(notes, c.fails), stopped: !!run.stopping }); return; }
+
   var saved = run.cfg.page ? ' and saved' : '';
-  if (run.stopping) { toast(n ? 'Stopped after ' + secs + ': ' + n + ' field' + (n === 1 ? '' : 's') + ' written' + saved + '. Click here to undo.' : 'Stopped: nothing was written', 'info', 8000, undo); return; }
+
+  if (run.stopping) { toast(n ? 'Stopped after ' + secs + ': ' + n + ' field' + (n === 1 ? '' : 's') + ' written' + saved + '.' : 'Stopped: nothing was written', 'info', 8000, undo, { undo: !!undo, details: n ? _genDetails(notes, c.fails) : '' }); return; }
   if (run.again) { _genAgainSaid(run, secs, undo); return; }
   if (!n && c.fails.length) { toast('Nothing was generated: ' + c.fails[0].label + ' failed (' + c.fails[0].note + ')', 'error'); return; }
   if (!n) { toast('Nothing to generate: every field already has something in it', 'info'); return; }
-  var msg = 'Finding generated from evidence' + saved + ' in ' + secs;
-  if (c.fails.length) msg += ', except ' + _genList(c.fails.map(function (s) { return s.label; }));
-  if (notes.length) msg += (c.fails.length ? '; ' : ', ') + notes.join('; ');
-  toast(msg + '. Click here to undo.', c.fails.length ? 'info' : 'success', 10000, undo);
+  var msg = 'Written from the evidence' + saved + ' in ' + secs;
+  if (c.fails.length) msg += ', but not ' + _genList(c.fails.map(function (s) { return s.label; }));
+  toast(msg + '.', c.fails.length ? 'info' : 'success', 10000, undo, { undo: !!undo, details: _genDetails(notes, c.fails) });
 }
 window._genRuns = _genRuns;
 async function generateAllFindingFields() {
@@ -50424,15 +50709,16 @@ async function generateAllFindingFields() {
   var notes = [];
 
   var _aiImgs = [];
-  var _imgCount = 0;
+  var _imgCount = 0, _sees = false;
   try {
     _imgCount = ed ? ed.querySelectorAll('img').length : 0;
-    if (_imgCount && _aiCanSeeImages()) _aiImgs = _evidenceImagesForAI();
+    _sees = _aiCanSeeImages();
+    if (_imgCount && _sees) _aiImgs = _evidenceImagesForAI();
   } catch (e) {}
 
   if (_imgCount && !_aiImgs.length) {
     notes.push('did not read the ' + _imgCount + ' screenshot' + (_imgCount === 1 ? '' : 's')
-      + ', because the model you have configured does not read images');
+      + (_sees ? ', because ' + (_imgCount === 1 ? 'it was' : 'they were') + ' not loaded yet' : ', because the model you have configured does not read images'));
   } else if (_aiImgs.length) {
     notes.push('read ' + _aiImgs.length + ' screenshot' + (_aiImgs.length === 1 ? '' : 's')
       + (_imgCount > _aiImgs.length ? ' of ' + _imgCount : ''));
@@ -55122,7 +55408,7 @@ function renderSettings__portal() {
 
   h += '</div></div>';
 
-  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aiHelperCardHtml(s); }
+  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aiHelperCardHtml(s); h += _ntFirmCardHtml(); }
   h += '</div>';
   }
 
@@ -57140,12 +57426,13 @@ function _aiPollWait(prev, elapsed) {
   return Math.min(cap, Math.max(150, Math.round(prev * 1.25)));
 }
 var _AI_PURPOSES = ['reporting', 'scans', 'documents', 'helper'];
+function _aiSentPurpose(p) { return _AI_PURPOSES.indexOf(p) >= 0 || (p === 'grc' && _dbAtLeast(2025121337)) || (p === 'purple' && _dbAtLeast(2025121340)) ? p : 'reporting'; }
 var _aiNoPurpose = false;
 async function _aiFirmRound(kind, body, after, signal, purpose) {
 
   if (signal && signal.aborted) throw new Error('Cancelled');
   var _args = { p_kind: kind, p_body: body || null, p_after: after || null };
-  if (!_aiNoPurpose && kind === 'chat') _args.p_purpose = _AI_PURPOSES.indexOf(purpose) >= 0 ? purpose : 'reporting';
+  if (!_aiNoPurpose && kind === 'chat') _args.p_purpose = _aiSentPurpose(purpose);
   var sub = await _safeRpc('rpc_ai_submit', _args);
   if (sub.error && _args.p_purpose && /PGRST202|Could not find the function/i.test(_errMsg(sub.error) + ' ' + String(sub.error.code || ''))) {
     _aiNoPurpose = true;
@@ -57207,7 +57494,7 @@ function _aiCountHere(opts, userMessage, systemPrompt, text) {
     if (!_aiCountGone && opts && opts._via && opts._via.side === 'here' && text && S.profile && (S.profile.role !== 'client' || opts.purpose === 'helper')) {
       var cin = Math.ceil((String(userMessage || '').length + String(systemPrompt || '').length) / 4);
       var cout = Math.ceil(String(text).length / 4);
-      _safeRpc('rpc_ai_count_mine', { p_purpose: _AI_PURPOSES.indexOf(opts.purpose) >= 0 ? opts.purpose : 'reporting', p_in: cin, p_out: cout }).then(function (r) {
+      _safeRpc('rpc_ai_count_mine', { p_purpose: _aiSentPurpose(opts.purpose), p_in: cin, p_out: cout }).then(function (r) {
         if (r && r.error && /PGRST202|Could not find the function/i.test(_errMsg(r.error) + ' ' + String(r.error.code || ''))) _aiCountGone = true;
       }, function () {});
     }
@@ -59035,6 +59322,8 @@ var _appendixMeta = {
 var _TPL_WORD = { report: {}, proposal: {}, attestation: {} };
 (function () {
   var r = _TPL_WORD.report;
+
+  ['body', 'codeBlock', 'inlineCode', 'h1', 'h2', 'h3', 'h4', 'caption'].forEach(function (k) { r['sm_' + k] = true; _TPL_WORD.proposal['sm_' + k] = true; _TPL_WORD.attestation['sm_' + k] = true; });
   Object.assign(r, {
     vh_rows: ['version_history'],
     text_perspective_auth: ['test_perspective_description'], text_perspective_unauth: ['test_perspective_description'],
@@ -59104,7 +59393,8 @@ function _tplShows(type, key, used) {
   if (typeof w === 'function') return w(used);
   return w.some(function (t) { return !!used[t]; });
 }
-var _TPL_WORD_TAB = { header_color: 'style', header_text_color: 'style', accent_color: 'style' };
+var _TPL_WORD_TAB = { header_color: 'style', header_text_color: 'style', accent_color: 'style',
+  sm_body: 'style', sm_codeBlock: 'style', sm_inlineCode: 'style', sm_h1: 'style', sm_h2: 'style', sm_h3: 'style', sm_h4: 'style', sm_caption: 'style' };
 function _tplWordFilter(type, html, used, tab) {
   var box = document.createElement('div');
   box.innerHTML = html;
@@ -59223,7 +59513,7 @@ function renderTemplateEditorModal() {
     h += '</div>';
   } else if (activeType === 'proposal') {
     h += '<div style="overflow-y:auto;padding:1rem;flex:1">';
-    h += _bodyOf(_renderProposalTemplateFields(tpl));
+    h += _bodyOf(_renderProposalTemplateFields(tpl) + (_word ? _tplStylesHtml('proposal') : ''));
     h += '</div>';
   } else if (activeType === 'invoice') {
     h += '<div style="overflow-y:auto;padding:1rem;flex:1">';
@@ -59231,7 +59521,7 @@ function renderTemplateEditorModal() {
     h += '</div>';
   } else if (activeType === 'attestation') {
     h += '<div style="overflow-y:auto;padding:1rem;flex:1">';
-    h += _bodyOf(_renderAttestationTemplateFields(tpl));
+    h += _bodyOf(_renderAttestationTemplateFields(tpl) + (_word ? _tplStylesHtml('attestation') : ''));
     h += '</div>';
   }
 
@@ -60110,7 +60400,77 @@ function _renderStyleTab(tpl, word) {
   h += '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end">';
   h += _tplS('finding_header_style', 'Style', tpl.finding_header_style || 'banner', [{v:'banner',l:'Full-width colour banner'},{v:'line',l:'Left accent line'},{v:'minimal',l:'Text only (no background)'}]);
   h += '</div>';
+  if (word) h += _tplStylesHtml((S.modal && S.modal.editType) || 'report');
   return h;
+}
+var _TPL_SM_ROLES = [
+  ['body', 'Normal Text', 'paragraph', 'The paragraphs Pental writes into it'],
+  ['codeBlock', 'Code Block', 'paragraph', 'Commands, requests and output of more than one line'],
+  ['inlineCode', 'Inline Code', 'character', 'Short code terms inside a sentence'],
+  ['h1', 'Heading 1', 'paragraph', 'The top heading in what Pental writes'],
+  ['h2', 'Heading 2', 'paragraph', ''],
+  ['h3', 'Heading 3', 'paragraph', ''],
+  ['h4', 'Heading 4', 'paragraph', ''],
+  ['caption', 'Figure Caption', 'paragraph', 'The caption under a screenshot']
+];
+var _tplStyMemo = {};
+function _tplStyFileId(type) {
+  if (S.modal && typeof S.modal.ver === 'string' && S.modal.ver) return S.modal.ver;
+  try { return ((_getDocxTemplateMeta(_docxKeyOf(type)) || {}).id) || ''; } catch (e) { return ''; }
+}
+function _tplStyOf(type) {
+  var slot = _docxKeyOf(type), fid = _tplStyFileId(type);
+  if (!fid) return false;
+  var key = slot + '|' + fid, m = _tplStyMemo[key];
+  if (m) return m.done ? m.v : null;
+  m = _tplStyMemo[key] = { done: false, v: null };
+  var done = function (v) { m.v = v; m.done = true; if (S.modal && S.modal.type === 'templateeditor') render(); };
+  Promise.resolve().then(async function () {
+    if (typeof _loadDocxLibs === 'function') await _loadDocxLibs();
+    var buf = await _fetchDocxTemplate(slot, fid);
+    if (!buf) return done(false);
+    var zip = new PizZip(buf), sx = zip.file('word/styles.xml');
+    if (!sx) return done(false);
+    var cands = _styleCandidatesFromXml(sx.asText());
+
+    var keep = Object.assign({}, _docxStyles), ov = _docxStyleOverride, auto = {};
+    try {
+      _docxStyleOverride = null;
+      _scanTemplateStyles(zip);
+      _TPL_SM_ROLES.forEach(function (r) { auto[r[0]] = r[0] === 'caption' ? (_docxStyles.figure || _docxStyles.caption) : _docxStyles[r[0]]; });
+    } finally {
+      _docxStyleOverride = ov;
+      Object.keys(_docxStyles).forEach(function (k) { delete _docxStyles[k]; });
+      Object.assign(_docxStyles, keep);
+    }
+    done({ cands: cands, auto: auto });
+  }).catch(function () { done(false); });
+  return null;
+}
+function _tplStyleMap(type) {
+  var pick = function (t) { var m = (getTemplate(t) || {}).style_map; return (m && typeof m === 'object' && !Array.isArray(m)) ? m : null; };
+  var sm = pick(type);
+  if (type !== 'attestation') return sm;
+  var win = pick('loa');
+  return win ? Object.assign({}, win, sm || {}) : sm;
+}
+function _tplStylesHtml(type) {
+  var st = _tplStyOf(type);
+  var h = _tplH('Styles', 'Which of this Word file\u2019s own styles Pental writes each kind of content in. Automatic is the one Pental picks from the file.');
+  if (st === null) return h + '<p class="hint" data-tpl-key="sm_body">Reading its styles\u2026</p>';
+  if (st === false) return h + '<p class="hint" data-tpl-key="sm_body">Its styles could not be read just now. Reopen Customise to try again.</p>';
+  var sm = _tplStyleMap(type) || {};
+
+  var nameOf = function (list, id, k) { var x = list.filter(function (y) { return y.id === id; })[0]; return x ? x.name : (k === 'codeBlock' || k === 'inlineCode' || k === 'caption') ? 'Pental\u2019s own, added to the file' : (id || 'none'); };
+  h += '<div class="tpl-sm-grid">';
+  _TPL_SM_ROLES.forEach(function (r) {
+    var k = r[0], list = r[2] === 'character' ? st.cands.character : st.cands.paragraph, cur = sm[k] && list.some(function (y) { return y.id === sm[k]; }) ? sm[k] : '';
+    var opts = '<option value="">Automatic: ' + esc(nameOf(list, st.auto[k], k)) + '</option>';
+    list.forEach(function (y) { opts += '<option value="' + esc(y.id) + '"' + (y.id === cur ? ' selected' : '') + '>' + esc(y.name + (y.mono ? ' (monospace)' : '')) + '</option>'; });
+    h += '<div class="form-group"><label class="form-label" for="tpl_sm_' + k + '">' + esc(r[1]) + (r[3] ? ' <span class="hint">' + esc(r[3]) + '</span>' : '') + '</label>'
+      + '<select class="form-select" id="tpl_sm_' + k + '" data-was="' + esc(cur) + '">' + opts + '</select></div>';
+  });
+  return h + '</div>';
 }
 function saveTemplateFromEditor(type, dry) {
   var _prev = _getSavedTemplateConfig(type) || {};
@@ -60121,6 +60481,20 @@ function saveTemplateFromEditor(type, dry) {
   function val(id) { var el = document.getElementById('tpl_' + id); if (el) return el.value; return config[id] !== undefined ? config[id] : ''; }
   function chk(id) { var el = document.getElementById('tpl_' + id); if (el) return el.checked; return config[id] !== undefined ? config[id] : false; }
   function num(id, def) { var el = document.getElementById('tpl_' + id); if (!el) return config[id] !== undefined ? config[id] : def; var v = parseInt(el.value); return isNaN(v) ? def : v; }
+
+  if (document.getElementById('tpl_sm_body')) {
+    var _smNow = {}, _smMoved = false;
+    _TPL_SM_ROLES.forEach(function (r) {
+      var el = document.getElementById('tpl_sm_' + r[0]);
+      if (!el) return;
+      _smNow[r[0]] = el.value || '';
+      if ((el.value || '') !== (el.getAttribute('data-was') || '')) _smMoved = true;
+    });
+    if (_smMoved) {
+      var _sm0 = config.style_map;
+      config.style_map = Object.assign({}, (_sm0 && typeof _sm0 === 'object' && !Array.isArray(_sm0)) ? _sm0 : {}, _smNow);
+    }
+  }
 
   if (type === 'report' || type === 'vuln_report') {
 
@@ -62708,8 +63082,8 @@ function _pfPickFilter(inp) {
   if (none) none.hidden = any;
 }
 window._pfPickFilter = _pfPickFilter;
-function _plCompanyHtml(c) {
-  return '<div class="pl-person"><div class="pl-who"><div class="pl-name">' + esc(c.name || '') + '</div></div></div>';
+function _plCompanyHtml(c, tail) {
+  return '<div class="pl-person"><div class="pl-who"><div class="pl-name">' + (tail ? '<span>' + esc(c.name || '') + tail + '</span>' : esc(c.name || '')) + '</div></div></div>';
 }
 function _plContactHtml(c) {
   var n = c.contact_name || '', e = c.contact_email || '';
@@ -63904,6 +64278,342 @@ async function saveDocCtl(aid) {
   } finally { _hideLoading(); }
 }
 window.saveDocCtl = saveDocCtl;
+var _SV = { on: null, cache: {}, p: null, t: null, poll: null };
+var _SV_EDS = { execSummaryEditor: 'exec_summary', retestSummaryEditor: 'retest_summary', scopeText: 'scope', caveatsText: 'caveats', notesText: 'notes' };
+var _SV_COLS = 'id,assessment_id,section,name,body,kept,made_by,created_at,updated_at,row_version,row_by';
+IC.versions = IC.versions || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>';
+function _svMay() { return !!(S.profile && ['admin', 'senior', 'standard', 'contractor'].indexOf(S.profile.role) >= 0); }
+function _svKeyOf(ed) {
+  if (!ed || !ed.id) return '';
+  if (ed.classList && ed.classList.contains('phs-ed')) { var k = ed.getAttribute('data-phs-key'); return k ? 'summary_sections:' + k : ''; }
+  if (ed.id === 'customSummaryEditor') { var sid = S.modal && S.modal.extra; return sid ? 'summary_sections:' + String(sid) : ''; }
+  return _SV_EDS[ed.id] || '';
+}
+function _svAid() {
+  var r = (S.modal && typeof _coModalRecord === 'function') ? _coModalRecord(S.modal) : null;
+  return r && r.table === 'assessments' ? r.id : '';
+}
+function _svHasWords(h) { return /<img\b|<table\b/i.test(String(h || '')) || !!String(h || '').replace(/<[^>]+>/g, '').replace(/&nbsp;| /g, ' ').trim(); }
+function _svLocked(v) { return typeof _E2E_LOCKED === 'string' && String(v || '').indexOf(_E2E_LOCKED) >= 0; }
+function _svWhen(d) {
+  var dt = new Date(d);
+  if (isNaN(dt.getTime())) return '';
+  var t = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+  return fmtDate(dt) + ', ' + t;
+}
+function _svFirst(id) { var n = _userNameById(id); return n ? String(n).trim().split(/\s+/)[0] : 'Someone'; }
+function _svRows(aid, key) { var c = _SV.cache[aid]; return c ? c.rows.filter(function (r) { return !key || r.section === key; }) : null; }
+function _svRow(aid, id) { var c = _SV.cache[aid]; return c ? c.rows.filter(function (r) { return r.id === id; })[0] || null : null; }
+function _svPut(aid, row) {
+  var c = _SV.cache[aid] || (_SV.cache[aid] = { rows: [], at: Date.now() });
+  c.rows = c.rows.filter(function (r) { return r.id !== row.id; });
+  c.rows.unshift(row);
+}
+async function _svLoad(aid, force) {
+  var c = _SV.cache[aid];
+  if (c && !force && Date.now() - c.at < 15000) return c.rows;
+  if (_SV.on === false || !supabaseClient) return c ? c.rows : [];
+  var r;
+  try { r = await supabaseClient.from('section_versions').select(_SV_COLS).eq('assessment_id', aid).order('updated_at', { ascending: false }); } catch (e) { r = { error: e }; }
+  if (r && r.error) {
+    if (/section_versions|does not exist|42P01|PGRST20[05]/i.test(String((r.error && r.error.message) || '') + ' ' + String((r.error && r.error.code) || ''))) _SV.on = false;
+    return c ? c.rows : [];
+  }
+  _SV.on = true;
+  _SV.cache[aid] = { rows: (r && r.data) || [], at: Date.now() };
+  return _SV.cache[aid].rows;
+}
+function _svDecorate() {
+  var root = document.querySelector('.modal-content'), aid = (root && _svMay()) ? _svAid() : '';
+  if (!aid || _SV.on === false) { if (_SV.p && _SV.on === false) _svClose(); _svUnbar(root); _svLeave(); return; }
+
+  if (_SV.on !== true) { _svUnbar(root); _svLoad(aid).then(function () { if (_SV.on === true) _svDecorate(); else _svUnbar(document.querySelector('.modal-content')); }); return; }
+  var found = false;
+  Array.prototype.forEach.call(root.querySelectorAll('.rich-editor[id]'), function (ed) {
+    var key = _svKeyOf(ed);
+    if (!key || (ed.closest && ed.closest('.sv-right'))) return;
+    found = true;
+    var first = _svFirstOf(ed);
+    var bar = first.previousElementSibling;
+    if (!(bar && bar.classList.contains('sv-bar'))) {
+      bar = document.createElement('div');
+      bar.className = 'sv-bar';
+      bar.setAttribute('data-nokeep', '');
+      bar.setAttribute('data-nodirty', '');
+      first.parentNode.insertBefore(bar, first);
+    }
+    bar.setAttribute('data-sv-ed', ed.id);
+    _svBarPaint(bar, aid, key);
+  });
+  if (!found) { _svLeave(); return; }
+  if (_SV.p && _SV.p.aid === aid) {
+    var ped = document.getElementById(_SV.p.ed);
+    if (ped && _svKeyOf(ped) === _SV.p.key) _svCols(ped); else _svLeave();
+  }
+  if (!_SV.cache[aid]) _svLoad(aid).then(function () { _svBarsPaint(); });
+}
+function _svUnbar(root) { if (root) Array.prototype.slice.call(root.querySelectorAll('.sv-bar')).forEach(function (b) { b.parentNode.removeChild(b); }); }
+function _svFirstOf(ed) {
+  var tb = typeof _edToolbarOf === 'function' ? _edToolbarOf(ed) : null;
+  return (tb && tb.parentNode === ed.parentNode) ? tb : ed;
+}
+function _svBarPaint(bar, aid, key) {
+  var rows = _svRows(aid, key), n = rows ? rows.length : 0;
+  var open = !!(_SV.p && _SV.p.ed === bar.getAttribute('data-sv-ed'));
+  var h = '<button type="button" class="sv-open" aria-expanded="' + open + '" onclick="_svToggle(\'' + esc(bar.getAttribute('data-sv-ed')) + '\')">'
+    + IC.versions + '<span>' + (open ? 'Hide Versions' : 'Versions') + '</span>' + (n ? '<span class="sv-n">' + n + '</span>' : '') + '</button>';
+  if (bar.innerHTML !== h) bar.innerHTML = h;
+}
+function _svBarsPaint() {
+  var aid = _svAid();
+  Array.prototype.forEach.call(document.querySelectorAll('.modal-content .sv-bar'), function (bar) {
+    var ed = document.getElementById(bar.getAttribute('data-sv-ed'));
+    if (ed && aid) _svBarPaint(bar, aid, _svKeyOf(ed));
+  });
+}
+function _svToggle(edId) {
+  var ed = document.getElementById(edId);
+  if (!ed) return;
+  if (_SV.p && _SV.p.ed === edId) { _svClose(); return; }
+  if (_SV.p) _svClose();
+  _SV.p = { aid: _svAid(), key: _svKeyOf(ed), ed: edId, id: '', name: '', body: '', rv: null, dirty: false, saving: false, said: '' };
+  _svCols(ed);
+  _svLoad(_SV.p.aid, true).then(function () { _svPanePaint(); _svBarsPaint(); });
+  _svPollOn();
+}
+function _svCols(ed) {
+  var cols = ed.closest('.sv-cols');
+  if (!cols) {
+    var first = _svFirstOf(ed);
+    cols = document.createElement('div');
+    cols.className = 'sv-cols';
+    var left = document.createElement('div'), right = document.createElement('div');
+    left.className = 'sv-left';
+    left.innerHTML = '<div class="sv-side-h">In Use</div>';
+    right.className = 'sv-right';
+    right.setAttribute('data-nokeep', '');
+    right.setAttribute('data-nodirty', '');
+    first.parentNode.insertBefore(cols, first);
+    var n = first;
+    while (n) { var nx = n === ed ? null : n.nextElementSibling; left.appendChild(n); n = nx; }
+    cols.appendChild(left); cols.appendChild(right);
+  }
+  _svPanePaint();
+  _svBarsPaint();
+}
+function _svClose() {
+  var p = _SV.p;
+  if (!p) return;
+  if (p.dirty) _svSave();
+  var ed = document.getElementById(p.ed), cols = ed && ed.closest('.sv-cols');
+  if (cols) {
+    var left = cols.querySelector('.sv-left');
+    Array.prototype.slice.call(left.children).forEach(function (c) { if (!c.classList.contains('sv-side-h')) cols.parentNode.insertBefore(c, cols); });
+    cols.parentNode.removeChild(cols);
+  }
+  _SV.p = null;
+  _svPollOff();
+  _svBarsPaint();
+}
+function _svLeave() {
+  if (_SV.p && _SV.p.dirty) _svSave();
+  if (_SV.p && !document.getElementById(_SV.p.ed)) _SV.p = null;
+  if (!_SV.p) _svPollOff();
+}
+function _svPollOn() { _svPollOff(); _SV.poll = setInterval(_svPollTick, 20000); }
+function _svPollOff() { if (_SV.poll) { clearInterval(_SV.poll); _SV.poll = null; } }
+async function _svPollTick() {
+  var p = _SV.p;
+  if (!p || document.visibilityState === 'hidden') return;
+  var shownRv = p.id ? (_svRow(p.aid, p.id) || {}).row_version : null;
+  await _svLoad(p.aid, true);
+  if (_SV.p !== p) return;
+  var now = p.id ? _svRow(p.aid, p.id) : null;
+  if (p.id && !now) { p.id = ''; p.dirty = false; p.said = 'Deleted by someone else'; }
+  else if (now && !p.dirty && !p.saving && now.row_version !== shownRv) { p.rv = now.row_version; p.name = now.name; p.body = now.body; p.fresh = true; }
+  _svPanePaint();
+  _svBarsPaint();
+}
+function _svPanePaint() {
+  var p = _SV.p, ed = p && document.getElementById(p.ed), right = ed && ed.closest('.sv-cols') && ed.closest('.sv-cols').querySelector('.sv-right');
+  if (!right) return;
+  var rows = _svRows(p.aid, p.key);
+  var h;
+  if (!p.id) {
+    h = '<div class="sv-head"><span class="sv-title">Versions</span>'
+      + '<button type="button" class="btn btn-secondary btn-sm" onclick="_svNew()"' + (rows && rows.length >= 50 ? ' disabled title="A section keeps fifty versions: delete one first"' : '') + '>' + IC.plus + ' New Version</button></div>';
+    if (p.said) h += '<p class="sv-said">' + esc(p.said) + '</p>';
+    if (!rows) h += '<p class="sv-empty">Reading the versions…</p>';
+    else if (!rows.length) h += '<p class="sv-empty">None yet. New Version starts one from what is in use.</p>';
+    else {
+      h += '<div class="sv-list">';
+      rows.forEach(function (r) {
+        var locked = _svLocked(r.name) || _svLocked(r.body);
+        h += '<button type="button" class="sv-row' + (r.kept ? ' is-kept' : '') + '" onclick="_svShow(\'' + esc(r.id) + '\')"' + (locked ? ' disabled' : '') + '>'
+          + '<span class="sv-rn">' + esc(locked ? 'Encrypted' : (r.name || 'Untitled version')) + '</span>'
+          + '<span class="sv-rm">' + esc((r.kept ? 'Kept when replaced, ' : 'By ' + _svFirst(r.made_by) + ', ') + 'last saved ' + _svWhen(r.updated_at)
+          + (r.row_by && r.row_by !== r.made_by ? ' by ' + _svFirst(r.row_by) : '')) + '</span></button>';
+      });
+      h += '</div>';
+    }
+  } else {
+    var row = _svRow(p.aid, p.id) || {};
+    h = '<div class="sv-head"><button type="button" class="btn btn-ghost btn-sm" onclick="_svBack()">' + IC.back + ' All Versions</button></div>'
+      + '<input type="text" class="form-input sv-name" id="svName" maxlength="120" aria-label="Version name" value="' + esc(p.name) + '" oninput="_svTyped()">'
+      + _richEditorHtml('svEditor', p.body, 'Write this version…')
+      + '<p class="sv-meta" id="svSaid">' + esc(p.said || ((row.kept ? 'Kept when replaced' : 'By ' + _svFirst(row.made_by)) + ', last saved ' + _svWhen(row.updated_at))) + '</p>'
+      + '<div class="sv-acts"><button type="button" class="btn btn-primary btn-sm" onclick="_svUse()">Use This Version</button>'
+      + '<button type="button" class="btn btn-ghost btn-sm" onclick="_svDelete()">Delete</button></div>';
+  }
+
+  var keep = p.id && right.getAttribute('data-sv-id') === p.id && document.getElementById('svEditor') && !p.fresh;
+  if (keep) {
+    var said = document.getElementById('svSaid');
+    if (said && p.said) said.textContent = p.said;
+    return;
+  }
+  p.fresh = false;
+  right.setAttribute('data-sv-id', p.id || '');
+  right.innerHTML = h;
+  var sed = document.getElementById('svEditor');
+  if (sed) {
+    sed.addEventListener('input', _svTyped);
+    try { if (typeof resolveStorageImages === 'function') resolveStorageImages(sed); } catch (e) {}
+  }
+}
+function _svShow(id) {
+  var p = _SV.p, r = p && _svRow(p.aid, id);
+  if (!r) return;
+  p.id = id; p.name = r.name || ''; p.body = r.body || ''; p.rv = r.row_version; p.dirty = false; p.said = ''; p.fresh = true;
+  _svPanePaint();
+}
+async function _svBack() {
+  var p = _SV.p;
+  if (!p) return;
+  if (p.dirty && !(await _svSave())) return;
+  p.id = ''; p.said = '';
+  _svPanePaint();
+}
+function _svTyped() {
+  var p = _SV.p;
+  if (!p || !p.id) return;
+  var ed = document.getElementById('svEditor'), nm = document.getElementById('svName');
+  if (ed) p.body = ed.innerHTML;
+  if (nm) p.name = nm.value;
+  p.dirty = true;
+  _svSaid('Not saved yet');
+  clearTimeout(_SV.t);
+  _SV.t = setTimeout(_svSave, 1200);
+}
+function _svSaid(t) { if (_SV.p) _SV.p.said = t; var el = document.getElementById('svSaid'); if (el) el.textContent = t; }
+async function _svSave() {
+  var p = _SV.p;
+  if (!p || !p.id || !p.dirty) return true;
+  if (p.saving) return false;
+  clearTimeout(_SV.t);
+  p.saving = true;
+  _svSaid('Saving…');
+  try {
+    var body = _svHasWords(p.body) ? String(p.body).trim() : '';
+    body = await uploadHtmlImages(body, p.aid, 'versions', 'section_versions');
+    var name = String(p.name || '').trim().slice(0, 120) || 'Untitled version';
+    var r = await supabaseClient.from('section_versions').update({ assessment_id: p.aid, name: name, body: body })
+      .eq('id', p.id).eq('row_version', p.rv).select(_SV_COLS);
+    if (r.error) throw r.error;
+    var row = r.data && r.data[0];
+    if (!row) {
+      var ins = await supabaseClient.from('section_versions').insert({ assessment_id: p.aid, section: p.key, name: (name + ' (yours)').slice(0, 120), body: body }).select(_SV_COLS);
+      if (ins.error) throw ins.error;
+      row = ins.data && ins.data[0];
+      if (!row) throw new Error('it could not be read back');
+      toast('Someone else saved this version as you wrote: yours is kept as a version of its own', 'info');
+      p.id = row.id; p.fresh = true;
+    }
+    _svPut(p.aid, row);
+    p.rv = row.row_version; p.name = row.name; p.dirty = false;
+    _svSaid('Saved');
+    _svBarsPaint();
+    if (p.fresh) _svPanePaint();
+    return true;
+  } catch (e) {
+    _svSaid('Not saved: ' + ((e && e.message) || 'try again'));
+    return false;
+  } finally { p.saving = false; }
+}
+function _svNewName(p) {
+  var me = _svFirst(S.profile && S.profile.id), base = me + '’s version', rows = _svRows(p.aid, p.key) || [], n = 1, name = base;
+  var has = function (x) { return rows.some(function (r) { return r.name === x; }); };
+  while (has(name)) { n++; name = base + ' ' + n; }
+  return name;
+}
+async function _svNew() {
+  var p = _SV.p;
+  if (!p) return;
+  if (p.dirty && !(await _svSave())) return;
+  var ed = document.getElementById(p.ed);
+  var body = ed && _svHasWords(ed.innerHTML) ? ed.innerHTML.trim() : '';
+  try {
+    body = await uploadHtmlImages(body, p.aid, 'versions', 'section_versions');
+    var r = await supabaseClient.from('section_versions').insert({ assessment_id: p.aid, section: p.key, name: _svNewName(p), body: body }).select(_SV_COLS);
+    if (r.error) throw r.error;
+    var row = r.data && r.data[0];
+    if (!row) throw new Error('it could not be read back');
+    _svPut(p.aid, row);
+    _svBarsPaint();
+    _svShow(row.id);
+  } catch (e) {
+    toast(/fifty/i.test(String(e && e.message)) ? 'A section keeps fifty versions: delete one first' : 'The version could not be made: ' + ((e && e.message) || 'try again'), 'error');
+  }
+}
+async function _svUse() {
+  var p = _SV.p;
+  if (!p || !p.id) return;
+  if (p.dirty && !(await _svSave())) return;
+  var ed = document.getElementById(p.ed), row = _svRow(p.aid, p.id);
+  if (!ed || !row) return;
+  var was = ed.innerHTML.trim();
+  if (_svHasWords(was)) {
+    try {
+      var kb = await uploadHtmlImages(was, p.aid, 'versions', 'section_versions');
+      var k = await supabaseClient.from('section_versions').insert({ assessment_id: p.aid, section: p.key, name: 'In use until ' + _svWhen(new Date()), body: kb, kept: true }).select(_SV_COLS);
+      if (k.error) throw k.error;
+      if (k.data && k.data[0]) _svPut(p.aid, k.data[0]);
+    } catch (e) {
+      toast('Nothing was changed: the words in use could not be kept first (' + ((e && e.message) || 'try again') + ')', 'error');
+      return;
+    }
+  }
+  var orig = typeof _mFieldValue === 'function' ? _mFieldValue(ed) : was;
+  ed.innerHTML = sanitizeHtml(_rewriteStorageSrc(row.body || ''));
+  try { if (typeof resolveStorageImages === 'function') resolveStorageImages(ed); } catch (e) {}
+
+  try {
+    var k = _mFieldKey(ed), had = null;
+    for (var i = 0; i < _mTyped.length; i++) if ((k && _mTyped[i].key === k) || _mTyped[i].el === ed) had = _mTyped[i];
+    if (had) { had.el = ed; had.last = _mFieldValue(ed); }
+    else _mTyped.push({ key: k, el: ed, original: (k && _mPaint && Object.prototype.hasOwnProperty.call(_mPaint, k)) ? _mPaint[k] : orig, last: _mFieldValue(ed) });
+  } catch (e) {}
+  p.id = ''; p.said = '“' + (row.name || 'Untitled version') + '” is in use. Save the section to keep it.';
+  _svPanePaint();
+  _svBarsPaint();
+}
+async function _svDelete() {
+  var p = _SV.p, row = p && _svRow(p.aid, p.id);
+  if (!row) return;
+  if (!(await confirmAsync('Delete the version “' + (row.name || 'Untitled version') + '”? The section and its other versions stay.', { title: 'Delete This Version?', confirmText: 'Delete', variant: 'danger' }))) return;
+  if (_SV.p !== p) return;
+  var r = await supabaseClient.from('section_versions').delete().eq('id', row.id);
+  if (r.error) { toast('Not deleted: ' + _errMsg(r.error), 'error'); return; }
+  var c = _SV.cache[p.aid];
+  if (c) c.rows = c.rows.filter(function (x) { return x.id !== row.id; });
+  p.id = ''; p.dirty = false; p.said = '';
+  _svPanePaint();
+  _svBarsPaint();
+}
+window.addEventListener('beforeunload', function (e) {
+  if (_SV.p && (_SV.p.dirty || _SV.p.saving)) { try { _svSave(); } catch (x) {} e.preventDefault(); e.returnValue = ''; }
+});
+Object.assign(window, { _svToggle: _svToggle, _svShow: _svShow, _svBack: _svBack, _svTyped: _svTyped, _svNew: _svNew, _svUse: _svUse, _svDelete: _svDelete });
 function renderExecSummaryModal() {
   var m = S.modal;
   var a = (S.data.assessments || []).find(function(x) { return x.id === m.id; });
@@ -71931,7 +72641,7 @@ async function saveFinding(id, aid, _opts) {
         left: (!id && savedData && savedData.id && canDeleteFinding()) ? _findingDeleteBtn(savedData.id, aid) : '' })) {
       _mm._mDraftForced = !!_stayWhy && !(_stayKeep || _newDraftDefault);
 
-      if (_stayWhy && !_mm._mDraftSaid) { _mm._mDraftSaid = true; toast('Saved as a draft. ' + _stayWhy + '.', 'warning'); }
+      if (_stayWhy && !_mm._mDraftSaid) { _mm._mDraftSaid = true; if (_egaQuiet()) _egaNote('draft', _stayWhy); else toast('Saved as a draft. ' + _stayWhy + '.', 'warning'); }
       if (id && data && data.status === 'remediated') _ticketsAfterRemediation(id);
 
       if (_rtRound && id && _rtSaid.length) {
@@ -75537,6 +76247,51 @@ function _normalisePastedHtml(html) {
       });
     });
 
+  var _pwTypeOf = function (el) {
+    var t = '', m;
+    String((el && el.getAttribute && el.getAttribute('style')) || '').split(';').forEach(function (d) {
+      if ((m = /^\s*list-style-type\s*:\s*([^;]+)/i.exec(d))) t = _listStyleTypeOf(m[1]) || t;
+      else if ((m = /^\s*list-style\s*:\s*([^;]+)/i.exec(d))) t = _listStyleTypeOf(m[1]) || t;
+    });
+    return t;
+  };
+  var _pwItems = function (list) { return Array.prototype.filter.call(list.children, function (c) { return c.tagName === 'LI'; }); };
+  var _pwNoMark = function (list) {
+    var own = _pwTypeOf(list), lis = _pwItems(list);
+    if (!lis.length) return own === 'none';
+    return lis.every(function (li) { var t = _pwTypeOf(li); return t ? t === 'none' : own === 'none'; });
+  };
+  var _PW_BLOCK = /^(P|DIV|PRE|TABLE|BLOCKQUOTE|H[1-6]|UL|OL|DL|FIGURE|HR|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|NAV|ADDRESS|DETAILS)$/;
+  var _pwUnlist = function (list) {
+    var parent = list.parentNode;
+    Array.prototype.slice.call(list.childNodes).forEach(function (c) {
+      if (c.nodeType === 1 && c.tagName === 'LI') {
+        var run = null;
+        Array.prototype.slice.call(c.childNodes).forEach(function (k) {
+          if (k.nodeType === 1 && _PW_BLOCK.test(k.tagName)) { run = null; parent.insertBefore(k, list); return; }
+          if (!run && ((k.nodeType === 3 && !/\S/.test(k.nodeValue || '')) || (k.nodeType === 1 && k.tagName === 'BR'))) return;
+          if (k.nodeType !== 1 && k.nodeType !== 3) return;
+          if (!run) { run = doc.createElement('p'); parent.insertBefore(run, list); }
+          run.appendChild(k);
+        });
+        return;
+      }
+      if (c.nodeType === 3 && !/\S/.test(c.nodeValue || '')) return;
+      parent.insertBefore(c, list);
+    });
+    parent.removeChild(list);
+  };
+  Array.prototype.slice.call(root.querySelectorAll('ul,ol')).forEach(function (list) {
+    if (!list.parentNode) return;
+    if (_pwNoMark(list)) { _pwUnlist(list); return; }
+    [list].concat(_pwItems(list)).forEach(function (el) {
+      var st = el.getAttribute('style') || '';
+      if (!/margin|padding/i.test(st)) return;
+      var kept = st.split(';').filter(function (d) { return !/^\s*(margin|padding)(-[a-z-]+)?\s*:/i.test(d); }).join(';').replace(/^;+|;+$/g, '');
+      if (kept.trim()) el.setAttribute('style', kept); else el.removeAttribute('style');
+    });
+  });
+
   Array.prototype.slice.call(root.querySelectorAll('p,li,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,div')).forEach(function (el) {
     var st = el.getAttribute('style') || '';
     if (!/margin/i.test(st)) return;
@@ -76986,10 +77741,34 @@ function _pntlHealRegions(docXml, regions, styleOf) {
         var edge = paraBefore(fence.b + 1);
         return (edge && edge.b > sect.b) ? edge.b : sect.b;
       };
+
+      var flds = [], keep = {}, cuts = [];
+      var ownerOf = function (sect) { for (var oi = 0; oi < flds.length; oi++) if (flds[oi].own === sect) return flds[oi]; return null; };
+      var standAlone = function () {
+        flds.forEach(function (f) { f.fence = fenceOf(f.sfx); });
+        flds.forEach(function (f) {
+          if (f.own || !f.fence) return;
+          var s0 = sectionAt(f.fence.a);
+          if (!s0) return;
+          var o = ownerOf(s0);
+          if (o && o !== f) {
+            keep[f.sfx] = true;
+            var fp = paraOf(f.fence.a);
+            cuts.push(fp && fp.a >= s0.a && fp.a < f.fence.a ? fp.a : f.fence.a);
+          } else f.own = s0;
+        });
+      };
+      var cutEnd = function (sect, from) {
+        var e = sect.b;
+        cuts.forEach(function (c) { if (c > from && c < e) e = c; });
+        return e;
+      };
       var heal = function (suffix, sect) {
-        if (!sect) return;
+        if (!sect || keep[suffix]) return;
         var fence = fenceOf(suffix);
-        var b2 = extend(sect, fence);
+        var lim = cutEnd(sect, fence ? Math.max(sect.a, fence.a) : sect.a);
+        var b2 = extend(lim === sect.b ? sect : { lbl: sect.lbl, a: sect.a, b: lim }, fence);
+        if (b2 > lim) b2 = lim;
         var healed = slice(sect.a, b2);
         var ht = _txt(healed), hasImg = healed.indexOf('<w:drawing') > -1;
         var nm = fence ? fence.nm : (g.prefix + '_' + suffix);
@@ -77004,21 +77783,21 @@ function _pntlHealRegions(docXml, regions, styleOf) {
         healedSpans[nm] = { start: sect.a, end: b2 };
       };
 
-      heal('desc', byLbl(descLbl) || (fenceOf('desc') && sectionAt(fenceOf('desc').a)));
-      heal('rem', byLbl(remLbl) || (fenceOf('rem') && sectionAt(fenceOf('rem').a)));
+      flds.push({ sfx: 'desc', own: byLbl(descLbl) });
+      flds.push({ sfx: 'rem', own: byLbl(remLbl) });
       customs.forEach(function (cf) {
         if (!cf || !cf.label) return;
         if (typeof _cffIsCompact === 'function' && _cffIsCompact(cf)) return;
-        var suffix = 'c' + _pntlKey(cf.id).slice(0, 6);
-        heal(suffix, byLbl(_norm(cf.label)) || (fenceOf(suffix) && sectionAt(fenceOf(suffix).a)));
+        flds.push({ sfx: 'c' + _pntlKey(cf.id).slice(0, 6), own: byLbl(_norm(cf.label)) });
       });
       var unknown = sections.filter(function (s3) { return !namedLbls[s3.lbl]; });
       var evFence = fenceOf('ev');
       var evSect = null;
       if (unknown.length === 1) evSect = unknown[0];
       else if (unknown.length > 1 && evFence) evSect = unknown.filter(function (s3) { return evFence.a >= s3.a && evFence.a < s3.b; })[0] || unknown[unknown.length - 1];
-      else if (!unknown.length && evFence) evSect = sectionAt(evFence.a);
-      heal('ev', evSect);
+      flds.push({ sfx: 'ev', own: evSect });
+      standAlone();
+      flds.forEach(function (f) { heal(f.sfx, f.own); });
 
     });
 
@@ -77882,7 +78661,77 @@ function _syncSame(a, b) {
     }
     return out + s.slice(pos);
   };
-  return _syncNorm(a) === _syncNorm(b) && _syncStyleSig(bare(a)) === _syncStyleSig(bare(b));
+
+  var lists = function (html) {
+    var s = String(html == null ? '' : html);
+    if (!/<li\b/i.test(s) || typeof DOMParser === 'undefined') return s;
+    var BLK = { P: 1, DIV: 1, PRE: 1, TABLE: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, FIGURE: 1, HR: 1, SECTION: 1, ARTICLE: 1 };
+    var noMark = function (el) { return /(?:^|;)\s*list-style(?:-type)?\s*:\s*none\b/i.test((el.getAttribute && el.getAttribute('style')) || ''); };
+    var holds = function (el) {
+      var n = 0, words = false;
+      for (var c = 0; c < el.childNodes.length; c++) {
+        var ch = el.childNodes[c];
+        if (ch.nodeType === 3) { if (String(ch.textContent || '').trim()) words = true; continue; }
+        if (ch.nodeType !== 1 || ch.nodeName === 'UL' || ch.nodeName === 'OL') continue;
+        if (!BLK[ch.nodeName]) { if (ch.nodeName !== 'BR') words = true; continue; }
+        n++;
+        if ((ch.nodeName !== 'P' && ch.nodeName !== 'DIV') || ch.querySelector('pre,table,blockquote,h1,h2,h3,h4,h5,h6,figure,hr,.code-block')) return true;
+      }
+      return n > 1 || (n === 1 && words);
+    };
+    if (!/list-style(?:-type)?\s*:\s*none/i.test(s) && !/<li\b[^>]*>[\s\S]*?<(?:pre|table|blockquote|h[1-6]|figure|hr|p|div)\b/i.test(s)) return s;
+    var doc;
+    try { doc = new DOMParser().parseFromString('<body>' + s + '</body>', 'text/html'); } catch (e) { return s; }
+    var moved = false;
+    var redo = function (list) {
+      var tag = list.nodeName.toLowerCase(), bareList = noMark(list);
+      var lis = Array.prototype.filter.call(list.children, function (x) { return x.nodeName === 'LI'; });
+
+      var sole = function (li) {
+        var p = null;
+        for (var c = 0; c < li.childNodes.length; c++) {
+          var ch = li.childNodes[c];
+          if (ch.nodeType === 3) { if (String(ch.textContent || '').trim()) return null; continue; }
+          if (ch.nodeType !== 1 || ch.nodeName === 'UL' || ch.nodeName === 'OL') continue;
+          if ((ch.nodeName === 'P' || ch.nodeName === 'DIV') && !p) { p = ch; continue; }
+          return null;
+        }
+        return p;
+      };
+      if (!bareList && !lis.some(function (li) { return noMark(li) || holds(li) || sole(li); })) return;
+      moved = true;
+      var out = doc.createDocumentFragment(), run = null;
+      var inRun = function (li) { if (!run) { run = doc.createElement(tag); out.appendChild(run); } run.appendChild(li); };
+      var wrap = function (name, nodes) { var e = doc.createElement(name); nodes.forEach(function (n) { e.appendChild(n); }); return e; };
+      lis.forEach(function (li) {
+        var bare = bareList || noMark(li), kids = Array.prototype.slice.call(li.childNodes);
+        var isList = function (n) { return n.nodeType === 1 && (n.nodeName === 'UL' || n.nodeName === 'OL'); };
+        if (!holds(li)) {
+          if (!bare) { var sp = sole(li); if (sp) { while (sp.firstChild) li.insertBefore(sp.firstChild, sp); li.removeChild(sp); } inRun(li); return; }
+          run = null;
+
+          var own = [];
+          kids.forEach(function (n) { if (isList(n)) return; if (n.nodeType === 1 && (n.nodeName === 'P' || n.nodeName === 'DIV')) own = own.concat(Array.prototype.slice.call(n.childNodes)); else own.push(n); });
+          if (own.some(function (n) { return String(n.textContent || '').trim() || (n.nodeType === 1 && (n.nodeName === 'IMG' || (n.querySelector && n.querySelector('img')))); })) out.appendChild(wrap('p', own));
+          kids.filter(isList).forEach(function (n) { out.appendChild(n); });
+          return;
+        }
+        var lead = [], k = 0;
+        for (; k < kids.length; k++) { var n0 = kids[k]; if (n0.nodeType === 1 && (BLK[n0.nodeName] || isList(n0))) break; lead.push(n0); }
+        if (!lead.some(function (n) { return String(n.textContent || '').trim(); }) && kids[k] && /^(P|DIV|H[1-6])$/.test(kids[k].nodeName)
+            && !kids[k].querySelector('p,div,pre,table,blockquote,ul,ol,figure,hr,h1,h2,h3,h4,h5,h6,.code-block')) { lead = Array.prototype.slice.call(kids[k].childNodes); k++; }
+        if (lead.some(function (n) { return String(n.textContent || '').trim(); })) { if (bare) { run = null; out.appendChild(wrap('p', lead)); } else inRun(wrap('li', lead)); }
+        run = null;
+        for (; k < kids.length; k++) { var n1 = kids[k]; if (n1.nodeType === 3 && !String(n1.textContent || '').trim()) continue; out.appendChild(n1.nodeType === 3 ? wrap('p', [n1]) : n1); }
+      });
+      list.parentNode.replaceChild(out, list);
+    };
+
+    var all = Array.prototype.slice.call(doc.body.querySelectorAll('ul,ol')).reverse();
+    all.forEach(function (l) { if (l.parentNode) redo(l); });
+    return moved ? doc.body.innerHTML : s;
+  };
+  return _syncNorm(a) === _syncNorm(b) && _syncStyleSig(lists(bare(a))) === _syncStyleSig(lists(bare(b)));
 }
 function _pntlFigCanon(html) {
   var s = String(html == null ? '' : html);
@@ -82162,7 +83011,7 @@ async function _rtTwoReports(a, plan, o) {
   var buf = await _fetchDocxTemplate('report', fid || null);
   if (!buf) return { why: fid ? 'its Word template could not be fetched' : 'its report has no Word template to draw it from', noTpl: !fid };
   var sevWas = _docxSevNow, styleWas = _docxStyleOverride, rtF = _rtResolve(a.id);
-  _docxStyleOverride = (getTemplate('report') || {}).style_map || null;
+  _docxStyleOverride = _rtWith(a.id, function () { return _rdFileWith(fid, function () { return _tplStyleMap('report'); }); });
   _docxSevNow = _rtWith(a.id, function () { return _rdFileWith(fid, function () {
     return { colors: Object.assign({}, (getTemplate('report') || {}).severity_colors || {}), style: _sevStyleLayered() };
   }); });
@@ -91399,6 +92248,36 @@ var EmailKit = (function () {
         + '<p>Sign in to see the results and what to do about them.</p>\n'
         + '<a class="button" href="{{action_url}}">View results</a>' },
 
+    { key: 'soc_incident', group: 'client', label: 'Security incident', cta: 'View incident', module: 'soc_enabled',
+      description: 'Sent to the people a monitored client names when an incident is raised to them, from the severity chosen in Settings, SOC.',
+      vars: ['incident_ref', 'severity', 'incident_title', 'client_message', 'action_url'],
+      subject: '{{severity}} security incident: {{incident_ref}}',
+      body: '<h1>A security incident needs your attention</h1>\n'
+        + '<p>We have raised incident <strong>{{incident_ref}}</strong> with you, rated <strong>{{severity}}</strong>, and said what to do:</p>\n'
+        + '<blockquote>{{client_message}}</blockquote>\n'
+        + '<table class="details"><tr><th>Incident</th><td>{{incident_title}}</td></tr><tr><th>Severity</th><td>{{severity}}</td></tr></table>\n'
+        + '<p>You can follow it in your portal, under Security Monitoring, as we work on it.</p>\n'
+        + '<a class="button" href="{{action_url}}">View incident</a>' },
+    { key: 'soc_incident_update', group: 'client', label: 'Security incident update', cta: 'View incident', module: 'soc_enabled',
+      description: 'Sent to the same people when you tell a client more about an incident raised to them.',
+      vars: ['incident_ref', 'severity', 'incident_title', 'client_message', 'action_url'],
+      subject: 'Update: {{severity}} security incident {{incident_ref}}',
+      body: '<h1>An update on a security incident</h1>\n'
+        + '<p>We have told you more about incident <strong>{{incident_ref}}</strong>, rated <strong>{{severity}}</strong>:</p>\n'
+        + '<blockquote>{{client_message}}</blockquote>\n'
+        + '<table class="details"><tr><th>Incident</th><td>{{incident_title}}</td></tr><tr><th>Severity</th><td>{{severity}}</td></tr></table>\n'
+        + '<p>This replaces what we told you before. You can follow it in your portal, under Security Monitoring, as we work on it.</p>\n'
+        + '<a class="button" href="{{action_url}}">View incident</a>' },
+
+    { key: 'soc_report', group: 'client', label: 'Security report', cta: 'Read the report', module: 'soc_enabled',
+      description: 'Sent to the people a monitored client names when their monthly security report is sent to them.',
+      vars: ['month', 'action_url'],
+      subject: 'Your security report for {{month}}',
+      body: '<h1>Your security report is ready</h1>\n'
+        + '<p>Our report on monitoring your systems in <strong>{{month}}</strong> is in your portal, under Security Monitoring.</p>\n'
+        + '<p>It sets out what we watched, what we found and what we did, with a copy to download.</p>\n'
+        + '<a class="button" href="{{action_url}}">Read the report</a>' },
+
     { key: 'proposal_signed', group: 'team', label: 'Proposal signed', cta: 'Open the portal', module: 'proposals_enabled',
       description: 'Sent to your administrators and whoever sent the proposal when a client signs it.',
       vars: ['title', 'client_name', 'signed_by', 'signed_date', 'currency_symbol', 'cost', 'action_url'],
@@ -91906,7 +92785,8 @@ var EmailKit = (function () {
   }
 
   var PENTAL_WITHHELD = { critical_finding: ['finding_title', 'cvss'], comment_new: ['snippet'], comment_reply: ['snippet'],
-    meeting_invitation: ['notes'], meeting_updated: ['notes'], item_shared: ['name', 'note', 'name_block', 'note_block'] };
+    meeting_invitation: ['notes'], meeting_updated: ['notes'], item_shared: ['name', 'note', 'name_block', 'note_block'],
+    soc_incident: ['incident_title', 'client_message'], soc_incident_update: ['incident_title', 'client_message'] };
 
   var MAILBOX_ENDS = {
     microsoft: 'which happens when the mailbox\'s password is reset, its sessions are signed out, its licence is removed or the permission is withdrawn',
@@ -92096,6 +92976,11 @@ var EmailKit = (function () {
       sender_name: 'Sarah Johnson', what: 'a finding', note: 'Worth a look before the call on Wednesday.',
 
       signed_by: 'Jordan Hale', signed_date: '2 Mar 2026',
+
+      incident_ref: 'INC-0042', incident_title: 'Password stealing tool run on a finance laptop',
+      client_message: 'A tool that steals saved passwords ran on FIN-LT-07 at 09:12. We isolated the laptop at 09:14. Please reset the passwords of everyone who signed in to it this week, and keep it off the network until we say.',
+
+      month: 'February 2026',
     };
   }
   function sampleBlocks(meetingLink) {
@@ -92639,7 +93524,9 @@ async function _tplPentalCheck() {
   if (stale) render();
 }
 var _MAIL_DETAIL = { critical_finding: ['finding_title', 'cvss'], comment_new: ['snippet'], comment_reply: ['snippet'],
-  item_shared: ['name', 'note', 'name_block', 'note_block'] };
+  item_shared: ['name', 'note', 'name_block', 'note_block'],
+
+  soc_incident: ['incident_title', 'client_message'], soc_incident_update: ['incident_title', 'client_message'] };
 var _MAIL_NAMED_SINCE = 2025110801;
 function _emailTemplatePreview(key, body, subject) {
   var t = EmailKit.byKey(key);
@@ -93449,7 +94336,7 @@ async function generateExecSummary(assessmentId) {
         if (!el) { _esReset(); return; }
 
         if (el && cur && cur.used) { cur.el = el; el.innerHTML = _aixPutBack(sanitizeHtml(_aiSummaryHtml(aiR)), cur); _genEditSaid(null, cur, 'The summary'); }
-        else if (el) { el.innerHTML = sanitizeHtml(_aiSummaryHtml(aiR)); toast('Summary generated with AI','success'); }
+        else if (el) { el.innerHTML = sanitizeHtml(_aiSummaryHtml(aiR)); if (!_egaQuiet()) toast('Summary generated with AI','success'); }
         _genSoloDone(_esSolo);
         return;
       }
@@ -93567,7 +94454,7 @@ async function saveExecSummary(assessmentId) {
 
     if (_mStayDone()) return;
     var _sd = await _secMark(assessmentId, 'executive_summary');
-    toast('Executive summary saved' + _sd, 'success');
+    if (!_egaQuiet()) toast('Executive summary saved' + _sd, 'success');
 
     _qaResumeFailureModal();
     closeM();
@@ -94850,6 +95737,15 @@ var _SAFE_CSS = {
   'padding':1,'padding-top':1,'padding-right':1,'padding-bottom':1,'padding-left':1,
   'margin':1,'margin-top':1,'margin-right':1,'margin-bottom':1,'margin-left':1
 };
+var _LIST_TYPES = { none: 1, disc: 1, circle: 1, square: 1, decimal: 1, 'decimal-leading-zero': 1, 'lower-roman': 1, 'upper-roman': 1,
+  'lower-alpha': 1, 'upper-alpha': 1, 'lower-latin': 1, 'upper-latin': 1, 'lower-greek': 1 };
+function _listStyleTypeOf(v) {
+  var s = String(v || '').toLowerCase().replace(/!\s*important/g, ' ');
+  if (/url\s*\(/.test(s)) return '';
+  var t = '', none = false;
+  s.trim().split(/\s+/).forEach(function (k) { if (k === 'none') none = true; else if (_LIST_TYPES[k] && !t) t = k; });
+  return t || (none ? 'none' : '');
+}
 function _sanitizeStyle(val) {
   if (!val) return '';
   var out = [];
@@ -94860,6 +95756,8 @@ function _sanitizeStyle(val) {
 
     var v = decl.slice(i + 1).replace(/\s*!\s*important\s*$/i, '').trim();
     if (!prop || !v) return;
+
+    if (prop === 'list-style') { var _lt = _listStyleTypeOf(v); if (!_lt) return; prop = 'list-style-type'; v = _lt; }
     if (!_SAFE_CSS[prop]) return;
     if (/expression\s*\(|url\s*\(/i.test(v)) return;
 
@@ -95182,10 +96080,50 @@ function parseHtmlForPdf(html) {
     if (node.nodeName === 'UL' || node.nodeName === 'OL') {
       flushRuns();
 
-      var listItems = [];
-      (function collect(listNode, level) {
+      var listItems = [], _lOrdered = node.nodeName === 'OL', _lNum = 0, _lStart = 1;
+      var _lBare = function (el) { return /(?:^|;)\s*list-style(?:-type)?\s*:\s*none\b/i.test((el && el.getAttribute && el.getAttribute('style')) || ''); };
+      var _lBlk = { P: 1, DIV: 1, PRE: 1, TABLE: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, FIGURE: 1, HR: 1, SECTION: 1, ARTICLE: 1 };
+      var _lHolds = function (el) {
+        var n = 0, words = false;
+        for (var c = 0; c < el.childNodes.length; c++) {
+          var ch = el.childNodes[c];
+          if (ch.nodeType === 3) { if (String(ch.textContent || '').trim()) words = true; continue; }
+          if (ch.nodeType !== 1 || ch.nodeName === 'UL' || ch.nodeName === 'OL') continue;
+          if (!_lBlk[ch.nodeName]) { if (ch.nodeName !== 'BR') words = true; continue; }
+          n++;
+          if ((ch.nodeName !== 'P' && ch.nodeName !== 'DIV') || ch.querySelector('pre,table,blockquote,h1,h2,h3,h4,h5,h6,figure,hr,.code-block')) return true;
+        }
+        return n > 1 || (n === 1 && words);
+      };
+      var _lPut = function () {
+        if (listItems.length) blocks.push({ type: 'list', items: listItems, ordered: _lOrdered, start: _lStart });
+        listItems = []; _lStart = _lNum + 1;
+      };
+      (function collect(listNode, level, bareList) {
         var lis = listNode.querySelectorAll(':scope > li');
         lis.forEach(function(li) {
+          var _bare = bareList || _lBare(li);
+          if (_lHolds(li)) {
+            var hw = '', c0 = 0;
+            for (; c0 < li.childNodes.length; c0++) {
+              var hc = li.childNodes[c0];
+              if (hc.nodeType === 1 && (_lBlk[hc.nodeName] || hc.nodeName === 'UL' || hc.nodeName === 'OL')) break;
+              hw += hc.textContent || '';
+            }
+            var first = li.childNodes[c0];
+            if (!hw.trim() && first && /^(P|DIV|H[1-6])$/.test(first.nodeName) && !first.querySelector('p,div,pre,table,blockquote,ul,ol,figure,hr,h1,h2,h3,h4,h5,h6,.code-block')) { hw = first.textContent || ''; c0++; }
+            hw = hw.trim();
+            if (hw) { if (!level) _lNum++; listItems.push({ text: hw, level: Math.min(level, 4), bare: _bare || undefined }); }
+            _lPut();
+            for (; c0 < li.childNodes.length; c0++) {
+              var hb = li.childNodes[c0];
+              if (hb.nodeType === 1 && (hb.nodeName === 'UL' || hb.nodeName === 'OL')) { collect(hb, level + 1, _lBare(hb)); _lPut(); continue; }
+              if (hb.nodeType === 3 && !String(hb.textContent || '').trim()) continue;
+              processNode(hb, null);
+              flushRuns();
+            }
+            return;
+          }
           var own = '';
           for (var c = 0; c < li.childNodes.length; c++) {
             var ch = li.childNodes[c];
@@ -95194,14 +96132,14 @@ function parseHtmlForPdf(html) {
           }
           own = own.trim();
 
-          if (own) listItems.push({ text: own, level: Math.min(level, 4), links: _pdfApxSpans(li, true) });
+          if (own) { if (!level) _lNum++; listItems.push({ text: own, level: Math.min(level, 4), links: _pdfApxSpans(li, true), bare: _bare || undefined }); }
           for (var n2 = 0; n2 < li.childNodes.length; n2++) {
             var sub = li.childNodes[n2];
-            if (sub.nodeType === 1 && (sub.nodeName === 'UL' || sub.nodeName === 'OL')) collect(sub, level + 1);
+            if (sub.nodeType === 1 && (sub.nodeName === 'UL' || sub.nodeName === 'OL')) collect(sub, level + 1, _lBare(sub));
           }
         });
-      })(node, 0);
-      if (listItems.length) blocks.push({ type: 'list', items: listItems, ordered: node.nodeName === 'OL' });
+      })(node, 0, _lBare(node));
+      _lPut();
       return;
     }
 
@@ -95951,22 +96889,23 @@ function renderPdfBlocks(doc, blocks, mg, cw, pw, checkPageFn, yRef, colors) {
       doc.setFontSize(9);
       doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
 
-      var _topIdx = 0;
+      var _topIdx = (block.start || 1) - 1;
       (block.items || []).forEach(function(item) {
         var text = (item && typeof item === 'object') ? item.text : item;
         var level = (item && typeof item === 'object' && item.level) ? item.level : 0;
         if (!level) _topIdx++;
         yRef.y = y; cp(6); y = yRef.y;
 
-        var bullet = level ? '\u2013' : (block.ordered ? _topIdx + '.' : '\u2022');
-        var ind = level * 6;
-        var itemLines = doc.splitTextToSize(text, cw - 12 - ind);
-        doc.text(bullet, mg + 5 + ind, y);
+        var _nb = !!(item && typeof item === 'object' && item.bare);
+        var bullet = _nb ? '' : level ? '\u2013' : (block.ordered ? _topIdx + '.' : '\u2022');
+        var ind = level * 6, _tx = mg + (_nb ? 0 : 10) + ind;
+        var itemLines = doc.splitTextToSize(text, cw - (_nb ? 0 : 12) - ind);
+        if (bullet) doc.text(bullet, mg + 5 + ind, y);
         var _iy = y;
         itemLines.forEach(function(line) {
-          doc.text(line, mg + 10 + ind, y); y += 4.5;
+          doc.text(line, _tx, y); y += 4.5;
         });
-        if (item && item.links) _pdfLinksDraw(doc, R, itemLines, item.links, mg + 10 + ind, _iy, 4.5, darkGray);
+        if (item && item.links) _pdfLinksDraw(doc, R, itemLines, item.links, _tx, _iy, 4.5, darkGray);
         y += 1;
       });
       y += 1;
@@ -98892,7 +99831,8 @@ function _restoreTableWords(table, n) {
   var W = { profiles: ['person', 'people'], clients: ['client', 'clients'], assessments: ['assessment', 'assessments'], findings: ['finding', 'findings'],
     kb_entries: ['Library entry', 'Library entries'], checklists_runbooks: ['checklist', 'checklists'], assessment_comments: ['comment', 'comments'],
     assessment_files: ['file record', 'file records'], qa_comments: ['QA comment', 'QA comments'], timeline_events: ['timeline entry', 'timeline entries'],
-    assessment_billing: ['engagement\'s billing', 'engagements\' billing'] };
+    assessment_billing: ['engagement\'s billing', 'engagements\' billing'],
+    section_versions: ['version of a section', 'versions of sections'] };
   var w = W[table] || [table.replace(/_/g, ' ') + ' row', table.replace(/_/g, ' ') + ' rows'];
   return n === 1 ? w[0] : w[1];
 }
@@ -98952,6 +99892,18 @@ async function exportAllData() {
     assessment_phase_checklist_state: S.data.assessment_phase_checklist_state || [],
     timeline_events: (S.data.assessments || []).reduce(function(acc, a) { return acc.concat(a._timeline || []); }, [])
   };
+
+  try {
+    var _svAll = [], _svFrom = 0;
+    for (;;) {
+      var _svR = await supabaseClient.from('section_versions').select('id,assessment_id,section,name,body,kept,made_by,created_at,updated_at').order('id').range(_svFrom, _svFrom + 499);
+      if (!_svR || _svR.error || !_svR.data) break;
+      _svAll = _svAll.concat(_svR.data);
+      if (_svR.data.length < 500) break;
+      _svFrom += 500;
+    }
+    if (_svAll.length) data.section_versions = _svAll;
+  } catch (e) {}
 
   Object.keys(data).forEach(function (k) {
     if (!Array.isArray(data[k])) return;
@@ -99217,7 +100169,9 @@ async function importAllData(evt, opts) {
       { key: 'feedback', table: 'feedback' },
       { key: 'contractor_payments', table: 'contractor_payments' },
       { key: 'qa_comments', table: 'qa_comments' },
-      { key: 'timeline_events', table: 'timeline_events' }
+      { key: 'timeline_events', table: 'timeline_events' },
+
+      { key: 'section_versions', table: 'section_versions' }
     ];
 
     for (var i = 0; i < tables.length; i++) {
@@ -99967,6 +100921,20 @@ function _imgSizeTag(node) {
   return d.w > 0 ? '|w' + d.w : '';
 }
 window._imgSizeTag = _imgSizeTag;
+function _wpsSetIn(x, twips) {
+  if (!twips || typeof x !== 'string' || !/^<w:p[ >]/.test(x) || /<w:ind\b/.test(x) || x.indexOf('<w:numPr>') >= 0) return x;
+  var ind = '<w:ind w:left="' + twips + '"/>';
+  var m = /^<w:p(?: [^>]*)?>(<w:pPr>)?/.exec(x);
+  if (!m) return x;
+  if (!m[1]) return x.slice(0, m[0].length) + '<w:pPr>' + ind + '</w:pPr>' + x.slice(m[0].length);
+  var end = x.indexOf('</w:pPr>');
+  if (end < 0) return x;
+  var ppr = x.slice(m[0].length, end);
+  var at = ppr.search(/<w:(?:contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b/);
+  var cut = m[0].length + (at < 0 ? ppr.length : at);
+  return x.slice(0, cut) + ind + x.slice(cut);
+}
+window._wpsSetIn = _wpsSetIn;
 function _htmlToWps(html, bodyStyle) {
 
   var _bodyPPr = bodyStyle ? '<w:pPr><w:pStyle w:val="' + bodyStyle + '"/></w:pPr>' : '';
@@ -100125,6 +101093,24 @@ function _htmlToWps(html, bodyStyle) {
     });
   }
 
+  var _WPS_BLOCKS = { P: 1, DIV: 1, PRE: 1, TABLE: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, FIGURE: 1, HR: 1, SECTION: 1, ARTICLE: 1 };
+  function _wpsNoMark(el) { return /(?:^|;)\s*list-style(?:-type)?\s*:\s*none\b/i.test((el && el.getAttribute && el.getAttribute('style')) || ''); }
+
+  function _wpsHoldsBlocks(el, listsToo) {
+    var n = 0, words = false;
+    for (var c = 0; c < el.childNodes.length; c++) {
+      var ch = el.childNodes[c];
+      if (ch.nodeType === 3) { if (String(ch.textContent || '').trim()) words = true; continue; }
+      if (ch.nodeType !== 1) continue;
+      var nm = ch.nodeName;
+      if (nm === 'UL' || nm === 'OL') { if (listsToo) return true; continue; }
+      if (!_WPS_BLOCKS[nm]) { if (nm !== 'BR') words = true; continue; }
+      n++;
+      if ((nm !== 'P' && nm !== 'DIV') || ch.querySelector('pre,table,blockquote,h1,h2,h3,h4,h5,h6,figure,hr,.code-block')) return true;
+    }
+    return n > 1 || (n === 1 && words);
+  }
+
   function walkBlock(node) {
     if (node.nodeType === 3) {
       var t = node.textContent;
@@ -100253,6 +101239,17 @@ function _htmlToWps(html, bodyStyle) {
     }
     if (tag === 'blockquote') {
 
+      if (_wpsHoldsBlocks(node, true)) {
+        var _bqFrom = wps.length;
+        for (var bq = 0; bq < node.childNodes.length; bq++) {
+          var _bqc = node.childNodes[bq];
+          if (_bqc.nodeType === 3 && !String(_bqc.textContent || '').trim()) continue;
+          walkBlock(_bqc);
+        }
+        for (var bw = _bqFrom; bw < wps.length; bw++) wps[bw] = _wpsSetIn(wps[bw], 720);
+        return;
+      }
+
       var qRuns = [];
       for (var qi = 0; qi < node.childNodes.length; qi++) {
         qRuns = qRuns.concat(walkInline(node.childNodes[qi], { italic: true }));
@@ -100267,8 +101264,15 @@ function _htmlToWps(html, bodyStyle) {
 
     function emitList(listNode, isUl, level) {
       var lvl = Math.min(level, 8);
+      var listBare = _wpsNoMark(listNode);
       var items = listNode.querySelectorAll(':scope > li');
       items.forEach(function(li) {
+
+        var _bare = listBare || _wpsNoMark(li);
+        var _ppr = _bare ? _bodyPPr : '<w:pPr>' + (bodyStyle ? '<w:pStyle w:val="' + bodyStyle + '"/>' : '')
+          + '<w:numPr><w:ilvl w:val="' + lvl + '"/><w:numId w:val="' + (isUl ? '100' : '101') + '"/></w:numPr>'
+          + '<w:spacing w:after="40"/></w:pPr>';
+        if (_wpsHoldsBlocks(li, false)) { emitItemBlocks(li, _ppr, _bare ? 0 : 360 + lvl * 360, lvl); return; }
         var runs = [];
         var nested = [];
         for (var c = 0; c < li.childNodes.length; c++) {
@@ -100277,19 +101281,53 @@ function _htmlToWps(html, bodyStyle) {
           if (cTag === 'ul' || cTag === 'ol') { nested.push(ch); continue; }
           runs = runs.concat(walkInline(ch, {}));
         }
-        var numId = isUl ? '100' : '101';
         var text = runs.filter(Boolean).join('');
 
         if (text) {
-          var ppr = '<w:pPr>' + (bodyStyle ? '<w:pStyle w:val="' + bodyStyle + '"/>' : '')
-            + '<w:numPr><w:ilvl w:val="' + lvl + '"/><w:numId w:val="' + numId + '"/></w:numPr>'
-            + '<w:spacing w:after="40"/></w:pPr>';
-          wps.push('<w:p>' + ppr + text + '</w:p>');
+          wps.push('<w:p>' + _ppr + text + '</w:p>');
         }
         nested.forEach(function(sub) {
           emitList(sub, sub.tagName.toLowerCase() === 'ul', lvl + 1);
         });
       });
+    }
+
+    function emitItemBlocks(li, ppr, setIn, lvl) {
+      var cur = [], marked = false;
+      var line = function (rs) {
+        var t = rs.filter(Boolean).join('');
+        if (!t || (!t.replace(/<[^>]+>/g, '').trim() && t.indexOf('<w:br/>') < 0)) return;
+        if (!marked) { wps.push('<w:p>' + ppr + t + '</w:p>'); marked = true; }
+        else wps.push(_wpsSetIn('<w:p>' + _bodyPPr + t + '</w:p>', setIn));
+      };
+      var flush = function () {
+        var part = [];
+        cur.forEach(function (r) {
+          if (typeof r === 'string' && r.indexOf('__IMG:') === 0) { line(part); part = []; wps.push(r); marked = true; }
+          else part.push(r);
+        });
+        line(part);
+        cur = [];
+      };
+      for (var c = 0; c < li.childNodes.length; c++) {
+        var ch = li.childNodes[c], nm = ch.nodeType === 1 ? ch.nodeName : '';
+        if (nm === 'UL' || nm === 'OL') { flush(); marked = true; emitList(ch, nm === 'UL', lvl + 1); continue; }
+        if (nm && _WPS_BLOCKS[nm]) {
+          flush();
+          if (!marked && /^(P|DIV|H[1-6])$/.test(nm) && !ch.querySelector('p,div,pre,table,blockquote,ul,ol,figure,hr,h1,h2,h3,h4,h5,h6,.code-block')) {
+            for (var k = 0; k < ch.childNodes.length; k++) cur = cur.concat(walkInline(ch.childNodes[k], nm.charAt(0) === 'H' ? { bold: true } : {}));
+            flush();
+            continue;
+          }
+          var from = wps.length;
+          walkBlock(ch);
+          for (var w = from; w < wps.length; w++) wps[w] = _wpsSetIn(wps[w], setIn);
+          if (wps.length > from) marked = true;
+          continue;
+        }
+        cur = cur.concat(walkInline(ch, {}));
+      }
+      flush();
     }
 
     if (tag === 'ul' || tag === 'ol') {
@@ -100301,7 +101339,9 @@ function _htmlToWps(html, bodyStyle) {
     if (tag === 'p' || tag === 'div' || tag === 'span' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'h5' || tag === 'h6') {
 
       var hasBlockChildren = node.querySelector('figure, img[data-sp], pre, .code-block, ul, ol, table, h1, h2, h3, h4, h5, h6');
-      if (hasBlockChildren && (tag === 'p' || tag === 'div')) {
+
+      if (!hasBlockChildren && (tag === 'div' || tag === 'span')) hasBlockChildren = node.querySelector(':scope > p, :scope > div, :scope > blockquote');
+      if (hasBlockChildren && (tag === 'p' || tag === 'div' || tag === 'span')) {
 
         for (var bc = 0; bc < node.childNodes.length; bc++) {
           var bChild = node.childNodes[bc];
@@ -103838,6 +104878,8 @@ function _tplPvAttach() {
   if (!_tplPv.pages) { _tplPv.pages = document.createElement('div'); _tplPv.pages.className = 'tpl-pv-in'; }
   if (_tplPv.pages.parentNode !== slot) slot.appendChild(_tplPv.pages);
   if (_tplPv.drawn) _tplPvState(_tplPv.busy ? 'Updating…' : '');
+
+  try { if (S.modal._pvWord && typeof _loxWarm === 'function') _loxWarm(); } catch (e) {}
   _tplPvSchedule(350);
 }
 function _tplPvSchedule(ms) {
@@ -103876,17 +104918,19 @@ function _tplPvRun(type, id) {
 }
 async function _tplPvCapture(make) {
   if (_pvCap) return [];
-  _pvCap = { files: [], waits: [] };
+
+  var cap = _pvCap = { files: [], waits: [] };
+  _tplPv.cap = cap;
   var files = [];
   window._tplPvQuiet = true;
   try {
     var out = await make();
-    if (out && typeof out.output === 'function' && _pvCap && !_pvCap.files.length) _pvTake('pdf', out.output('blob'), 'preview.pdf');
-    while (_pvCap && _pvCap.waits.length) await _pvCap.waits.shift();
+    if (out && typeof out.output === 'function' && _pvCap === cap && !cap.files.length) _pvTake('pdf', out.output('blob'), 'preview.pdf');
+    while (cap.waits.length) await cap.waits.shift();
   } finally {
-    files = _pvCap ? _pvCap.files : [];
-    _pvCap = null;
-    window._tplPvQuiet = false;
+    files = cap.files;
+    if (_pvCap === cap) _pvCap = null;
+    if (_tplPv.cap === cap) { _tplPv.cap = null; window._tplPvQuiet = false; }
   }
   return files;
 }
@@ -103906,12 +104950,30 @@ async function _tplPvMake() {
   if (who !== _tplPv.who && _tplPv.pages) _tplPv.pages.innerHTML = '';
   _tplPv.busy = true;
   var seq = ++_tplPv.seq;
+  _tplPv.busySeq = seq;
   _tplPvState(_tplPv.pages && _tplPv.pages.childNodes.length ? 'Updating…' : 'Drawing the pages…');
+
+  var t0 = Date.now(), first = !(_tplPv.pages && _tplPv.pages.childNodes.length);
+  var tick = setInterval(function () {
+    if (seq !== _tplPv.seq || !_tplPvOn()) { clearInterval(tick); return; }
+    var secs = Math.round((Date.now() - t0) / 1000);
+    if (secs < 4) return;
+    var took = secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' min ' + String(secs % 60).padStart(2, '0') + ' s';
+    var eng = !!_loxBooting && !_loxPort;
+    _tplPvState((eng ? 'Starting the engine that lays out Word files: a large download the first time, quick after that' : (first ? 'Drawing the pages' : 'Updating')) + ' (' + took + ')…');
+    if (secs >= (_tplPv.limit || 360)) {
+      clearInterval(tick);
+      _tplPv.seq++; _tplPv.busy = false; _tplPv.busySeq = 0; _tplPv.again = false; _tplPv.drawn = '';
+      if (_tplPv.cap && _pvCap === _tplPv.cap) _pvCap = null;
+      _tplPv.cap = null; window._tplPvQuiet = false;
+      _tplPvGaveUp();
+    }
+  }, 1000);
   var files = [], err = '';
   window._tplPvDraft = { type: type, cfg: dry.cfg, sev: dry.sev || null, style: dry.style || null };
   try { files = await _tplPvCapture(function () { return _tplPvRun(type, rec.id); }); }
   catch (e) { err = _friendlyErrorText((e && e.message) || String(e)); }
-  finally { window._tplPvDraft = null; }
+  finally { window._tplPvDraft = null; clearInterval(tick); }
   try {
     if (seq !== _tplPv.seq || !_tplPvOn()) return;
     if (!files.length) { _tplPvState(err ? 'The preview could not be made: ' + err : 'The preview could not be made from ' + rec.label + ' just now.'); _tplPv.drawn = sig; _tplPv.who = who; return; }
@@ -103940,11 +105002,24 @@ async function _tplPvMake() {
     try { console.error('[customise preview]', e2); } catch (e3) {}
     _tplPvState('The pages could not be drawn here (' + _friendlyErrorText((e2 && e2.message) || String(e2)) + ').');
   } finally {
-    _tplPv.busy = false;
-    if (_tplPv.again) { _tplPv.again = false; _tplPvSchedule(150); }
+    clearInterval(tick);
+
+    if (_tplPv.busySeq === seq) {
+      _tplPv.busy = false; _tplPv.busySeq = 0;
+      if (_tplPv.again) { _tplPv.again = false; _tplPvSchedule(150); }
+    }
   }
 }
 window._tplPvMake = _tplPvMake;
+function _tplPvGaveUp() {
+  var el = document.querySelector('[data-tpl-pv-state]');
+  if (!el) return;
+  el.hidden = false;
+  el.innerHTML = esc('The preview did not come in six minutes, so it was stopped. The engine that lays out Word files may still be loading, or not reachable from this browser.')
+    + ' <button type="button" class="btn btn-secondary btn-sm" onclick="_tplPvAgain()">Try Again</button>';
+}
+function _tplPvAgain() { _tplPv.drawn = ''; _tplPvState('Drawing the pages…'); _tplPvSchedule(0); }
+window._tplPvAgain = _tplPvAgain;
 var _docxPickerSeq = 0;
 function _renderDocxDownloadButton(type, recordId, downloadFn, opts) {
 
@@ -108573,10 +109648,14 @@ window._saveAiTemplateAsDefault = async function() {
     }
 
     var origName = (r.filename || 'document.docx').replace(/\.docx$/i, '');
+
+    var _rbOwn = r.origName ? String(r.origName).replace(/\.docx$/i, '').trim()
+      : (r.name ? String(r.name).replace(/\s*\(built\)$/i, '').trim() : '');
     var newMeta = {
-      name: origName + ' (AI mapped)',
+      name: _rbOwn ? _rbOwn.slice(0, 200) : origName + ' (AI mapped)',
       data: r.b64,
-      filename: 'pental-' + r.type + '-' + Date.now() + '.docx',
+
+      filename: _rbOwn ? _rbOwn.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180) + '.docx' : 'pental-' + r.type + '-' + Date.now() + '.docx',
       uploaded_at: new Date().toISOString(),
       size: r.size
     };
@@ -111640,7 +112719,9 @@ async function genReportDOCX(assessmentId, templateId, _docType, _slotId) {
     }
 
     var templateBuf = await _fetchDocxTemplate(_dxType, templateId);
-    _docxStyleOverride = (getTemplate(_dxType) || {}).style_map || null;
+
+    var _smFid = templateId || (_dxType === 'vuln_report' ? ((_getDocxTemplateMeta('vuln_report') || {}).id || '') : '');
+    _docxStyleOverride = _rtWith(assessmentId, function () { return _rdFileWith(_smFid, function () { return _tplStyleMap(_dxType); }); });
     if (!templateBuf) {
       toast(_dxType === 'vuln_report'
         ? 'No vulnerability report template yet. Settings, Documents, Open the Document Builder, and choose Vulnerability report.'
@@ -112534,8 +113615,8 @@ async function loadWebAuthnList() {
     if (el) el.innerHTML = htmlStr;
   }
 
-  if (!window.__webauthnListHtml) {
-    _writeList('<div style="padding:1rem;color:var(--gray);font-size:0.82rem">Loading...</div>');
+  if (window.__webauthnListHtml == null) {
+    _writeList('<div class="sec-keys-wait">Reading your keys\u2026</div>');
   }
 
   try {
@@ -112554,7 +113635,7 @@ async function loadWebAuthnList() {
 
     var rows = r.data || [];
     if (rows.length === 0) {
-      _writeList('<div style="padding:0.5rem 0;font-size:0.78rem;color:var(--gray)">No keys enrolled yet.</div>');
+      _writeList('');
       return;
     }
 
@@ -116093,20 +117174,21 @@ window._sfLabel = _sfLabel;
 window._sfEnabled = _sfEnabled;
 function _v(id) { var el = document.getElementById(id); return el ? el.value : undefined; }
 function _c(id) { var el = document.getElementById(id); return el ? !!el.checked : undefined; }
+window.addEventListener('hashchange', function () { if (/[#&](soc-link|soc_state)=/.test(location.hash)) location.reload(); });
 Object.keys(_E2E_PUR_WORDS).forEach(function (fn) { _E2E_RPC[fn] = function (args) { return _e2eSealPur(fn, args); }; });
 _E2E_RPC.rpc_phish_campaign_save = function (args) { return _e2eSealPhi(args); };
 window.addEventListener('hashchange', function () { if (/[#&](phish-dir|dir_state)=/.test(location.hash)) location.reload(); });
 document.addEventListener('keydown', function (e) {
   if (e.repeat || !S.profile || document.getElementById('ntKeyDlg')) return;
-  var which = _ntKeyMatch(e, _ntKeyGet('notes')) ? 'notes' : _ntKeyMatch(e, _ntKeyGet('helper')) ? 'helper' : '';
-  if (!which || (which === 'notes' && !_ntMay()) || (which === 'helper' && !_hpMay())) return;
+  var which = _ntKeyMatch(e, _ntKeyGet('notes')) ? 'notes' : _ntKeyMatch(e, _ntKeyGet('helper')) ? 'helper' : _ntKeyMatch(e, _ntKeyGet('both')) ? 'both' : '';
+  if (!which || (which === 'notes' && !_ntMay()) || (which === 'helper' && !_hpMay()) || (which === 'both' && !_ntKeyHas('both'))) return;
   var t = e.target, k = _ntKeyGet(which);
   var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
   var inPanel = !!(t && t.closest && t.closest('#ntDrawer'));
   if (typing && !inPanel && !k.ctrl && !k.meta) return;
   e.preventDefault();
   e.stopPropagation();
-  if (which === 'helper') _hpToggle(); else _ntToggleNotes();
+  if (which === 'helper') _hpToggle(); else if (which === 'both') _ntToggleBoth(); else _ntToggleNotes();
 }, true);
 var _EGA = null;
 function _egaMay() {
@@ -116152,7 +117234,8 @@ async function _egaStart(aid, phase) {
     + ' from ' + (many ? 'their' : 'its') + ' evidence, one at a time, then ' + (key ? 'the phase’s' : 'the') + ' executive summary if it is still empty. Anything already written is kept, and each finding is saved as it is finished (a draft stays a draft).'
     + (none ? ' ' + (none === 1 ? 'One finding has' : none + ' findings have') + ' no evidence or title yet, and ' + (none === 1 ? 'is' : 'are') + ' left as ' + (none === 1 ? 'it is' : 'they are') + '.' : '');
   if (!(await confirmAsync(msg, { title: 'Generate all', confirmText: 'Generate all' }))) return;
-  _EGA = { aid: aid, phase: phase, ids: list.map(function (f) { return f.id; }), at: 0, done: 0, failed: [], stopped: false, halted: '', step: 'findings', title: '', summary: '', none: none };
+  _EGA = { aid: aid, phase: phase, ids: list.map(function (f) { return f.id; }), at: 0, done: 0, failed: [], stopped: false, halted: '', step: 'findings', title: '', summary: '', none: none,
+    t0: Date.now(), notes: [] };
   _egaBar();
   try {
     for (var i = 0; i < _EGA.ids.length; i++) {
@@ -116179,7 +117262,11 @@ async function _egaStart(aid, phase) {
 window._egaStart = _egaStart;
 async function _egaOne(aid, f) {
   var name = String(f.title || '').trim() || 'Untitled';
-  var here = function () { return !!(S.modal && S.modal.type === 'finding' && S.modal.id === f.id && document.getElementById('mTi')); };
+
+  var here = function () {
+    var ti = document.getElementById('mTi'), mc = ti && ti.closest ? ti.closest('.modal-content') : null;
+    return !!(S.modal && S.modal.type === 'finding' && S.modal.id === f.id && ti && !(mc && mc.__mkDone));
+  };
   try {
     await openM('finding', f.id, aid);
     await _mReady(here);
@@ -116226,21 +117313,41 @@ async function _egaSummary(a, phase, key) {
   if (wrote) { await saveExecSummary(a.id); _EGA.summary = 'written'; }
   else { closeM(); _EGA.summary = 'kept'; }
 }
+function _egaQuiet() { return !!_EGA && !_EGA.halted; }
+function _egaNote(kind, what) { if (_EGA) _EGA.notes.push({ kind: kind, what: what, title: _EGA.step === 'summary' ? '' : _EGA.title }); }
 function _egaSaid(r) {
   if (!r) return;
   var n = r.ids.length, where = r.phase ? ' in ' + r.phase : '';
-  var parts = [];
   if (r.halted) {
-    toast('Generate all stopped at “' + r.halted + '”, which was not saved: it is open for you as it is. ' + r.done + ' of ' + n + ' written before it.', 'warning');
+    toast('Generate all stopped at “' + r.halted + '”: it was not saved, and is open for you as it is. ' + r.done + ' of ' + n + ' written before it.', 'warning');
     return;
   }
-  parts.push(r.done + ' of ' + n + ' finding' + (n === 1 ? '' : 's') + where + ' written');
-  if (r.stopped) parts.push('stopped before the rest');
-  else if (r.summary === 'written') parts.push('and the executive summary');
-  else if (r.summary === 'kept') parts.push('the executive summary was already written, so it was kept');
-  var msg = 'Generate all: ' + parts.join(', ') + '.';
+  var secs = typeof _genSecs === 'function' ? _genSecs(Date.now() - (r.t0 || Date.now())) : '';
+  var took = secs ? ' (' + secs + ')' : '';
+  var count = (r.done === n ? String(n) : r.done + ' of ' + n) + ' finding' + (n === 1 ? '' : 's') + where;
+  var msg;
+  if (r.stopped) msg = 'Stopped: ' + count + ' written' + took + '.';
+  else if (r.summary === 'written') msg = count + ' and ' + (r.phase ? 'its' : 'the') + ' executive summary written' + took + '.';
+  else msg = count + ' written' + took + '.' + (r.summary === 'kept' ? ' The executive summary already had words, so it was kept.' : '');
+
+  var left = {}, order = [];
+  r.notes.forEach(function (x) {
+    if (x.kind !== 'finding') return;
+    x.what.fails.forEach(function (l) { if (!left[l]) { left[l] = 0; order.push(l); } left[l]++; });
+  });
+  var bits = order.map(function (l) { return (l === 'Evidence' ? 'Evidence kept as it was on ' : l + ' left empty on ') + left[l]; });
+  if (bits.length) msg += ' ' + _genCap(bits.join('; ')) + '.';
   if (r.failed.length) msg += ' Not written: ' + r.failed.slice(0, 3).join('; ') + (r.failed.length > 3 ? '; and ' + (r.failed.length - 3) + ' more' : '') + '.';
-  toast(msg, r.failed.length || r.stopped ? 'warning' : 'success');
+
+  var lines = [], byTitle = {};
+  r.notes.forEach(function (x) {
+    var key = x.title || '';
+    if (!byTitle[key]) { byTitle[key] = []; lines.push(key); }
+    if (x.kind === 'finding' && x.what.details) byTitle[key].push(x.what.details.replace(/\n/g, ' '));
+    if (x.kind === 'draft') byTitle[key].push('Saved as a draft. ' + x.what + '.');
+  });
+  var details = lines.filter(function (k) { return k && byTitle[k].length; }).map(function (k) { return k + ': ' + byTitle[k].join(' '); }).join('\n');
+  toast(msg, r.failed.length || r.stopped ? 'warning' : 'success', 10000, undefined, details ? { details: details } : undefined);
 }
 function _egaBar() {
   var el = document.getElementById('egaBar');

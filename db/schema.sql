@@ -39,6 +39,26 @@
 -- enable flags (proposals/invoices/feedback), cron RPCs for single-tenant automation,
 -- proposal auth RPCs, profile auth_user_id self-sync.
 
+-- 2297: THIS UPDATE APPLIES OVER A DATABASE SET UP FROM 2025121201 ON. [stated]
+-- Arian, 13 December 2026: "everyone is on the latest update so I want it to
+-- be more efficient smaller and not do redundant stuff". What only an older
+-- database needed is gone from this file (the changes made once for a version
+-- long past, the functions dropped long since and made only to be dropped
+-- again, the definitions made again further down), so over an older database
+-- it would leave it half made. It refuses instead, as
+-- its first statement, and the whole run changes nothing. A new database (no
+-- version yet) is made as before.
+DO $floor$
+DECLARE v_at bigint := 0;
+BEGIN
+  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
+    EXECUTE 'SELECT COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0)' INTO v_at;
+  END IF;
+  IF v_at > 0 AND v_at < 2025121201 THEN
+    RAISE EXCEPTION 'Pental: this database is on setup %, and this update applies over setup 2025121201 or later only, so nothing was changed.', v_at;
+  END IF;
+END $floor$;
+
 -- 1840: run again on a live database (pg_cron's clocks on Supabase, a
 -- gateway's workers), this takes the clocks' own locks first, so no clock
 -- runs while it does: a clock would wait on a table this run has changed while
@@ -161,7 +181,7 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public._e2e_files', 'fa2ff7e1de9f36d4bbedbfe9'),
   ('public._e2e_plain_due', '2969f8f6f34d6144c4c6d0f0'),
   ('public._e2e_scan_claims', '7b63a88233262885f8b3005e'),
-  ('public._e2e_scan_queue', '574eca2bf185a60fe45275e9'),
+  ('public._e2e_scan_queue', '9842a1d99b1aa042dc941771'),
   ('public._e2e_state', '661f45e63b63b798a1cbfbbf'),
   ('public._encryption_keys', 'a51df09d8b7f32482d3c58cc'),
   ('public._internal_secrets', 'cd09fbdd7a5f86e8030c562a'),
@@ -205,28 +225,28 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.accounting_sync_queue', '57dba32b19bcdb63cbe39c07'),
   ('public.ai_people', '10b1e7b419b698db57869e9a'),
   ('public.ai_threads', '83735477232fa2f64f87bdec'),
-  ('public.ai_usage', '84c79f8e77c3a2b8138e9618'),
+  ('public.ai_usage', 'd45f97f337f146a236e565fb'),
   ('public.api_key_events', 'b52da4f9d454dcfcb2db3aff'),
   ('public.api_key_exchanges', '7dcbe3abbf4f0ccae16e4788'),
   ('public.api_key_sessions', '1f274ef6b1996918780cba54'),
   ('public.api_key_writes', '54661110d3359d49faa95d14'),
   ('public.api_keys', 'cb1915a657cbc9a5806a8a7b'),
   ('public.api_settings', 'bda32045edc1f9f7fd6e292a'),
-  ('public.appliance_events', '9a9dfdc6a4d3a9829ec91388'),
-  ('public.appliances', '71663d7b8e3c3d8ff79aa221'),
+  ('public.appliance_events', '416698a4b65a77bc8e4c4314'),
+  ('public.appliances', 'a80d466e38ca14d4bf375527'),
   ('public.assessment_billing', '2094a1763110a6444ff89fdb'),
-  ('public.assessment_comments', 'b6542750000236387f2e8cd1'),
+  ('public.assessment_comments', 'c8f150ffce3a91053fc90ea9'),
   ('public.assessment_files', '2b1cbbdc9ac2441a994de5c1'),
   ('public.assessment_phase_checklist_state', 'ec43b9c261988b4d6c081ad5'),
-  ('public.assessment_qa', '9558131436a97cbd968c7553'),
-  ('public.assessments', '3329a69a3e78d31e88bde0b3'),
-  ('public.assets', '2887426d41b979b1813af008'),
+  ('public.assessment_qa', '88546359f1660889a3f4b8b8'),
+  ('public.assessments', '5a74360f2507fad771e1817b'),
+  ('public.assets', '88c27112ef97026e18610a97'),
   ('public.checklists_runbooks', '8e057cf0f8a86be83d90513c'),
   ('public.client_external_links', '47eeb62160a7cd8a0249c911'),
   ('public.client_pings', 'ec8cd27edc067b53ce6ae79d'),
   ('public.client_scan_targets', 'a41115c11400f74e2f5415f3'),
   ('public.clients', '260cde2fcf66eb95b172e376'),
-  ('public.co_live', 'cd61b00baae720b292240c94'),
+  ('public.co_live', '95ef981ddfa8434f09b26702'),
   ('public.common_password_bases', '9206e6262f925b0c8dd1d45c'),
   ('public.common_passwords', '5dba7821bcef028a2be4e032'),
   ('public.contractor_payments', '27273c141a6883cf33f221fe'),
@@ -239,18 +259,19 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.email_notifications', '750c6088e89a69d298a22de9'),
   ('public.feedback', '0a3b7e7d6fddec88eab832ea'),
   ('public.finding_tickets', 'ee30d10f9992b98cdf0f738d'),
-  ('public.findings', 'dd1e23ee71d70ff6ea5255f9'),
+  ('public.findings', 'ddb04aac005ddb6080a46cee'),
+  ('public.grc_ai_steps', 'e475eb17e0c5aad1a2bc3976'),
   ('public.grc_audits', 'e242eb76e12b1a3281143cc6'),
-  ('public.grc_controls', 'cfe4ce0b5699d3ea5a40c077'),
-  ('public.grc_evidence', 'b807beccbbbee99213362ebe'),
+  ('public.grc_controls', '19e3e81233bcf37b99987b11'),
+  ('public.grc_evidence', '67e66f6a66ec4a82175a9579'),
   ('public.grc_findings', '26303d99a43d60743e3e77d7'),
   ('public.grc_frameworks', 'f84aa03844e568b74a5d494d'),
-  ('public.grc_policies', '7707fc60e04524e32d74ab52'),
+  ('public.grc_policies', '5bec2b0ead1ce35043fab287'),
   ('public.grc_programmes', 'fea63a924f3a3d5c09f1bd34'),
   ('public.grc_questionnaires', '5f515517d1e650c609a0e574'),
-  ('public.grc_questions', 'e981de653336bf750b4733f4'),
-  ('public.grc_risks', '614e1c2f1b81daaf3a7d12ae'),
-  ('public.grc_settings', 'f8f97237bb45d51e3b0cfe89'),
+  ('public.grc_questions', '8476652c9bd12736e0e9583d'),
+  ('public.grc_risks', 'f96576f5648b93582dc05082'),
+  ('public.grc_settings', '69fa5a8f249fbcc00167b77f'),
   ('public.grc_vendors', '7f63bfafe14f3d0a491d6b5d'),
   ('public.hub_settings', '5efafd99f2a77821ab902330'),
   ('public.hub_testers', '5358d2fd2d3d01737bd4ea73'),
@@ -262,7 +283,7 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.meeting_attendees', '8006aebdce458fdec7393f48'),
   ('public.meetings', 'eb468764d2f45f12aacbf943'),
   ('public.mfa_recovery_requests', '2d1dd75bb33d558deba8c0d7'),
-  ('public.notes', '8eb6489ba3c86424f0d91a91'),
+  ('public.notes', 'd9e416183b90984389d255b4'),
   ('public.password_email_requests', '5e253bd1507c9ab5e8a291b7'),
   ('public.password_login_throttle', 'de5a0b13e9ea63b4c1a0bdbc'),
   ('public.password_setup_tokens', '16e1f95141b11c699ad07a48'),
@@ -283,12 +304,14 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.phish_targets', '9b3f3ebb2e2690ccec3e8c4c'),
   ('public.posture_marks', '6582cd22c51ee6bfbdc1fdd1'),
   ('public.profile_ssh_keys', '4a892666e0a8733ca57d41f0'),
-  ('public.profiles', 'f0d5b391a63328dd3f2c7441'),
+  ('public.profiles', 'a625b9ebfad5a92785477b23'),
   ('public.proposals', '9e3c8b1dc1c87c993a1332e1'),
-  ('public.purple_exercises', '877d454415953bef33397dee'),
+  ('public.purple_ai_steps', 'baa7284e72693dbf6af46897'),
+  ('public.purple_exercises', 'ce2f72ed034a3a684fda1544'),
+  ('public.purple_runs', 'b06fb4f29279c25fdaee3ed7'),
   ('public.purple_settings', 'f539818987e427f49772aeb2'),
-  ('public.purple_tests', 'e8b8f7f243b2803cf36751cc'),
-  ('public.qa_comments', '17184fbd67691a8cc55981bd'),
+  ('public.purple_tests', '1b8482ce41b12db8d7d66f04'),
+  ('public.qa_comments', '8e7db3ba090c6eafb2198caa'),
   ('public.scan_ai_style', '81b5dfd3f5ee28a6aea94017'),
   ('public.scan_billing_events', '03a6ff6958e46c3ae9f0ee41'),
   ('public.scan_billing_plans', '06180c36abb13be8b2726f7e'),
@@ -297,18 +320,23 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.scan_finding_rows', 'f9451a564f0b4d3453064381'),
   ('public.scan_groups', 'f57a39af0fe873531a32815f'),
   ('public.scan_providers', '214bc8ea09d833d8a22b5d76'),
-  ('public.scan_results', '3ff8f6efa6c4587c035cd793'),
-  ('public.scan_runs', 'c08db22bab2f685e9f3dc15e'),
+  ('public.scan_results', '807dda24a83951b0d32d58cf'),
+  ('public.scan_runs', '77c33352f40b21fa1c63f39d'),
   ('public.scan_schedules', 'b553e82c81cdcf4e2416c1e0'),
   ('public.scope_versions', '4b4f7cc06e530384b3fc3059'),
   ('public.scoper_settings', 'f5d8a93771f62e040363f3e3'),
   ('public.scopes', '71fb23d6335c85576e649675'),
-  ('public.settings', '3819161e6f3cf926e6997b21'),
+  ('public.section_versions', '3de3c7f6b0b7f80265875a3d'),
+  ('public.settings', '019a3cd42809ccd67254d75a'),
   ('public.shares', '18c65278be2c8f71af0bc849'),
-  ('public.soc_actions', '61134efcb0b7a6dc8d768948'),
+  ('public.soc_actions', '5fc52ddd67efd98f29e3c304'),
+  ('public.soc_ai_asks', 'ee20e38f751965d7584beb54'),
   ('public.soc_alert_events', '71b8672e3436dd8857783819'),
   ('public.soc_alerts', '9a6159b5ebecf4dda9701603'),
-  ('public.soc_clients', '170f71f39ca89941a10949cc'),
+  ('public.soc_clients', 'b00eb9194f0f2fb0b208aec5'),
+  ('public.soc_conn_links', '7c5691aab8a1198f7d8677e8'),
+  ('public.soc_conn_states', '3b6073c1906e33d8942c791d'),
+  ('public.soc_connections', '98494efeb3b99be5972ae71d'),
   ('public.soc_events', 'd7d430d36c99e604a61929ce'),
   ('public.soc_ids_rules', '58b7d4ff50431fe1e92a6ccf'),
   ('public.soc_incidents', 'eb13435a3f36d66b00a51942'),
@@ -316,16 +344,16 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.soc_reports', '2fb9a48fe027d66e6d0023d5'),
   ('public.soc_rules', '1131ca27414d5307221bcf2e'),
   ('public.soc_sensors', 'e646e22631bd1686bb3f92ad'),
-  ('public.soc_settings', '9d87c5131952dda508b6d4a4'),
+  ('public.soc_settings', 'e778a93cac56ec3e281f79cb'),
   ('public.soc_sources', '571b9cc61eb4c1a3ffb94f7e'),
   ('public.soc_tokens', '751502103f390961cff7e413'),
-  ('public.tickets', 'e29364dd30d95c3f984ab2e6'),
-  ('public.timeline_events', 'd5c66e59560cb971456fcb66'),
+  ('public.tickets', '0842f2c533ced3805e40fe79'),
+  ('public.timeline_events', 'a4cacb34cd118b2eefa38ea1'),
   ('public.user_credentials', '7686850a08bb8bbae387bc9b'),
   ('public.user_sessions', '47872f2f370395fd1ba84b7c'),
   ('public.webauthn_credentials', 'b83758154d78af23d985c832'),
   ('public.webauthn_mfa_challenges', '73f1a3b7845b1c746c771a5c'),
-  ('storage.objects', 'e8fc33359afba06756329473');
+  ('storage.objects', '5b1c44d0d9b2db68f103cd5d');
 DO $locks_first$
 DECLARE
   r record;
@@ -337,31 +365,21 @@ DECLARE
   v_wait numeric := 45;
   v_t0 timestamptz := clock_timestamp();
   v_known boolean := false;
-  v_at bigint := 0;
   v_tabs oid[] := ARRAY[]::oid[];
   v_rels oid[];
-  -- what this file changes on a database last updated by 2025120518
-  v_since_518 constant text[] := ARRAY['public.phish_campaigns', 'public.phish_domains', 'public.phish_events', 'public.phish_settings']::text[];
 BEGIN
-  -- The shapes the last run recorded, and the version it left. A role that may
-  -- not read them is taken for a database that has none.
+  -- The shapes the last run recorded. A role that may not read them is taken
+  -- for a database that has none.
   BEGIN
     v_known := EXISTS (SELECT 1 FROM public._pental_shape);
   EXCEPTION WHEN OTHERS THEN v_known := false;
-  END;
-  BEGIN
-    IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-      EXECUTE 'SELECT version FROM public._pental_schema_version WHERE id = 1' INTO v_at;
-    END IF;
-  EXCEPTION WHEN OTHERS THEN v_at := 0;
   END;
   IF v_known THEN
     EXECUTE 'SELECT coalesce(array_agg(c.oid), ARRAY[]::oid[]) FROM pg_temp._pg_shape w JOIN pg_catalog.pg_namespace n ON n.nspname = split_part(w.t, ''.'', 1)'
          || ' JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = split_part(w.t, ''.'', 2)'
          || ' WHERE NOT EXISTS (SELECT 1 FROM public._pental_shape p WHERE p.t = w.t AND p.h = w.h)' INTO v_tabs;
-  ELSIF coalesce(v_at, 0) = 2025120518 THEN
-    SELECT coalesce(array_agg(c.oid), ARRAY[]::oid[]) INTO v_tabs
-      FROM pg_temp._pg_shape w JOIN pg_catalog.pg_namespace n ON n.nspname = split_part(w.t, '.', 1) JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = split_part(w.t, '.', 2) WHERE w.t = ANY (v_since_518);
+  -- (2297: the case of a database last updated by 2025120518, before the
+  -- shapes were kept, is gone: every database is past 2025121201.)
   ELSE
     SELECT coalesce(array_agg(c.oid), ARRAY[]::oid[]) INTO v_tabs
       FROM pg_temp._pg_shape w JOIN pg_catalog.pg_namespace n ON n.nspname = split_part(w.t, '.', 1) JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = split_part(w.t, '.', 2);
@@ -1180,10 +1198,9 @@ SELECT public._pg_index($pg52$CREATE INDEX IF NOT EXISTS idx_assessment_files_sc
   WHERE scan_run_id IS NOT NULL;$pg52$);
 -- 1888: THE PORTAL HAS NO BLOG. [stated] Arian: "COMPLETELY REMOVE THE BLOG
 -- FEATURE IT IS JUST REDUNDANT", and of the posts already written: delete
--- them. The table of posts goes, every post in it, and with it its rules, its
--- row version and its place in the realtime publication; its switch and its
--- prompt go from the settings row below. Nothing else in this file names it.
-DROP TABLE IF EXISTS public.blog_posts CASCADE;
+-- them. (2297: the table of posts, its switch and its prompt were dropped
+-- here and below until every database was past it; nothing in this file names
+-- them now.)
 CREATE TABLE IF NOT EXISTS public.feedback (id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, assessment_id uuid REFERENCES public.assessments(id), client_id uuid REFERENCES public.clients(id), submitted_by uuid REFERENCES public.profiles(id), rating integer NOT NULL CHECK (rating >= 0 AND rating <= 5), communication text, would_recommend text, testimonial text, public_consent boolean DEFAULT false, submitted_by_name text, google_review_id text, google_review_data jsonb, created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS public.contractor_payments (id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, contractor_id uuid REFERENCES public.profiles(id), assessment_id uuid REFERENCES public.assessments(id), assessment_value numeric DEFAULT 0, rate_percent numeric DEFAULT 60, amount numeric DEFAULT 0, notes text, status text DEFAULT 'pending' CHECK (status = ANY (ARRAY['pending','paid'])), paid_at timestamptz, created_by uuid REFERENCES public.profiles(id), created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS public.email_notifications (id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, to_email text NOT NULL, subject text NOT NULL, body text NOT NULL, notification_type text DEFAULT 'general', related_id uuid, status text DEFAULT 'pending' CHECK (status = ANY (ARRAY['pending','sent','failed','cancelled'])), from_name text, from_email text, error_message text, attempts integer DEFAULT 0, sent_at timestamptz, created_at timestamptz DEFAULT now());
@@ -1429,10 +1446,6 @@ SELECT public._pg_default('public.settings', 'meetings_enabled', $pg193$ALTER TA
 SELECT public._pg_default('public.settings', 'contacts_enabled', $pg194$ALTER TABLE public.settings ALTER COLUMN contacts_enabled    SET DEFAULT false;$pg194$);
 SELECT public._pg_default('public.settings', 'contractors_enabled', $pg195$ALTER TABLE public.settings ALTER COLUMN contractors_enabled SET DEFAULT false;$pg195$);
 SELECT public._pg_default('public.settings', 'scanning_enabled', $pg196$ALTER TABLE public.settings ALTER COLUMN scanning_enabled    SET DEFAULT false;$pg196$);
--- 1888: the blog's switch and its prompt, gone with the blog (see where the
--- table of posts was made).
-DO $pg198$BEGIN IF public._pg_has_cols('public.settings', ARRAY['blog_enabled']) THEN EXECUTE $pg197$ALTER TABLE public.settings DROP COLUMN IF EXISTS blog_enabled;$pg197$; END IF; END$pg198$;
-DO $pg200$BEGIN IF public._pg_has_cols('public.settings', ARRAY['blog_ai_prompt']) THEN EXECUTE $pg199$ALTER TABLE public.settings DROP COLUMN IF EXISTS blog_ai_prompt;$pg199$; END IF; END$pg200$;
 -- 1799: [stated] Arian: "why is the sales calendar enabled on a new account
 -- that is beta and it should be off". It was flagged beta after the list above
 -- was written and never joined it. Same two halves as the rest: `false` in the
@@ -1473,36 +1486,7 @@ SELECT public._pg_constraint('public.assessments', 'assessments_qa_status_check'
   ADD CONSTRAINT assessments_qa_status_check
   CHECK (qa_status = ANY (ARRAY['not_submitted','pending','in_review','revision','approved']));$pg234$);
 SELECT public._pg_default('public.assessments', 'qa_status', $pg235$ALTER TABLE public.assessments ALTER COLUMN qa_status SET DEFAULT 'not_submitted';$pg235$);
--- 1457: THIS RUNS ONLY ON THE UPGRADE, NOT ON EVERY RE-RUN.
---
--- [stated] Arian: "i remember i submitted something to qa yesterday, but today
--- logging in, the submit button was there again and i had to submit it again."
---
--- His memory was right and this line was the cause. `byo-setup.sql` IS RE-RUN
--- BY DESIGN - it is how every schema change reaches a tenant - and an
--- unguarded UPDATE in it is not a migration, it is a job that fires on every
--- deploy. `qa_status = 'pending'` means SUBMITTED TO QA, so every re-run
--- un-submitted every report that was waiting for review, silently, and put the
--- Submit button back.
---
--- It was correct exactly once: on the run that introduced 'not_submitted'
--- (2025090601), when every 'pending' really was the old default rather than a
--- decision. The version stamp is written at the END of this file, so the value
--- read here is still the one from BEFORE this run.
-DO $qa_draft_once$
-BEGIN
-  -- NESTED, not `AND`. PL/pgSQL plans an IF expression as one query, so a
-  -- single condition mentioning the version table fails on a FRESH database
-  -- where that table is created further down this file. Two statements are
-  -- planned separately, and the inner one is never reached when there is no
-  -- table - which is also the right answer there, since a fresh database has
-  -- no assessments to migrate.
-  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-    IF COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025090601 THEN
-      UPDATE public.assessments SET qa_status = 'not_submitted' WHERE qa_status = 'pending';
-    END IF;
-  END IF;
-END $qa_draft_once$;
+-- 2297: taken out, 1457's qa_status change (setups before 2025090601); every database is past it.
 
 -- 1777 (2025092601): EVERY TIME A REPORT HAS GONE TO THE CLIENT.
 --
@@ -1609,19 +1593,7 @@ SELECT public._pg_index($pg266$CREATE INDEX IF NOT EXISTS user_sessions_profile_
 SELECT public._pg_index($pg267$CREATE UNIQUE INDEX IF NOT EXISTS user_sessions_auth_session_idx ON public.user_sessions(auth_session_id);$pg267$);
 SELECT public._pg_index($pg268$CREATE INDEX IF NOT EXISTS user_sessions_last_active_idx ON public.user_sessions(last_active_at);$pg268$);
 DO $pg270$BEGIN IF NOT public._pg_rel_is('public.user_sessions', 'rls') THEN EXECUTE $pg269$ALTER TABLE public.user_sessions ENABLE ROW LEVEL SECURITY;$pg269$; END IF; END$pg270$;
--- Backfill meet_calendar_enabled from older columns if they exist, then drop them.
--- Pentest calendar is always on (essential for tester assignment workflow) so any
--- older pentest_calendar_enabled or single calendar_enabled column is dropped.
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'settings' AND column_name = 'pentest_calendar_enabled') THEN
-    ALTER TABLE public.settings DROP COLUMN pentest_calendar_enabled;
-  END IF;
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'settings' AND column_name = 'calendar_enabled') THEN
-    UPDATE public.settings SET meet_calendar_enabled = calendar_enabled WHERE id IS NOT NULL;
-    ALTER TABLE public.settings DROP COLUMN calendar_enabled;
-  END IF;
-END $$;
+-- 2297: taken out, the older calendar columns' move to meet_calendar_enabled; every database is past it.
 DO $pg272$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['auth_user_id']) THEN EXECUTE $pg271$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS auth_user_id uuid;$pg271$; END IF; END$pg272$;
 DO $pg274$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['totp_attempts']) THEN EXECUTE $pg273$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS totp_attempts integer DEFAULT 0;$pg273$; END IF; END$pg274$;
 DO $pg276$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['totp_locked_until']) THEN EXECUTE $pg275$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS totp_locked_until timestamptz;$pg275$; END IF; END$pg276$;
@@ -1678,6 +1650,49 @@ SELECT public._pg_index($pg309$CREATE INDEX IF NOT EXISTS assessments_contractor
 DO $pg311$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['dashboard_quick_actions']) THEN EXECUTE $pg310$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS dashboard_quick_actions jsonb;$pg310$; END IF; END$pg311$;
 SELECT public._pg_constraint('public.profiles', 'profiles_dashboard_quick_actions_check', $pg314$ALTER TABLE public.profiles ADD CONSTRAINT profiles_dashboard_quick_actions_check
   CHECK (dashboard_quick_actions IS NULL OR (jsonb_typeof(dashboard_quick_actions) = 'object' AND octet_length(dashboard_quick_actions::text) <= 16384));$pg314$);
+-- 2267: THE NOTES AND HELPER BUTTONS IN THE HEADER, EACH PERSON'S. [stated] Arian, 13 December 2026: "Actually I
+-- want it to be possible the ai/ notes button to be one button for both by default and you can set which icon
+-- shortcuts there are also none and just command shortcuts it should be customisable as well"; asked, "Any of Both,
+-- Notes, Helper, or none (Recommended)", kept "With their account (Recommended)". Which of the three are in the header
+-- (both, notes, helper); NULL the default, an empty list none (their shortcuts alone). (2271: [stated] Arian, 13
+-- December 2026, "actually by default all three notes, ai and both. both to have the one icon by default set": the
+-- default is all three, no longer one for both alone.) A person
+-- writes their own (save_own_profile), read with the row's other columns.
+DO $pg2267a$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['panel_buttons']) THEN EXECUTE $pg2267b$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS panel_buttons jsonb;$pg2267b$; END IF; END$pg2267a$;
+SELECT public._pg_constraint('public.profiles', 'profiles_panel_buttons_check', $pg2267c$ALTER TABLE public.profiles ADD CONSTRAINT profiles_panel_buttons_check
+  CHECK (panel_buttons IS NULL OR (jsonb_typeof(panel_buttons) = 'array' AND jsonb_array_length(panel_buttons) <= 3 AND panel_buttons <@ '["both", "notes", "helper"]'::jsonb));$pg2267c$);
+-- 2269: AND THE FIRM'S, UNTIL EACH PERSON CHOOSES. [stated] Arian, 13 December 2026: "the default can be set in admin
+-- settings as well". The same three, an administrator's (Settings, AI), for the firm's people and external testers
+-- whose own is NULL; NULL here the portal's own (2271: all three). Read with the other settings by the signed-in
+-- roles (the grant of every column that is not a secret); a client's settings do not carry it.
+DO $pg2269a$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['panel_buttons']) THEN EXECUTE $pg2269b$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS panel_buttons jsonb;$pg2269b$; END IF; END$pg2269a$;
+SELECT public._pg_constraint('public.settings', 'settings_panel_buttons_check', $pg2269c$ALTER TABLE public.settings ADD CONSTRAINT settings_panel_buttons_check
+  CHECK (panel_buttons IS NULL OR (jsonb_typeof(panel_buttons) = 'array' AND jsonb_array_length(panel_buttons) <= 3 AND panel_buttons <@ '["both", "notes", "helper"]'::jsonb));$pg2269c$);
+-- 2271: AND THEIR ICONS. [stated] Arian, 13 December 2026: "have a seperate icon for both, this can also be customisable
+-- and icon for notes cusomisable"; asked, of Both: "and both icon can be also what it is now both seperately but one
+-- icon to cover both should be possible as well but by defualt its own icon". The icon of Notes' button and of Both's,
+-- each the portal's own drawn icons by name (Both's also "two": the notes' and the helper's side by side, as it was)
+-- or a square picture the portal made in the browser (a PNG, 128 pixels a side, as the helper's): the firm's
+-- (settings.panel_icons, an administrator's) for everyone, each person's own over it (profiles.panel_icons), through
+-- rpc_panel_icon_save; NULL or a name left out, the next one's (Notes: its note; Both: its own).
+CREATE OR REPLACE FUNCTION public._panel_icon_ok(p_which text, p text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $pnlicok$
+  SELECT p IS NULL OR p ~ '^(note|notebook|pen|clipboard|bookmark|pin|both|split|buddy|bot|chip|chat|wand|bolt|compass|shield|star|orbit|bulb|target|smile)$'
+      OR (p_which = 'both' AND p = 'two')
+      OR (char_length(p) <= 120000 AND p ~ '^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$')
+$pnlicok$;
+GRANT EXECUTE ON FUNCTION public._panel_icon_ok(text, text) TO authenticated, service_role;
+CREATE OR REPLACE FUNCTION public._panel_icons_ok(j jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $pnlicsok$
+  SELECT j IS NULL OR (jsonb_typeof(j) = 'object' AND (j - ARRAY['notes', 'both']) = '{}'::jsonb
+    AND (NOT (j ? 'notes') OR (jsonb_typeof(j -> 'notes') = 'string' AND public._panel_icon_ok('notes', j ->> 'notes')))
+    AND (NOT (j ? 'both') OR (jsonb_typeof(j -> 'both') = 'string' AND public._panel_icon_ok('both', j ->> 'both'))))
+$pnlicsok$;
+GRANT EXECUTE ON FUNCTION public._panel_icons_ok(jsonb) TO authenticated, service_role;
+DO $pg2271a$BEGIN IF NOT public._pg_has_cols('public.profiles', ARRAY['panel_icons']) THEN EXECUTE $pg2271b$ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS panel_icons jsonb;$pg2271b$; END IF; END$pg2271a$;
+SELECT public._pg_constraint('public.profiles', 'profiles_panel_icons_check', $pg2271c$ALTER TABLE public.profiles ADD CONSTRAINT profiles_panel_icons_check CHECK (public._panel_icons_ok(panel_icons));$pg2271c$);
+DO $pg2271d$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['panel_icons']) THEN EXECUTE $pg2271e$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS panel_icons jsonb;$pg2271e$; END IF; END$pg2271d$;
+SELECT public._pg_constraint('public.settings', 'settings_panel_icons_check', $pg2271f$ALTER TABLE public.settings ADD CONSTRAINT settings_panel_icons_check CHECK (public._panel_icons_ok(panel_icons));$pg2271f$);
 -- 2212: AN OFFICIAL RETEST'S OWN QA ROUND. [stated] Arian, 4 December 2026:
 -- "there should be a way to also put a retest in qa as well fully"; asked, an
 -- official retest (one with a retest summary, retested after the report has
@@ -2244,7 +2259,6 @@ SELECT public._pg_policy('public.settings', 'settings_anon_read', $pg408$CREATE 
 -- scoped the download by assessment — so this was a metadata leak rather than
 -- a way to fetch somebody else's report, but the two layers now say the same
 -- thing. The assessment test is the same subquery the comments policy uses.
-
 
 
 -- FEEDBACK
@@ -3141,8 +3155,10 @@ SELECT public._pg_policy('storage.objects', 'assessment_files_auth_delete', $pg4
     OR (public.current_user_role() = 'standard' AND public.can_access_assessment_file(name)
       AND public._finding_picture_unused(name))));$pg418$, true);
 
-SELECT public._pg_policy('storage.objects', 'storage_admin_migration_insert', $pg419$CREATE POLICY storage_admin_migration_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK ((SELECT public._files_mfa_fresh()) AND EXISTS (SELECT 1 FROM public.profiles WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true));$pg419$, true);
-SELECT public._pg_policy('storage.objects', 'storage_admin_migration_select', $pg420$CREATE POLICY storage_admin_migration_select ON storage.objects FOR SELECT TO authenticated USING ((SELECT public._files_mfa_fresh()) AND EXISTS (SELECT 1 FROM public.profiles WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true));$pg420$, true);
+-- 2303: never into a person's own files for the helper (ai-files), which are theirs alone, as their notes are; a
+-- database's move carries the engagements' files, the avatars and the templates, not these.
+SELECT public._pg_policy('storage.objects', 'storage_admin_migration_insert', $pg419$CREATE POLICY storage_admin_migration_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id <> 'ai-files' AND (SELECT public._files_mfa_fresh()) AND EXISTS (SELECT 1 FROM public.profiles WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true));$pg419$, true);
+SELECT public._pg_policy('storage.objects', 'storage_admin_migration_select', $pg420$CREATE POLICY storage_admin_migration_select ON storage.objects FOR SELECT TO authenticated USING (bucket_id <> 'ai-files' AND (SELECT public._files_mfa_fresh()) AND EXISTS (SELECT 1 FROM public.profiles WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true));$pg420$, true);
 
 -- ════════════════════════════════════════════════════════════════
 -- REALTIME
@@ -3158,9 +3174,7 @@ END $rt$;
 -- HELPER FUNCTIONS
 -- ════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE FUNCTION public._get_cred_key() RETURNS text AS $$
-  SELECT key_value FROM public._encryption_keys WHERE key_name = 'credentials';
-$$ LANGUAGE sql SECURITY DEFINER;
+-- 2297: (public._get_cred_key(), defined again below)
 
 CREATE OR REPLACE FUNCTION public._validate_cron_secret(p_secret text) RETURNS boolean AS $$
 DECLARE v_stored text;
@@ -3171,10 +3185,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp;
 
--- Drop the old single-argument signature first: adding a defaulted parameter
--- creates an OVERLOAD rather than replacing, which would make every existing
--- one-argument call ambiguous.
-DROP FUNCTION IF EXISTS public._validate_provision_secret(text);
 CREATE OR REPLACE FUNCTION public._validate_provision_secret(p_secret text, p_op text DEFAULT NULL) RETURNS boolean AS $$
 DECLARE v_stored text; v_hashed text; v_ok boolean;
 BEGIN
@@ -3219,47 +3229,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp;
 
--- rpc_get_provision_secret has been removed to prevent anon exfiltration of the secret.
--- BYO tenants pay for isolation: the secret must not be retrievable from BYO at rest.
--- Master learns the secret once from rpc_bulk_clean's return value and stores it.
--- If master loses its copy, the tenant must re-run rpc_bulk_clean (which wipes BYO data).
-DROP FUNCTION IF EXISTS public.rpc_get_provision_secret();
-
 
 -- ════════════════════════════════════════════════════════════════
 -- LOGIN CODE RPCs
 -- ════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE FUNCTION public.rpc_login_code_create(p_email text, p_code text, p_expires_at timestamptz, p_secret text DEFAULT NULL) RETURNS boolean AS $$
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_login_code_create') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  INSERT INTO public.login_codes (email, code, expires_at) VALUES (lower(p_email), p_code, p_expires_at); RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_login_code_verify(p_email text, p_code text, p_secret text DEFAULT NULL) RETURNS jsonb AS $$
-DECLARE v_id uuid;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_login_code_verify') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  UPDATE public.login_codes SET used = true WHERE id = (SELECT id FROM public.login_codes WHERE email = lower(p_email) AND code = p_code AND used = false AND expires_at >= now() ORDER BY created_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id INTO v_id;
-  IF v_id IS NULL THEN RETURN jsonb_build_object('found', false); END IF;
-  RETURN jsonb_build_object('found', true, 'id', v_id);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_login_code_invalidate(p_email text, p_secret text DEFAULT NULL) RETURNS boolean AS $$
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  UPDATE public.login_codes SET used = true WHERE email = lower(p_email) AND used = false; RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_login_code_count_recent(p_email text, p_since timestamptz, p_secret text DEFAULT NULL) RETURNS integer AS $$
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  RETURN (SELECT count(*) FROM public.login_codes WHERE email = lower(p_email) AND created_at >= p_since)::integer;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- These four GRANTs are wrapped in DO blocks because re-runs of the script
 -- against a database that has already applied later patches (which DROP
@@ -3284,54 +3258,6 @@ EXCEPTION WHEN undefined_function THEN NULL; END $g$;
 -- AUTH + BRIDGE RPCs
 -- ════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE FUNCTION public.rpc_bootstrap_admin(p_email text, p_name text) RETURNS jsonb AS $$
-DECLARE v_count integer; v_uid uuid;
-BEGIN
-  SELECT count(*) INTO v_count FROM public.profiles;
-  IF v_count > 0 THEN RETURN jsonb_build_object('error','Bootstrap not available - users already exist'); END IF;
-  v_uid := gen_random_uuid();
-  INSERT INTO auth.users (id,instance_id,email,encrypted_password,email_confirmed_at,aud,role,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,confirmation_token,email_change,email_change_token_new,recovery_token,phone_change,phone_change_token,reauthentication_token,is_sso_user,is_anonymous) VALUES (v_uid,'00000000-0000-0000-0000-000000000000',p_email,extensions.crypt(gen_random_uuid()::text,extensions.gen_salt('bf')),now(),'authenticated','authenticated',jsonb_build_object('provider','email','providers',ARRAY['email']),jsonb_build_object('name',p_name),now(),now(),encode(extensions.gen_random_bytes(32),'hex'),'','','','','','',false,false);
-  INSERT INTO auth.identities (id,user_id,provider_id,identity_data,provider,last_sign_in_at,created_at,updated_at) VALUES (gen_random_uuid(),v_uid,p_email,jsonb_build_object('sub',v_uid::text,'email',p_email,'email_verified',true),'email',now(),now(),now());
-  INSERT INTO public.profiles (id,auth_user_id,email,name,role) VALUES (v_uid,v_uid,p_email,p_name,'admin');
-  RETURN jsonb_build_object('success',true,'user_id',v_uid,'message','Admin account created');
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-DROP FUNCTION IF EXISTS public.rpc_set_bridge_password(text, text);
-DROP FUNCTION IF EXISTS public.rpc_set_bridge_password(text, text, text);
-CREATE OR REPLACE FUNCTION public.rpc_set_bridge_password(p_email text, p_password text, p_secret text DEFAULT NULL) RETURNS boolean AS $$
-DECLARE v_uid uuid; v_profile_id uuid; v_auth_id uuid; v_enc text;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_set_bridge_password') THEN RAISE EXCEPTION 'Invalid provision secret'; END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  v_enc := extensions.crypt(p_password, extensions.gen_salt('bf'));
-  SELECT id INTO v_auth_id FROM auth.users WHERE email = lower(p_email);
-  IF v_auth_id IS NOT NULL THEN
-    UPDATE auth.users SET encrypted_password = v_enc, email_confirmed_at = COALESCE(email_confirmed_at, now()), updated_at = now() WHERE id = v_auth_id;
-    SELECT id INTO v_profile_id FROM public.profiles WHERE lower(email) = lower(p_email) LIMIT 1;
-    IF v_profile_id IS NOT NULL THEN
-      -- Profile exists - just ensure auth_user_id points to the correct auth user
-      UPDATE public.profiles SET auth_user_id = v_auth_id, active = true WHERE id = v_profile_id AND (auth_user_id IS NULL OR auth_user_id != v_auth_id);
-    ELSE
-      -- No profile - create one
-      INSERT INTO public.profiles (id,auth_user_id,email,name,role,active) VALUES (v_auth_id,v_auth_id,lower(p_email),split_part(lower(p_email),'@',1),'admin',true) ON CONFLICT (id) DO UPDATE SET email=lower(p_email),auth_user_id=v_auth_id,active=true;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM auth.identities WHERE user_id::text = v_auth_id::text AND provider = 'email') THEN
-      INSERT INTO auth.identities (id,user_id,provider_id,identity_data,provider,last_sign_in_at,created_at,updated_at) VALUES (gen_random_uuid(),v_auth_id,lower(p_email),jsonb_build_object('sub',v_auth_id::text,'email',lower(p_email),'email_verified',true),'email',now(),now(),now());
-    END IF;
-    RETURN true;
-  END IF;
-  SELECT id INTO v_profile_id FROM public.profiles WHERE lower(email) = lower(p_email) LIMIT 1;
-  v_uid := COALESCE(v_profile_id, gen_random_uuid());
-  INSERT INTO auth.users (id,instance_id,email,encrypted_password,email_confirmed_at,aud,role,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,confirmation_token,email_change,email_change_token_new,recovery_token,phone_change,phone_change_token,reauthentication_token,is_sso_user,is_anonymous) VALUES (v_uid,'00000000-0000-0000-0000-000000000000',lower(p_email),v_enc,now(),'authenticated','authenticated',jsonb_build_object('provider','email','providers',ARRAY['email']),jsonb_build_object('email',lower(p_email)),now(),now(),encode(extensions.gen_random_bytes(32),'hex'),'','','','','','',false,false);
-  INSERT INTO auth.identities (id,user_id,provider_id,identity_data,provider,last_sign_in_at,created_at,updated_at) VALUES (gen_random_uuid(),v_uid,lower(p_email),jsonb_build_object('sub',v_uid::text,'email',lower(p_email),'email_verified',true),'email',now(),now(),now());
-  IF v_profile_id IS NULL THEN INSERT INTO public.profiles (id,auth_user_id,email,name,role,active) VALUES (v_uid,v_uid,lower(p_email),split_part(lower(p_email),'@',1),'admin',true);
-  ELSE UPDATE public.profiles SET auth_user_id = v_uid WHERE id = v_profile_id AND (auth_user_id IS NULL OR auth_user_id != v_uid); END IF;
-  RETURN true;
-EXCEPTION WHEN unique_violation THEN
-  UPDATE auth.users SET encrypted_password=v_enc,email_confirmed_at=COALESCE(email_confirmed_at,now()),updated_at=now() WHERE email=lower(p_email); RETURN FOUND;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ════════════════════════════════════════════════════════════════
 -- USER MANAGEMENT RPCs
@@ -3489,20 +3415,6 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.rpc_cleanup_orphan_auth(p_email text) RETURNS jsonb AS $$
-DECLARE v_auth_id uuid; v_profile_exists boolean;
-BEGIN
-  IF p_email IS NULL OR p_email = '' THEN RETURN jsonb_build_object('error', 'Email required'); END IF;
-  SELECT EXISTS(SELECT 1 FROM public.profiles WHERE lower(email) = lower(p_email)) INTO v_profile_exists;
-  IF v_profile_exists THEN RETURN jsonb_build_object('skipped', true, 'reason', 'Profile still exists'); END IF;
-  SELECT id INTO v_auth_id FROM auth.users WHERE email = lower(p_email);
-  IF v_auth_id IS NULL THEN RETURN jsonb_build_object('skipped', true, 'reason', 'No auth user found'); END IF;
-  DELETE FROM auth.identities WHERE user_id = v_auth_id; DELETE FROM auth.sessions WHERE user_id = v_auth_id;
-  DELETE FROM auth.refresh_tokens WHERE user_id = v_auth_id; DELETE FROM auth.mfa_factors WHERE user_id = v_auth_id;
-  DELETE FROM auth.users WHERE id = v_auth_id;
-  RETURN jsonb_build_object('success', true, 'deleted_user_id', v_auth_id);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ════════════════════════════════════════════════════════════════
 -- CLIENT / PROPOSAL RPCs
@@ -3557,7 +3469,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp;
 
-DROP FUNCTION IF EXISTS public.rpc_sign_proposal(uuid, text, text);
 -- 1839: signed with the second factor fresh (as reading the proposal needs);
 -- only a proposal waiting for a signature (the firm's own people may sign a
 -- draft on the client's behalf), and one signed already is said, not signed
@@ -3838,7 +3749,6 @@ BEGIN
 END $credclean$;
 REVOKE ALL ON FUNCTION public._cred_clean(jsonb) FROM PUBLIC, anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.rpc_credentials_read(uuid);
 CREATE OR REPLACE FUNCTION public.rpc_credentials_read(p_assessment_id uuid, p_cred_index integer DEFAULT NULL, p_file_index integer DEFAULT NULL) RETURNS jsonb AS $$
 DECLARE v_role text; v_ass record; v_key text; v_dec text; v_list jsonb; v_f jsonb;
 BEGIN
@@ -4175,53 +4085,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_credentials_elsewhere(uuid, text) TO authen
 -- SETTINGS + PROFILE LOOKUP RPCs
 -- ════════════════════════════════════════════════════════════════
 
-CREATE OR REPLACE FUNCTION public.rpc_get_smtp_config(p_secret text DEFAULT NULL) RETURNS jsonb AS $$
-DECLARE v_s RECORD;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_get_smtp_config') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT smtp_host, smtp_port, smtp_user, smtp_pass, smtp_pass_enc, smtp_from_name, smtp_from_email, company_name, email_enabled, email_templates, accent_color, company_email, smtp_oauth_provider, smtp_oauth_user, smtp_oauth_refresh, smtp_oauth_refresh_enc INTO v_s FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
-  IF NOT FOUND THEN RETURN '{}'::jsonb; END IF;
-  -- The encryption trigger moves smtp_pass into smtp_pass_enc and blanks the
-  -- plaintext, so fall back to decrypting the ciphertext. Without this the
-  -- verify-read returns a NULL password and every SMTP save looks like it failed.
-  RETURN jsonb_build_object('smtp_host', v_s.smtp_host, 'smtp_port', v_s.smtp_port, 'smtp_user', v_s.smtp_user, 'smtp_pass', COALESCE(NULLIF(v_s.smtp_pass, ''), public._settings_decrypt(v_s.smtp_pass_enc)), 'smtp_from_name', v_s.smtp_from_name, 'smtp_from_email', v_s.smtp_from_email, 'company_name', v_s.company_name, 'email_enabled', v_s.email_enabled, 'email_templates', v_s.email_templates, 'accent_color', v_s.accent_color, 'company_email', v_s.company_email, 'smtp_oauth_provider', v_s.smtp_oauth_provider, 'smtp_oauth_user', v_s.smtp_oauth_user, 'smtp_oauth_refresh', COALESCE(NULLIF(v_s.smtp_oauth_refresh, ''), public._settings_decrypt(v_s.smtp_oauth_refresh_enc)), 'password_login_enabled', COALESCE(v_s.password_login_enabled, false));
-END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_update_settings(p_data jsonb, p_secret text DEFAULT NULL) RETURNS boolean AS $$
-DECLARE v_key text; v_sql text := 'UPDATE public.settings SET ';
-  v_allowed text[] := ARRAY['company_name','company_email','company_phone','company_address','company_number','company_ending','company_website','accent_color','theme_mode','logo_url','logo_url_light','pdf_logo_variant','email_logo_variant','password_login_enabled','font_display','font_body','font_mono','pdf_font_body','pdf_font_heading','email_font','favicon_data','portal_title','login_title','login_subtitle','login_support_email','login_button_text','login_custom_text','login_show_logo','login_show_company_name','login_show_title','testing_calendar_enabled','sso_google_enabled','sso_microsoft_enabled','sso_google_client_id','sso_ms_client_id','sso_ms_tenant','sso_google_client_secret','sso_ms_client_secret','smtp_host','smtp_port','smtp_user','smtp_pass','smtp_oauth_provider','smtp_oauth_user','smtp_oauth_refresh','smtp_from_name','smtp_from_email','email_enabled','severity_colors','severity_style','notification_color','toast_success_color','google_api_key','currency_code','currency_symbol','day_rate','vat_rate','vat_number','assessment_types','session_timeout_minutes','theme_dark','theme_light','stripe_enabled','stripe_publishable_key','stripe_secret_key','stripe_webhook_secret','stripe_success_url','ai_provider','ai_api_key','meeting_integration','contact_integration','updated_at','pdf_templates','ai_custom_url','ai_custom_model','ai_custom_format','ai_custom_headers','ai_custom_max_tokens','ai_ollama_num_ctx','logo_data','color_bg','color_border','color_card','color_muted','color_primary','color_secondary','color_text','color_hover','teams_tenant_id','teams_client_id','teams_client_secret','teams_user_email','email_templates','loa_signatory_name','loa_signatory_title','loa_signature_data','session_timeout_action','session_signout_minutes','session_refresh_buffer_minutes','show_tester_teams','show_tester_slack','google_review_url','feedback_mode','loa_visibility','sig_name','sig_title','sig_email','sig_phone','sig_teams','sig_slack','sig_html','email_signature_enabled','notify_test_started','notify_test_ended','notify_critical_finding','notify_proposal_sent','notify_invoice_sent','notify_tester_assigned','notify_credentials_submitted','notify_comment_reply','notify_report_delivered','notify_new_sign_in','notify_new_device_sign_in','notify_mfa_changed','notify_role_changed','notify_user_created','notify_session_revoked','exec_summary_prompt','finding_desc_prompt','finding_rem_prompt','retest_summary_prompt','proposals_enabled','invoices_enabled','feedback_enabled','meet_calendar_enabled','meetings_enabled','contacts_enabled','dashboard_enabled','qa_enabled','assessments_enabled','library_enabled','dashboard_layouts','proposal_multi_year_enabled','proposal_subscription_enabled','proposal_custom_titles','auto_start_enabled','auto_start_time','auto_complete_enabled','auto_complete_time','automation_timezone','automation_workdays_only','auto_credentials_enabled','auto_credentials_time','auto_credentials_days','self_scan_default_hour','mail_outbox_enabled','mail_outbox_started_at','invoice_automation','invoice_auto_send_days','filename_templates','standard_field_prompts','summary_fields','summary_sections','plan_max_users','plan_max_clients','notes_prompt','caveats_prompt','date_format',
-    -- 1547: the Reply-To typed on the dashboard's mail screen. The route has
-    -- sent it since 1410 and this list silently dropped it, so "Replies go to"
-    -- never persisted and quietly fell back to the company address.
-    'notify_reply_to_email'];
-  v_first boolean := true;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_update_settings') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  FOR v_key IN SELECT jsonb_object_keys(p_data) LOOP
-    IF v_key = ANY(v_allowed) THEN IF NOT v_first THEN v_sql := v_sql || ', '; END IF; v_sql := v_sql || quote_ident(v_key) || ' = ' || quote_literal(p_data->>v_key); v_first := false; END IF;
-  END LOOP;
-  IF v_first THEN RETURN false; END IF;
-  v_sql := v_sql || ' WHERE id = (SELECT id FROM public.settings LIMIT 1)'; EXECUTE v_sql; RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_profile_lookup(p_email text, p_secret text DEFAULT NULL) RETURNS jsonb AS $$
-DECLARE v_row RECORD;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT id, name, role, active, email INTO v_row FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true LIMIT 1;
-  IF NOT FOUND THEN RETURN jsonb_build_object('found', false); END IF;
-  RETURN jsonb_build_object('found', true, 'id', v_row.id, 'name', v_row.name, 'email', v_row.email);
-END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.rpc_get_admin_email(p_secret text DEFAULT NULL) RETURNS text AS $$
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  RETURN (SELECT email FROM public.profiles WHERE role = 'admin' AND active = true LIMIT 1);
-END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
 
 -- ════════════════════════════════════════════════════════════════
 -- MFA RPCs
@@ -4251,7 +4114,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_ca
 -- ────────────────────────────────────────────────────────────────
 -- 2006: and which notice it is, with its values (p_template, p_data), all
 -- Pental's servers send it from where the firm has no mailbox of its own.
-DROP FUNCTION IF EXISTS public._queue_security_notif(text, text, text, uuid, text, text);
 CREATE OR REPLACE FUNCTION public._queue_security_notif(
   p_toggle_key text, p_subject text, p_body text,
   p_profile_id uuid,
@@ -4301,46 +4163,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_ca
 -- it (all SECURITY DEFINER, so they run as its owner) need it.
 REVOKE ALL ON FUNCTION public._queue_security_notif(text, text, text, uuid, text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.rpc_save_totp_secret(p_email text, p_totp_secret text, p_secret text) RETURNS boolean AS $$
-DECLARE v_role text; v_caller_email text; v_was_set boolean; v_target_id uuid;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_save_totp_secret') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT role, email INTO v_role, v_caller_email FROM public.profiles WHERE auth_user_id = auth.uid() AND active = true;
-  IF lower(p_email) != lower(v_caller_email) AND v_role NOT IN ('admin', 'senior') THEN RAISE EXCEPTION 'Can only save own MFA secret'; END IF;
-  SELECT id, (totp_secret IS NOT NULL AND totp_secret != '')
-    INTO v_target_id, v_was_set
-    FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true;
-  -- Enrolling for the FIRST time is open: there is no authenticator to prove yet.
-  -- REPLACING an existing authenticator, or setting one for another user, requires
-  -- the caller to have already passed MFA in this session. This is what stops a
-  -- session alone from being enough: anyone holding only a session (including
-  -- Pental's back end, which sends the login email) cannot swap in an authenticator
-  -- it controls, so it can never satisfy mfa_is_fresh() and every data-access
-  -- policy keeps failing closed. A real user replacing a lost device goes through
-  -- an admin reset, which requires a signed-in admin.
-  IF (v_was_set OR lower(p_email) != lower(v_caller_email)) AND NOT public.mfa_is_fresh() THEN
-    RAISE EXCEPTION 'Current MFA verification required to change an authenticator';
-  END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  UPDATE public.profiles SET totp_secret = p_totp_secret WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM set_config('pental.bypass_protect', 'false', true);
-  -- Notify on any change: initial setup, reset, or re-enrollment
-  PERFORM public._queue_security_notif(
-    'notify_mfa_changed',
-    CASE WHEN v_was_set THEN 'MFA authenticator updated' ELSE 'MFA authenticator enabled' END,
-    format(
-      '<p>The authenticator app for <strong>%s</strong> has been %s.</p>'
-      '<p>If this was not you, revoke active sessions in your portal Security settings and contact your administrator.</p>',
-      public._html_esc(lower(p_email)), CASE WHEN v_was_set THEN 'updated' ELSE 'enabled' END
-    ),
-    v_target_id,
-    lower(p_email),
-    p_template => 'mfa_changed',   -- 2006
-    p_data => jsonb_build_object('vars', jsonb_build_object('email', lower(p_email), 'change', CASE WHEN v_was_set THEN 'updated' ELSE 'enabled' END))
-  );
-  RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+-- 2297: (public.rpc_save_totp_secret(text,text,text), defined again below)
 
 -- ────────────────────────────────────────────────────────────────
 -- Server-side TOTP verification (RFC 6238 / RFC 4226).
@@ -4427,50 +4250,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP FUNCTION IF EXISTS public.rpc_verify_totp(text, text);
 -- Verify a TOTP code against the stored secret for p_email.
 -- Performs the verification server-side: the secret never leaves the database.
 -- Atomically updates totp_attempts / totp_locked_until.
 -- Returns {success: true} or {error: "...", attempts_remaining?, locked_until?}.
-CREATE OR REPLACE FUNCTION public.rpc_verify_totp(p_email text, p_code text, p_secret text DEFAULT NULL) RETURNS jsonb AS $$
-DECLARE v_prof RECORD; v_ok boolean; v_new_attempts int; v_lock_until timestamptz;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, ''), 'rpc_verify_totp') THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT id, totp_secret, COALESCE(totp_attempts, 0) AS totp_attempts, totp_locked_until
-    INTO v_prof
-    FROM public.profiles
-    WHERE lower(email) = lower(p_email) AND active = true
-    FOR UPDATE;
-  IF NOT FOUND OR v_prof.totp_secret IS NULL OR v_prof.totp_secret = '' THEN
-    RETURN jsonb_build_object('error', 'MFA not configured');
-  END IF;
-  IF v_prof.totp_locked_until IS NOT NULL AND v_prof.totp_locked_until > now() THEN
-    RETURN jsonb_build_object('error', 'Account locked', 'locked_until', v_prof.totp_locked_until);
-  END IF;
-
-  v_ok := public._totp_check(v_prof.totp_secret, p_code);
-
-  IF v_ok THEN
-    -- Reset counter + lock on success.
-    UPDATE public.profiles
-      SET totp_attempts = 0, totp_locked_until = NULL
-      WHERE id = v_prof.id;
-    RETURN jsonb_build_object('success', true);
-  END IF;
-
-  -- Invalid code: bump the counter atomically. 5 strikes → 15-minute lock.
-  v_new_attempts := v_prof.totp_attempts + 1;
-  IF v_new_attempts >= 5 THEN
-    v_lock_until := now() + interval '15 minutes';
-    UPDATE public.profiles
-      SET totp_attempts = v_new_attempts, totp_locked_until = v_lock_until
-      WHERE id = v_prof.id;
-    RETURN jsonb_build_object('error', 'Account locked', 'locked_until', v_lock_until);
-  END IF;
-  UPDATE public.profiles SET totp_attempts = v_new_attempts WHERE id = v_prof.id;
-  RETURN jsonb_build_object('error', 'Invalid code', 'attempts_remaining', 5 - v_new_attempts);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+-- 2297: (public.rpc_verify_totp(text,text,text), defined again below)
 
 -- ════════════════════════════════════════════════════════════════
 -- SESSION MANAGEMENT RPCs
@@ -4480,112 +4264,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- rpc_session_register on login (passing session_id + IP + user-agent) and
 -- rpc_session_touch from its activity tracker (throttled to every 5 min).
 
-CREATE OR REPLACE FUNCTION public.rpc_session_register(
-  p_auth_session_id text, p_ip text DEFAULT NULL, p_user_agent text DEFAULT NULL,
-  p_device_label text DEFAULT NULL, p_expires_at timestamptz DEFAULT NULL
-) RETURNS jsonb AS $$
-DECLARE v_profile_id uuid; v_existing_id uuid; v_was_new boolean := false;
-        v_is_new_device boolean := false; v_ua_hash text;
-        v_prior_count integer := 0;
-BEGIN
-  IF p_auth_session_id IS NULL OR length(p_auth_session_id) < 8 THEN
-    RETURN jsonb_build_object('error', 'Invalid session id');
-  END IF;
-  SELECT id INTO v_profile_id FROM public.profiles
-    WHERE auth_user_id = auth.uid() AND active = true LIMIT 1;
-  IF v_profile_id IS NULL THEN RETURN jsonb_build_object('error', 'No active profile'); END IF;
-
-  SELECT id INTO v_existing_id FROM public.user_sessions
-    WHERE auth_session_id = p_auth_session_id LIMIT 1;
-
-  IF v_existing_id IS NULL THEN
-    -- Count how many prior session rows this profile has. If zero, suppress
-    -- the new-device notification - this is either a brand-new user or an
-    -- existing user's first registration after the feature deployed, and
-    -- either way should not trigger a "new device" alert.
-    SELECT COUNT(*) INTO v_prior_count FROM public.user_sessions WHERE profile_id = v_profile_id;
-
-    -- Determine if this is a new device: no prior non-revoked session for this
-    -- profile with matching (ip, user_agent prefix). user_agent is long so we
-    -- hash it for comparison stability.
-    v_ua_hash := encode(extensions.digest(COALESCE(p_user_agent, ''), 'sha256'), 'hex');
-    IF v_prior_count > 0 AND NOT EXISTS (
-      SELECT 1 FROM public.user_sessions
-      WHERE profile_id = v_profile_id
-        -- Deliberately NOT filtered on revoked_at. This asks "have we ever
-        -- seen this address and browser for this person", which is a question
-        -- about history, not about currently-live sessions. Signing out
-        -- revokes the row, so with that filter the same address and browser
-        -- stopped counting as known the moment someone logged out, and the
-        -- next sign-in was reported as a new device. That is why the alert
-        -- fired on every single login from one new address instead of once.
-        AND ip IS NOT DISTINCT FROM p_ip
-        AND encode(extensions.digest(COALESCE(user_agent, ''), 'sha256'), 'hex') = v_ua_hash
-    ) THEN
-      v_is_new_device := true;
-    END IF;
-
-    INSERT INTO public.user_sessions
-      (profile_id, auth_session_id, ip, user_agent, device_label, expires_at)
-      VALUES (v_profile_id, p_auth_session_id, p_ip, p_user_agent, p_device_label, p_expires_at)
-      RETURNING id INTO v_existing_id;
-    v_was_new := true;
-
-    -- Only send notifications if this is NOT the profile's very first session
-    -- (suppresses deploy-day flood and brand-new-user signup noise)
-    IF v_prior_count > 0 THEN
-    -- Notify: new device for a known user, or plain new sign-in if configured
-    IF v_is_new_device THEN
-      PERFORM public._queue_security_notif(
-        'notify_new_device_sign_in',
-        'New sign-in to your portal from an unrecognised device',
-        format(
-          '<p>A new sign-in to your portal was detected.</p>'
-          '<table style="border-collapse:collapse;margin:12px 0">'
-          '<tr><td style="padding:4px 12px;color:#666">Device</td><td style="padding:4px 12px"><strong>%s</strong></td></tr>'
-          '<tr><td style="padding:4px 12px;color:#666">IP address</td><td style="padding:4px 12px">%s</td></tr>'
-          '<tr><td style="padding:4px 12px;color:#666">When</td><td style="padding:4px 12px">%s</td></tr>'
-          '</table>'
-          '<p>If this was you, no action is needed. If you do not recognise this sign-in, open <strong>Settings &rarr; Security</strong> in your portal and revoke the session.</p>',
-          COALESCE(p_device_label, 'Unknown device'),
-          COALESCE(p_ip, 'unknown'),
-          to_char(now() AT TIME ZONE 'UTC', 'DD Mon YYYY HH24:MI UTC')
-        ),
-        v_profile_id,
-        (SELECT email FROM public.profiles WHERE id = v_profile_id)
-      );
-    ELSE
-      PERFORM public._queue_security_notif(
-        'notify_new_sign_in',
-        'New sign-in to your portal',
-        format(
-          '<p>A new sign-in to your portal was detected at %s from %s.</p>'
-          '<p>If this was not you, open Settings &rarr; Security and revoke the session.</p>',
-          to_char(now() AT TIME ZONE 'UTC', 'DD Mon YYYY HH24:MI UTC'),
-          COALESCE(p_ip, 'an unknown address')
-        ),
-        v_profile_id,
-        (SELECT email FROM public.profiles WHERE id = v_profile_id)
-      );
-    END IF;
-    END IF; -- end v_prior_count > 0 notification suppression
-  ELSE
-    UPDATE public.user_sessions
-      SET last_active_at = now(),
-          ip = COALESCE(p_ip, ip),
-          user_agent = COALESCE(p_user_agent, user_agent),
-          expires_at = COALESCE(p_expires_at, expires_at),
-          revoked_at = NULL, revoked_reason = NULL
-      WHERE id = v_existing_id;
-  END IF;
-
-  RETURN jsonb_build_object(
-    'session_id', v_existing_id,
-    'is_new', v_was_new,
-    'is_new_device', v_is_new_device
-  );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+-- 2297: (public.rpc_session_register(text,text,text,text,timestamptz), defined again below)
 
 CREATE OR REPLACE FUNCTION public.rpc_session_touch(p_auth_session_id text) RETURNS boolean AS $$
 DECLARE v_profile_id uuid;
@@ -4741,7 +4420,6 @@ SELECT public._pg_policy('public.user_sessions', 'user_sessions_select_own', $pg
 
 GRANT SELECT ON public.user_sessions TO authenticated;
 GRANT ALL ON public.user_sessions TO service_role;
-GRANT EXECUTE ON FUNCTION public.rpc_session_register(text, text, text, text, timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_session_touch(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_session_revoke(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_session_revoke_others(text) TO authenticated;
@@ -4770,7 +4448,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_ca
 -- names, and asks Stripe from this database's own side where it can
 -- (_card_payment_returned); Stripe's word (that answer, or its webhook,
 -- rpc_stripe_event) or the firm's team's Confirm marks it paid.
-DROP FUNCTION IF EXISTS public.rpc_mark_invoice_paid(uuid);
 CREATE OR REPLACE FUNCTION public.rpc_mark_invoice_paid(p_invoice_id uuid, p_session_id text DEFAULT NULL) RETURNS jsonb AS $$
 DECLARE v_out jsonb;
 BEGIN
@@ -4836,7 +4513,6 @@ $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_ca
 --
 -- Returns one row per requested name with {name, is_present}. Column is
 -- is_present rather than exists because EXISTS is a reserved keyword.
-DROP FUNCTION IF EXISTS public.rpc_functions_exist(text[]);
 CREATE OR REPLACE FUNCTION public.rpc_functions_exist(p_names text[])
   RETURNS TABLE(name text, is_present boolean)
   LANGUAGE sql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp STABLE
@@ -4852,91 +4528,6 @@ AS $$
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_functions_exist(text[]) TO anon, authenticated, service_role;
 
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean(text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean();
-CREATE OR REPLACE FUNCTION public.rpc_bulk_clean(p_secret text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_new_secret text;
-BEGIN
-  IF NOT public._validate_provision_secret_or_bootstrap(COALESCE(p_secret, '')) THEN RETURN jsonb_build_object('success', false, 'error', 'Invalid provision secret'); END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  DELETE FROM payment_events WHERE true; DELETE FROM qa_comments WHERE true; DELETE FROM assessment_files WHERE true; DELETE FROM assessment_comments WHERE true; DELETE FROM timeline_events WHERE true; DELETE FROM tickets WHERE true; DELETE FROM feedback WHERE true; DELETE FROM email_notifications WHERE true; DELETE FROM contractor_payments WHERE true; DELETE FROM meeting_attendees WHERE true; DELETE FROM meetings WHERE true; DELETE FROM kb_entries WHERE true; PERFORM set_config('pental.wiping', 'on', true); DELETE FROM invoices WHERE true; DELETE FROM proposals WHERE true; DELETE FROM findings WHERE true; DELETE FROM assessments WHERE true; DELETE FROM login_codes WHERE true;
-  DELETE FROM _internal_secrets WHERE key NOT IN ('PROVISION_SECRET', 'WEBAUTHN_VERIFY_URL', 'PENTAL_VERIFY_URL'); DELETE FROM _encryption_keys WHERE true; DELETE FROM _credentials_key WHERE true;
-  UPDATE profiles SET client_id = NULL WHERE client_id IS NOT NULL;
-  DELETE FROM auth.identities WHERE true; DELETE FROM auth.sessions WHERE true; DELETE FROM auth.refresh_tokens WHERE true; DELETE FROM auth.mfa_factors WHERE true; DELETE FROM auth.users WHERE true;
-  DELETE FROM clients WHERE true; DELETE FROM profiles WHERE true; DELETE FROM settings WHERE true;
-  DELETE FROM _internal_secrets WHERE key = 'PROVISION_SECRET';
-  -- Generate a fresh 64-char hex secret, return the plaintext to master so it can
-  -- be stored there exactly once, and persist only the SHA-256 hash locally.
-  v_new_secret := encode(extensions.gen_random_bytes(32), 'hex');
-  INSERT INTO _internal_secrets (key, value) VALUES ('PROVISION_SECRET', encode(extensions.digest(v_new_secret, 'sha256'), 'hex'));
-  INSERT INTO _internal_secrets (key, value) VALUES ('CRON_SECRET', encode(extensions.gen_random_bytes(32), 'hex')) ON CONFLICT (key) DO NOTHING;
-  RETURN jsonb_build_object('success', true, 'provision_secret', v_new_secret);
-END;
-$$;
-
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_import(p_table text, p_rows jsonb, p_secret text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE r jsonb; v_inserted integer := 0; v_errors integer := 0; v_last_err text := ''; v_cols text[]; v_col_types text[]; v_sql text; v_key text; v_vals text[]; v_col_list text; v_col_type text; v_idx int;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Invalid provision secret'); END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_rows IS NULL OR jsonb_typeof(p_rows) != 'array' OR jsonb_array_length(p_rows) = 0 THEN RETURN jsonb_build_object('success', true, 'inserted', 0, 'errors', 0); END IF;
-  -- Reject writes to internal / secret-bearing tables. These should never be
-  -- repopulated via bulk_import (which is for master→BYO transfer of tenant data).
-  -- Writing to _internal_secrets can lock Pental out of managing the tenant.
-  IF p_table IN ('_internal_secrets','_credentials_key','_encryption_keys') THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Table is reserved and cannot be imported');
-  END IF;
-  IF p_table = 'profiles_client_restore' THEN
-    FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP BEGIN UPDATE profiles SET client_id = (r->>'client_id')::uuid WHERE id = (r->>'id')::uuid; EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; v_last_err := SQLERRM; END; END LOOP;
-    RETURN jsonb_build_object('success', v_errors = 0, 'inserted', jsonb_array_length(p_rows) - v_errors, 'errors', v_errors, 'last_error', v_last_err);
-  END IF;
-  SELECT array_agg(column_name::text ORDER BY ordinal_position), array_agg(data_type::text ORDER BY ordinal_position) INTO v_cols, v_col_types FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table;
-  IF v_cols IS NULL THEN RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Table not found: ' || p_table); END IF;
-  FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
-    BEGIN v_vals := ARRAY[]::text[]; v_col_list := '';
-      FOR v_key IN SELECT * FROM jsonb_object_keys(r) LOOP
-        IF r->v_key IS NULL OR jsonb_typeof(r->v_key) = 'null' THEN CONTINUE; END IF;
-        v_idx := array_position(v_cols, v_key);
-        IF v_idx IS NOT NULL THEN
-          v_col_type := v_col_types[v_idx]; v_col_list := v_col_list || CASE WHEN v_col_list = '' THEN '' ELSE ',' END || quote_ident(v_key);
-          IF v_col_type = 'jsonb' OR v_col_type = 'json' THEN v_vals := v_vals || (quote_literal((r->v_key)::text) || '::jsonb');
-          ELSIF v_col_type = 'bytea' THEN v_vals := v_vals || (quote_literal(r->>v_key) || '::bytea');
-          ELSE v_vals := v_vals || quote_nullable(r ->> v_key); END IF;
-        END IF;
-      END LOOP;
-      IF v_col_list != '' THEN v_sql := 'INSERT INTO ' || quote_ident(p_table) || ' (' || v_col_list || ') VALUES (' || array_to_string(v_vals, ',') || ')'; EXECUTE v_sql; END IF;
-      v_inserted := v_inserted + 1;
-    EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; v_last_err := SQLERRM; END;
-  END LOOP;
-  RETURN jsonb_build_object('success', v_errors = 0, 'inserted', v_inserted, 'errors', v_errors, 'last_error', v_last_err);
-END;
-$$;
-
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb);
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_auth(p_profiles jsonb, p_secret text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE r jsonb; v_created int := 0; v_errors int := 0; v_auth_id uuid;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RETURN jsonb_build_object('success', false, 'created', 0, 'errors', 1, 'error', 'Invalid provision secret'); END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_profiles IS NULL OR jsonb_typeof(p_profiles) != 'array' THEN RETURN jsonb_build_object('success',true,'created',0); END IF;
-  FOR r IN SELECT * FROM jsonb_array_elements(p_profiles) LOOP
-    BEGIN
-      -- Use auth_user_id if present (master DB has separate profile/auth IDs), fall back to id
-      v_auth_id := COALESCE((r->>'auth_user_id')::uuid, (r->>'id')::uuid);
-      IF EXISTS (SELECT 1 FROM auth.users WHERE id = v_auth_id) THEN CONTINUE; END IF;
-      INSERT INTO auth.users (id,instance_id,email,encrypted_password,email_confirmed_at,aud,role,raw_app_meta_data,raw_user_meta_data,created_at,updated_at,confirmation_token,email_change,email_change_token_new,email_change_token_current,email_change_confirm_status,phone,phone_change,phone_change_token,reauthentication_token,is_sso_user,is_anonymous,recovery_token) VALUES (v_auth_id,'00000000-0000-0000-0000-000000000000',lower(r->>'email'),extensions.crypt(gen_random_uuid()::text,extensions.gen_salt('bf')),now(),'authenticated','authenticated',jsonb_build_object('provider','email','providers',ARRAY['email']),jsonb_build_object('name',COALESCE(r->>'name','')),now(),now(),'','','','',0,NULL,'','','',false,false,'');
-      INSERT INTO auth.identities (id,user_id,provider_id,identity_data,provider,last_sign_in_at,created_at,updated_at) VALUES (gen_random_uuid(),v_auth_id,lower(r->>'email'),jsonb_build_object('sub',v_auth_id::text,'email',lower(r->>'email'),'email_verified',true),'email',now(),now(),now());
-      -- Ensure profile.auth_user_id is set correctly
-      UPDATE public.profiles SET auth_user_id = v_auth_id WHERE lower(email) = lower(r->>'email') AND (auth_user_id IS NULL OR auth_user_id != v_auth_id);
-      v_created := v_created + 1;
-    EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; END;
-  END LOOP;
-  RETURN jsonb_build_object('success',v_errors=0,'created',v_created,'errors',v_errors);
-END;
-$$;
 
 -- ════════════════════════════════════════════════════════════════
 -- rpc_bulk_import_keys
@@ -4951,133 +4542,7 @@ $$;
 --     PROVISION_SECRET and lock Pental out of the tenant's BYO database)
 --   - Wipes the target table before insert so stale keys can't linger
 -- ════════════════════════════════════════════════════════════════
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_import_keys(p_table text, p_rows jsonb, p_secret text DEFAULT NULL)
-  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE r jsonb; v_inserted integer := 0; v_errors integer := 0; v_last_err text := '';
-  v_cols text[]; v_col_types text[]; v_sql text; v_key text; v_vals text[];
-  v_col_list text; v_col_type text; v_idx int;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Invalid provision secret');
-  END IF;
-  IF p_table NOT IN ('_credentials_key','_encryption_keys') THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Only _credentials_key and _encryption_keys accepted');
-  END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_rows IS NULL OR jsonb_typeof(p_rows) != 'array' OR jsonb_array_length(p_rows) = 0 THEN
-    RETURN jsonb_build_object('success', true, 'inserted', 0, 'errors', 0);
-  END IF;
 
-  -- Wipe target table so re-migration doesn't leave orphan keys from a previous tenant run.
-  EXECUTE 'DELETE FROM ' || quote_ident(p_table) || ' WHERE true';
-
-  SELECT array_agg(column_name::text ORDER BY ordinal_position),
-         array_agg(data_type::text ORDER BY ordinal_position)
-    INTO v_cols, v_col_types
-    FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = p_table;
-  IF v_cols IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Table not found: ' || p_table);
-  END IF;
-
-  FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
-    BEGIN
-      v_vals := ARRAY[]::text[]; v_col_list := '';
-      FOR v_key IN SELECT * FROM jsonb_object_keys(r) LOOP
-        IF r->v_key IS NULL OR jsonb_typeof(r->v_key) = 'null' THEN CONTINUE; END IF;
-        -- tenant_id is meaningless in single-tenant BYO; skip it.
-        IF v_key = 'tenant_id' THEN CONTINUE; END IF;
-        v_idx := array_position(v_cols, v_key);
-        IF v_idx IS NOT NULL THEN
-          v_col_type := v_col_types[v_idx];
-          v_col_list := v_col_list || CASE WHEN v_col_list = '' THEN '' ELSE ',' END || quote_ident(v_key);
-          IF v_col_type = 'jsonb' OR v_col_type = 'json' THEN
-            v_vals := v_vals || (quote_literal((r->v_key)::text) || '::jsonb');
-          ELSIF v_col_type = 'bytea' THEN
-            v_vals := v_vals || (quote_literal(r->>v_key) || '::bytea');
-          ELSE
-            v_vals := v_vals || quote_nullable(r ->> v_key);
-          END IF;
-        END IF;
-      END LOOP;
-      IF v_col_list != '' THEN
-        v_sql := 'INSERT INTO ' || quote_ident(p_table) || ' (' || v_col_list || ') VALUES (' || array_to_string(v_vals, ',') || ')';
-        EXECUTE v_sql;
-      END IF;
-      v_inserted := v_inserted + 1;
-    EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; v_last_err := SQLERRM; END;
-  END LOOP;
-
-  -- After importing into _encryption_keys, sync the credentials key into
-  -- Vault. _get_cred_key() reads from Vault, not the table, so without
-  -- this sync any encrypted data migrated from master can never be
-  -- decrypted on BYO (Vault still holds whatever rpc_bulk_clean
-  -- generated). Best-effort: failure to sync Vault doesn't fail the
-  -- import, the table row is still present as a backup.
-  IF p_table = '_encryption_keys' AND v_inserted > 0 THEN
-    BEGIN
-      DECLARE v_imported_key text; v_vault_slot uuid;
-      BEGIN
-        SELECT key_value INTO v_imported_key
-          FROM public._encryption_keys
-         WHERE key_name = 'credentials'
-         LIMIT 1;
-        IF v_imported_key IS NOT NULL AND v_imported_key <> '' THEN
-          SELECT id INTO v_vault_slot
-            FROM vault.decrypted_secrets
-           WHERE name = 'credentials_aes_key';
-          IF v_vault_slot IS NOT NULL THEN
-            PERFORM vault.update_secret(v_vault_slot, v_imported_key);
-          END IF;
-        END IF;
-      END;
-    EXCEPTION WHEN OTHERS THEN
-      NULL;
-    END;
-  END IF;
-
-  RETURN jsonb_build_object('success', v_errors = 0, 'inserted', v_inserted, 'errors', v_errors, 'last_error', v_last_err);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_bulk_import_keys(text, jsonb, text) TO anon, authenticated;
-
-DROP FUNCTION IF EXISTS public.rpc_export_all();
-DROP FUNCTION IF EXISTS public.rpc_export_all(text);
-CREATE OR REPLACE FUNCTION public.rpc_export_all(p_secret text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE result jsonb := '{}'::jsonb; v_role text;
-BEGIN
-  -- Only a signed-in ADMIN of THIS portal may export. This deliberately does NOT
-  -- accept the provisioning secret: Pental holds that secret but is never an admin
-  -- of a customer's portal, so Pental cannot call this and cannot read the data.
-  SELECT role INTO v_role FROM public.profiles WHERE auth_user_id = auth.uid() AND active = true LIMIT 1;
-  IF v_role IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Admin access required'); END IF;
-  result := jsonb_build_object(
-    'settings', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM settings) t), '[]'::jsonb),
-    'profiles', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM profiles) t), '[]'::jsonb),
-    'clients', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM clients) t), '[]'::jsonb),
-    'assessments', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM assessments) t), '[]'::jsonb),
-    'findings', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM findings) t), '[]'::jsonb),
-    'proposals', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM proposals) t), '[]'::jsonb),
-    'invoices', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM invoices) t), '[]'::jsonb),
-    'kb_entries', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM kb_entries) t), '[]'::jsonb),
-    'meetings', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM meetings) t), '[]'::jsonb),
-    'meeting_attendees', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM meeting_attendees) t), '[]'::jsonb),
-    'contractor_payments', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM contractor_payments) t), '[]'::jsonb),
-    'email_notifications', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM email_notifications) t), '[]'::jsonb),
-    'feedback', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM feedback) t), '[]'::jsonb),
-    'tickets', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM tickets) t), '[]'::jsonb),
-    'timeline_events', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM timeline_events) t), '[]'::jsonb),
-    'assessment_comments', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM assessment_comments) t), '[]'::jsonb),
-    'assessment_files', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM assessment_files) t), '[]'::jsonb),
-    'qa_comments', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM qa_comments) t), '[]'::jsonb),
-    'payment_events', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM payment_events) t), '[]'::jsonb),
-    'login_codes', COALESCE((SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM login_codes) t), '[]'::jsonb)
-  );
-  -- Encryption keys and internal secrets are NEVER exported.
-  RETURN result;
-END;
-$$;
 
 -- 1798: THE SECRET COLUMNS OF `settings`, NAMED ONCE. Three grant blocks in
 -- this file each carried their own copy of this list, and the last one (the one
@@ -5133,24 +4598,9 @@ REVOKE EXECUTE ON FUNCTION public._settings_secret_columns() FROM PUBLIC, anon, 
 -- read the actual columns of public.settings and grant SELECT on every
 -- one EXCEPT the small known-secret list. This auto-adapts to any schema
 -- variant, works whether the DB has favicon_data, favicon_url, or both.
-DO $col_grants$
-DECLARE
-  v_cols text;
-  v_secret_cols text[] := public._settings_secret_columns();
-BEGIN
-  SELECT string_agg(quote_ident(column_name), ', ')
-    INTO v_cols
-    FROM information_schema.columns
-   WHERE table_schema = 'public'
-     AND table_name = 'settings'
-     AND column_name <> ALL(v_secret_cols);
-
-  IF v_cols IS NOT NULL THEN
-    EXECUTE 'REVOKE SELECT ON public.settings FROM authenticated';
-    EXECUTE 'GRANT SELECT (' || v_cols || ') ON public.settings TO authenticated';
-  END IF;
-END
-$col_grants$;
+-- 2297: the signed-in's read of settings is granted once, at the end of this
+-- file ($final_col_grants$), from the columns there then; the same grant made
+-- here and halfway down was undone by it on every run.
 GRANT INSERT, UPDATE, DELETE ON public.settings TO authenticated;
 
 -- Settings anon: branding columns only. Same dynamic-build approach as
@@ -5503,7 +4953,6 @@ GRANT EXECUTE ON FUNCTION public.sync_profile_auth_id() TO authenticated, servic
 
 -- save_own_profile: update the CURRENT user's profile row only. Allowlists
 -- which columns may be edited so users can't elevate role or flip active/is_test.
-DROP FUNCTION IF EXISTS public.save_own_profile(jsonb);
 CREATE OR REPLACE FUNCTION public.save_own_profile(updates jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE v_pid uuid; v_allowed text[]; v_set text := ''; v_key text; v_val text;
 BEGIN
@@ -5514,7 +4963,8 @@ BEGIN
 
   v_allowed := ARRAY['name','phone','job_title','contractor_company','teams_link','slack_link',
                      'avatar_url','signature_data','bank_name','bank_sort_code','bank_account',
-                     'bank_institution','viewed_findings','findings_viewed_at','onboarding_completed_at'];
+                     'bank_institution','viewed_findings','findings_viewed_at','onboarding_completed_at',
+                     'panel_buttons'];   -- 2267: their notes and helper buttons
 
   PERFORM set_config('pental.bypass_protect', 'true', true);
   FOR v_key IN SELECT * FROM jsonb_object_keys(updates) LOOP
@@ -5544,7 +4994,6 @@ GRANT EXECUTE ON FUNCTION public.save_own_profile(jsonb) TO authenticated, servi
 -- under that key. The app strips image data client-side before calling this so
 -- we only need to merge the new non-image fields back in. Without this RPC,
 -- the app falls back to a full settings UPDATE which re-sends all images.
-DROP FUNCTION IF EXISTS public.update_pdf_template_config(uuid, text, text);
 CREATE OR REPLACE FUNCTION public.update_pdf_template_config(settings_id uuid, template_key text, config_json text)
   RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE v_existing jsonb; v_prev jsonb; v_new jsonb; v_merged jsonb;
@@ -5639,14 +5088,12 @@ GRANT EXECUTE ON FUNCTION public.update_pdf_template_config_merge(uuid, text, te
 -- in one call. Used by the multi-template save path which rewrites the
 -- templates array, default pointer, and possibly migrates legacy singular
 -- templates all in one go, the per-key RPC above can't do that atomically.
-DROP FUNCTION IF EXISTS public.update_pdf_templates_full(uuid, jsonb);
 -- 1924: `p_expected_version`, the settings row's version the templates were
 -- read at. Given, the write is made only if the row is still that version, and
 -- otherwise answers `changed` with the version it is now, so the portal reads
 -- the templates again and puts the two people's changes together rather than
 -- writing back a copy from before somebody else's. Left out (an older portal),
 -- it writes as it always did.
-DROP FUNCTION IF EXISTS public.update_pdf_templates_full(uuid, jsonb, bigint);
 CREATE OR REPLACE FUNCTION public.update_pdf_templates_full(p_settings_id uuid, p_pdf_templates jsonb, p_expected_version bigint DEFAULT NULL)
   RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = public, extensions, pg_catalog, pg_temp
@@ -6551,7 +5998,12 @@ CREATE OR REPLACE FUNCTION public._mail_outbox_sendable(p_type text)
     'proposal_signature','invoice_sent','invoice_reminder','invoice_paid',
     'credentials_submitted','credentials_elsewhere',
     -- 1844: a confirmed meeting moved or cancelled, to everyone invited
-    'meeting_update','meeting_cancel'
+    'meeting_update','meeting_cancel',
+    -- 2291: an incident raised to a monitored client, and told more about
+    -- (their version without the detail, _mail_detail_one)
+    'soc_incident','soc_incident_update',
+    -- 2293: a monitored client's monthly report, sent (the month alone)
+    'soc_report'
   ]);
 $obst$;
 
@@ -6562,7 +6014,8 @@ $obst$;
 CREATE OR REPLACE FUNCTION public._mail_outbox_max_age(p_type text)
   RETURNS interval LANGUAGE sql IMMUTABLE
   SET search_path = public, pg_catalog, pg_temp AS $obma$
-  SELECT CASE WHEN COALESCE(p_type, 'general') IN ('security_event','account_email_changed')
+  -- (2291: and a security incident's, which their portal holds anyway)
+  SELECT CASE WHEN COALESCE(p_type, 'general') IN ('security_event','account_email_changed','soc_incident','soc_incident_update')
               THEN interval '24 hours'
               ELSE interval '7 days'
          END;
@@ -6576,10 +6029,7 @@ $obma$;
 -- and nothing else (not the provisioning secret, not a signed-in user), and is
 -- executable by anon so the signed call can arrive at all. The old signatures
 -- are dropped, or PostgREST would find two and choose neither.
-DROP FUNCTION IF EXISTS public.rpc_mail_outbox_claim(integer);
-DROP FUNCTION IF EXISTS public.rpc_mail_outbox_result(uuid, boolean, text);
-DROP FUNCTION IF EXISTS public.rpc_mail_outbox_result(uuid, boolean, text, text, jsonb);   -- 2006
-DROP FUNCTION IF EXISTS public.rpc_mail_sender_ready();
+   -- 2006
 
 -- CLAIM. Incrementing `attempts` IS the claim: there is no 'sending' status and
 -- adding one would mean changing a CHECK constraint every tenant has. A pass
@@ -6778,7 +6228,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_mail_sender_ready(text, jsonb) TO anon, ser
 -- is a way into somebody else's account.
 -- 2006: and which email it is, with its details (p_template, p_template_data),
 -- which is all the drain sends a row left pending from.
-DROP FUNCTION IF EXISTS public.rpc_mail_log(text, text, text, text, uuid, text, text, text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_mail_log(
   p_to text,
   p_subject text,
@@ -6870,41 +6319,7 @@ EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'outbox cutoff could not be stamped: %', SQLERRM;
 END $outbox_cutoff$;
 
--- 1797: AND ONCE MORE, FOR THE DRAIN THAT NOW WORKS. The cutoff above was
--- stamped when the outbox was added, and the drain could not reach a firm's
--- database from that day to this, so everything queued in between is exactly
--- the backlog the cutoff exists to stop: meeting invitations for meetings that
--- have happened, notices about things long settled. Coming from an earlier
--- version, the cutoff moves to now and those rows are cancelled with the
--- reason on them. A new database, or one already at 2025092802, is untouched.
--- contact_form rows are the contact inbox and are left alone, as above.
-DO $outbox_cutoff_again$
-DECLARE v_from bigint := 0; v_since timestamptz; v_n integer;
-BEGIN
-  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-    SELECT COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) INTO v_from;
-  END IF;
-  IF v_from = 0 OR v_from >= 2025092802 THEN RETURN; END IF;
-  -- Forward only, and named rows: Supabase refuses an UPDATE with no WHERE.
-  UPDATE public.settings SET mail_outbox_started_at = now()
-   WHERE mail_outbox_started_at IS NULL OR mail_outbox_started_at < now();
-  SELECT mail_outbox_started_at INTO v_since
-    FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
-  IF v_since IS NULL THEN RETURN; END IF;
-  UPDATE public.email_notifications e
-     SET status = 'cancelled',
-         error_message = left(COALESCE(e.error_message || ' ', '')
-           || '[outbox] never sent: queued before the outbox could reach this database', 500)
-   WHERE e.status = 'pending'
-     AND COALESCE(e.notification_type, '') <> 'contact_form'
-     AND e.created_at < v_since;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n > 0 THEN
-    RAISE NOTICE 'outbox: % queued row(s) from before this update cancelled; nothing before % will be sent', v_n, v_since;
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'outbox cutoff could not be moved: %', SQLERRM;
-END $outbox_cutoff_again$;
+-- 2297: taken out, 1797's second outbox cutoff (setups before 2025092802); every database is past it.
 
 -- service_role only - cron runs with the BYO service key
 REVOKE EXECUTE ON FUNCTION public.rpc_cron_get_pending(text, uuid) FROM PUBLIC, anon, authenticated;
@@ -6929,43 +6344,6 @@ DO $rv$ DECLARE fn text; BEGIN
     BEGIN EXECUTE 'REVOKE EXECUTE ON FUNCTION ' || fn || ' FROM anon'; EXCEPTION WHEN OTHERS THEN NULL; END;
   END LOOP;
 END $rv$;
-
--- ═══════════════════════════════════════════════════════════════════════════
--- SCANNING IS PUBLISHED FOR REALTIME (829)
---
--- [stated] Arian: "some realtime features dont work sometimes, make sure
--- everything is realtime."
---
--- No scan table was in the publication, so nothing about scanning ever arrived
--- over the socket. What looked like realtime was a 30-second poller that only
--- ran while the page ALREADY knew a run was live - so a scan starting elsewhere
--- never appeared, and an asset approved by a colleague sat there until somebody
--- reloaded. That is why it worked "sometimes".
---
--- SEPARATE FROM THE PUBLICATION BLOCK AT THE TOP, because that one runs before
--- these tables are created. Adding them there published exactly one of five and
--- silently skipped the rest - the `EXCEPTION WHEN duplicate_object` swallows a
--- missing table just as quietly as a duplicate.
---
--- `scan_findings` is NOT here: there is no such table. Findings from a scan live
--- in `findings`, which is already published.
-DO $rtscan$ DECLARE t text; BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
-    CREATE PUBLICATION supabase_realtime;
-  END IF;
-  FOR t IN SELECT unnest(ARRAY['scan_runs','client_scan_targets','scan_cadences',
-                               'scan_providers','scan_schedules']) LOOP
-    -- Only if it actually exists, and say so when it does not rather than
-    -- swallowing it the way the block above does.
-    IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = t) THEN
-      BEGIN
-        EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.' || quote_ident(t);
-      EXCEPTION WHEN duplicate_object THEN NULL; END;
-    ELSE
-      RAISE NOTICE 'realtime: no table %, not published', t;
-    END IF;
-  END LOOP;
-END $rtscan$;
 
 NOTIFY pgrst, 'reload schema';
 NOTIFY pgrst, 'reload config';
@@ -7335,48 +6713,6 @@ REVOKE ALL ON FUNCTION public._clear_mfa_verified(uuid) FROM PUBLIC, anon, authe
 -- ────────────────────────────────────────────────────────────────
 -- Logic preserved exactly from byo-database.sql; only the success branch
 -- gains a call to _stamp_mfa_verified for the matched profile's auth_user_id.
-DROP FUNCTION IF EXISTS public.rpc_verify_totp(text, text);
-CREATE OR REPLACE FUNCTION public.rpc_verify_totp(p_email text, p_code text, p_secret text DEFAULT NULL) RETURNS jsonb AS $$
-DECLARE v_prof RECORD; v_ok boolean; v_new_attempts int; v_lock_until timestamptz;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT id, auth_user_id, totp_secret, COALESCE(totp_attempts, 0) AS totp_attempts, totp_locked_until
-    INTO v_prof
-    FROM public.profiles
-    WHERE lower(email) = lower(p_email) AND active = true
-    FOR UPDATE;
-  IF NOT FOUND OR v_prof.totp_secret IS NULL OR v_prof.totp_secret = '' THEN
-    RETURN jsonb_build_object('error', 'MFA not configured');
-  END IF;
-  IF v_prof.totp_locked_until IS NOT NULL AND v_prof.totp_locked_until > now() THEN
-    RETURN jsonb_build_object('error', 'Account locked', 'locked_until', v_prof.totp_locked_until);
-  END IF;
-
-  v_ok := public._totp_check(v_prof.totp_secret, p_code);
-
-  IF v_ok THEN
-    UPDATE public.profiles
-      SET totp_attempts = 0, totp_locked_until = NULL
-      WHERE id = v_prof.id;
-    -- Stamp the MFA freshness claim so RLS unlocks on next token refresh.
-    PERFORM public._stamp_mfa_verified(v_prof.auth_user_id);
-    RETURN jsonb_build_object('success', true);
-  END IF;
-
-  v_new_attempts := v_prof.totp_attempts + 1;
-  IF v_new_attempts >= 5 THEN
-    v_lock_until := now() + interval '15 minutes';
-    UPDATE public.profiles
-      SET totp_attempts = v_new_attempts, totp_locked_until = v_lock_until
-      WHERE id = v_prof.id;
-    RETURN jsonb_build_object('error', 'Account locked', 'locked_until', v_lock_until);
-  END IF;
-  UPDATE public.profiles SET totp_attempts = v_new_attempts WHERE id = v_prof.id;
-  RETURN jsonb_build_object('error', 'Invalid code', 'attempts_remaining', 5 - v_new_attempts);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-GRANT EXECUTE ON FUNCTION public.rpc_verify_totp(text, text, text) TO anon, authenticated, service_role;
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -7388,47 +6724,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_verify_totp(text, text, text) TO anon, auth
 -- "MFA not fresh" and re-prompt, creating an infinite loop.
 -- Admins resetting someone else's MFA do NOT set it for themselves here;
 -- the reset only clears the target user.
-CREATE OR REPLACE FUNCTION public.rpc_save_totp_secret(p_email text, p_totp_secret text, p_secret text) RETURNS boolean AS $$
-DECLARE v_role text; v_caller_email text; v_caller_auth_id uuid;
-        v_target_id uuid; v_target_auth_id uuid; v_was_set boolean;
-BEGIN
-  IF NOT public._validate_provision_secret(COALESCE(p_secret, '')) THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT role, email, auth_user_id INTO v_role, v_caller_email, v_caller_auth_id
-    FROM public.profiles WHERE auth_user_id = auth.uid() AND active = true;
-  IF lower(p_email) != lower(v_caller_email) AND v_role NOT IN ('admin', 'senior') THEN
-    RAISE EXCEPTION 'Can only save own MFA secret';
-  END IF;
-  SELECT id, auth_user_id, (totp_secret IS NOT NULL AND totp_secret != '')
-    INTO v_target_id, v_target_auth_id, v_was_set
-    FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  UPDATE public.profiles SET totp_secret = p_totp_secret WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM set_config('pental.bypass_protect', 'false', true);
-
-  -- Only stamp if the caller is saving their OWN secret, this prevents an admin
-  -- from accidentally granting themselves fresh-MFA status by resetting someone else.
-  IF lower(p_email) = lower(v_caller_email) THEN
-    PERFORM public._stamp_mfa_verified(v_caller_auth_id);
-  END IF;
-
-  PERFORM public._queue_security_notif(
-    'notify_mfa_changed',
-    CASE WHEN v_was_set THEN 'MFA authenticator updated' ELSE 'MFA authenticator enabled' END,
-    format(
-      '<p>The authenticator app for <strong>%s</strong> has been %s.</p>'
-      '<p>If this was not you, revoke active sessions in your portal Security settings and contact your administrator.</p>',
-      public._html_esc(lower(p_email)), CASE WHEN v_was_set THEN 'updated' ELSE 'enabled' END
-    ),
-    v_target_id,
-    lower(p_email),
-    p_template => 'mfa_changed',   -- 2006
-    p_data => jsonb_build_object('vars', jsonb_build_object('email', lower(p_email), 'change', CASE WHEN v_was_set THEN 'updated' ELSE 'enabled' END))
-  );
-  RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp;
-
-GRANT EXECUTE ON FUNCTION public.rpc_save_totp_secret(text, text, text) TO authenticated, service_role;
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -7437,30 +6732,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_save_totp_secret(text, text, text) TO authe
 -- The settings-sync.js bridge path needs a way to also wipe the stamp. This
 -- RPC is gated on provision secret (like every other sensitive BYO RPC) so
 -- it's callable from the backend during admin MFA reset.
-CREATE OR REPLACE FUNCTION public.rpc_clear_mfa(p_email text, p_secret text DEFAULT NULL) RETURNS boolean AS $$
-DECLARE v_auth_id uuid;
-BEGIN
-  -- Clearing MFA is an authorisation action: a signed-in admin of this portal
-  -- only. Pental's provisioning credential no longer grants it.
-  IF auth.uid() IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.profiles WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true
-  ) THEN RAISE EXCEPTION 'Admin session required'; END IF;
-  SELECT auth_user_id INTO v_auth_id FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true;
-  IF v_auth_id IS NULL THEN RETURN false; END IF;
-  -- Same column guard as rpc_save_totp_secret: it only lets admin/senior touch
-  -- totp_secret, so this path failed with "Cannot change MFA config" for every
-  -- other role. This function has already decided the caller is entitled to the
-  -- change, so raise the guard's own flag and drop it straight after.
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  UPDATE public.profiles SET totp_secret = NULL, totp_attempts = 0, totp_locked_until = NULL
-    WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM set_config('pental.bypass_protect', 'false', true);
-  PERFORM public._clear_mfa_verified(v_auth_id);
-  RETURN true;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-GRANT EXECUTE ON FUNCTION public.rpc_clear_mfa(text, text) TO anon, authenticated, service_role;
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -7796,8 +7067,6 @@ SELECT public._pg_policy('public.assessment_files', 'afile_insert', $pg471$CREAT
 -- 1714: and a client removes a file THEY uploaded, from their own
 -- organisation's engagement. The author trigger stamps `uploaded_by`, so it is
 -- theirs and cannot be claimed.
-
-
 
 
 -- feedback_read was mfa_is_fresh() alone, so any signed-in user could read every
@@ -8277,8 +7546,6 @@ REVOKE ALL ON FUNCTION public._contractor_guard_qa_comment() FROM PUBLIC, anon, 
 SELECT public._pg_trigger('public.qa_comments', 'tr_qa_contractor_guard', $pg507$CREATE TRIGGER tr_qa_contractor_guard
   BEFORE UPDATE ON public.qa_comments
   FOR EACH ROW EXECUTE FUNCTION public._contractor_guard_qa_comment();$pg507$);
-
-
 
 
 -- ────────────────────────────────────────────────────────────────
@@ -8980,7 +8247,6 @@ REVOKE ALL ON FUNCTION public._pental_verify_binding(jsonb, text, text, boolean)
 -- form alone serves both call patterns: existing 3-arg call sites resolve
 -- to it via the default, and stricter call sites that need user_jwt
 -- enforcement pass true explicitly.
-DROP FUNCTION IF EXISTS public._pental_authorise(jsonb, text, text);
 
 
 -- ── 8. Nonce cleanup (daily) ──────────────────────────────────────────────
@@ -9008,66 +8274,10 @@ REVOKE EXECUTE ON FUNCTION public._pental_cleanup_nonces() FROM PUBLIC, anon, au
 --      → install_token is single-use, future calls with it fail
 --   5. From then on, Pental signs every privileged RPC
 
-CREATE OR REPLACE FUNCTION public.rpc_install_pental_keys(
-  p_install_token text,
-  p_pubkey_a_b64  text,
-  p_pubkey_b_b64  text
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, vault AS $$
-DECLARE
-  v_expected_hash text;
-  v_provided_hash text;
-  v_pubkey_a_slot uuid;
-  v_pubkey_b_slot uuid;
-  v_install_slot  uuid;
-BEGIN
-  -- ── Single-use gate ──────────────────────────────────────────────────
-  v_expected_hash := public._pental_install_token_hash();
-  IF v_expected_hash IS NULL OR v_expected_hash = '' THEN
-    RETURN jsonb_build_object('error', 'Install token already consumed or not provisioned. Re-run rpc_bulk_clean to reset.');
-  END IF;
-
-  IF p_install_token IS NULL OR length(p_install_token) < 32 THEN
-    RETURN jsonb_build_object('error', 'Invalid install token');
-  END IF;
-  v_provided_hash := encode(extensions.digest(p_install_token, 'sha256'), 'hex');
-  IF v_provided_hash IS DISTINCT FROM v_expected_hash THEN
-    RETURN jsonb_build_object('error', 'Invalid install token');
-  END IF;
-
-  -- ── Validate public key shapes (Ed25519 raw pubkey is 32 bytes) ──────
-  BEGIN
-    IF octet_length(decode(p_pubkey_a_b64, 'base64')) != 32 THEN
-      RETURN jsonb_build_object('error', 'pubkey_a must be 32-byte Ed25519 public key');
-    END IF;
-    IF octet_length(decode(p_pubkey_b_b64, 'base64')) != 32 THEN
-      RETURN jsonb_build_object('error', 'pubkey_b must be 32-byte Ed25519 public key');
-    END IF;
-  EXCEPTION WHEN OTHERS THEN
-    RETURN jsonb_build_object('error', 'pubkey decode failed');
-  END;
-
-  -- ── Update Vault slots ───────────────────────────────────────────────
-  SELECT id INTO v_pubkey_a_slot FROM vault.decrypted_secrets WHERE name = 'pental_pubkey_a';
-  SELECT id INTO v_pubkey_b_slot FROM vault.decrypted_secrets WHERE name = 'pental_pubkey_b';
-  SELECT id INTO v_install_slot  FROM vault.decrypted_secrets WHERE name = 'install_token_hash';
-
-  IF v_pubkey_a_slot IS NULL OR v_pubkey_b_slot IS NULL OR v_install_slot IS NULL THEN
-    RETURN jsonb_build_object('error', 'Vault slots missing, patch not fully applied');
-  END IF;
-
-  PERFORM vault.update_secret(v_pubkey_a_slot, p_pubkey_a_b64);
-  PERFORM vault.update_secret(v_pubkey_b_slot, p_pubkey_b_b64);
-
-  -- Consume the install token. Future calls fail until next rpc_bulk_clean.
-  PERFORM vault.update_secret(v_install_slot, '');
-
-  RETURN jsonb_build_object('success', true);
-END;
-$$;
+-- 2297: (public.rpc_install_pental_keys(text,text,text), defined again below)
 
 -- Install token path: anon is fine because the token itself is the secret.
 -- After consumption, subsequent anon calls fail with "already consumed".
-GRANT EXECUTE ON FUNCTION public.rpc_install_pental_keys(text, text, text) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -9080,98 +8290,11 @@ GRANT EXECUTE ON FUNCTION public.rpc_install_pental_keys(text, text, text) TO an
 --   - Returns both values; Pental stores provision_secret on master, uses
 --     install_token once to call rpc_install_pental_keys
 
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean(text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean();
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean(jsonb);
-DROP FUNCTION IF EXISTS public.rpc_bulk_clean(text, jsonb);
 
-CREATE OR REPLACE FUNCTION public.rpc_bulk_clean(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, vault AS $$
-DECLARE
-  v_new_secret text;
-  v_install_token text;
-  v_install_slot uuid;
-  v_mode text;
-BEGIN
-  -- Serialise concurrent clean attempts. A double-click on the setup wizard
-  -- previously could wipe the DB twice, creating two provision_secrets and
-  -- leaving master out of sync. Advisory lock scoped to this operation.
-  PERFORM pg_advisory_xact_lock(hashtext('rpc_bulk_clean'));
-
-  -- Bootstrap path: if no PROVISION_SECRET exists yet, permit empty auth.
-  -- This is the ONE window where anon can call us without gating; it's gated
-  -- by the fact that a freshly-run byo-database.sql has no data to protect.
-  IF NOT public._validate_provision_secret_or_bootstrap(COALESCE(p_secret, '')) THEN
-    -- Non-bootstrap path: try signed auth first, then provision_secret
-    v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_bulk_clean');
-    IF v_mode IS NULL THEN
-      RETURN jsonb_build_object('success', false, 'error', 'Invalid provision secret');
-    END IF;
-  END IF;
-
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  DELETE FROM payment_events WHERE true; DELETE FROM qa_comments WHERE true;
-  DELETE FROM assessment_files WHERE true; DELETE FROM assessment_comments WHERE true;
-  DELETE FROM timeline_events WHERE true; DELETE FROM tickets WHERE true;
-  DELETE FROM feedback WHERE true; DELETE FROM email_notifications WHERE true;
-  DELETE FROM contractor_payments WHERE true; DELETE FROM meeting_attendees WHERE true;
-  DELETE FROM meetings WHERE true;
-  DELETE FROM kb_entries WHERE true; PERFORM set_config('pental.wiping', 'on', true); DELETE FROM invoices WHERE true;
-  DELETE FROM proposals WHERE true; DELETE FROM findings WHERE true;
-  DELETE FROM assessments WHERE true; DELETE FROM login_codes WHERE true;
-  DELETE FROM _internal_secrets WHERE key NOT IN ('PROVISION_SECRET', 'WEBAUTHN_VERIFY_URL', 'PENTAL_VERIFY_URL');
-  DELETE FROM _encryption_keys WHERE true;
-  DELETE FROM _credentials_key WHERE true;
-  UPDATE profiles SET client_id = NULL WHERE client_id IS NOT NULL;
-  DELETE FROM auth.identities WHERE true; DELETE FROM auth.sessions WHERE true;
-  DELETE FROM auth.refresh_tokens WHERE true; DELETE FROM auth.mfa_factors WHERE true;
-  DELETE FROM auth.users WHERE true;
-  DELETE FROM clients WHERE true; DELETE FROM profiles WHERE true; DELETE FROM settings WHERE true;
-  DELETE FROM _internal_secrets WHERE key = 'PROVISION_SECRET';
-  DELETE FROM _pental_used_nonces WHERE true;
-
-  -- Generate fresh secrets
-  v_new_secret    := encode(extensions.gen_random_bytes(32), 'hex');
-  v_install_token := encode(extensions.gen_random_bytes(32), 'hex');
-
-  INSERT INTO _internal_secrets (key, value) VALUES (
-    'PROVISION_SECRET',
-    encode(extensions.digest(v_new_secret, 'sha256'), 'hex')
-  );
-  INSERT INTO _internal_secrets (key, value) VALUES (
-    'CRON_SECRET',
-    encode(extensions.gen_random_bytes(32), 'hex')
-  ) ON CONFLICT (key) DO NOTHING;
-
-  -- Store install_token hash in Vault (single-use, consumed by rpc_install_pental_keys)
-  SELECT id INTO v_install_slot FROM vault.decrypted_secrets WHERE name = 'install_token_hash';
-  IF v_install_slot IS NULL THEN
-    PERFORM vault.create_secret(
-      encode(extensions.digest(v_install_token, 'sha256'), 'hex'),
-      'install_token_hash',
-      'SHA-256 of the current install token. Single-use; cleared after rpc_install_pental_keys.'
-    );
-  ELSE
-    PERFORM vault.update_secret(v_install_slot, encode(extensions.digest(v_install_token, 'sha256'), 'hex'));
-  END IF;
-
-  -- Also reset the pubkey slots so a re-install is required after a clean.
-  DECLARE v_reset_id uuid; BEGIN FOR v_reset_id IN SELECT id FROM vault.decrypted_secrets WHERE name IN ('pental_pubkey_a', 'pental_pubkey_b') LOOP PERFORM vault.update_secret(v_reset_id, ''); END LOOP; END;
-
-  INSERT INTO public._pental_rpc_audit_log (op, auth_mode, result)
-    VALUES ('rpc_bulk_clean', 'provision_secret', 'ok');
-
-  RETURN jsonb_build_object(
-    'success', true,
-    'provision_secret', v_new_secret,
-    'install_token',    v_install_token
-  );
-END;
-$$;
+-- 2297: (public.rpc_bulk_clean(text,jsonb), defined again below)
 
 -- Keep anon grant during bootstrap; bootstrap-mode is self-gating (no data to wipe).
 -- Post-bootstrap, the secret/auth gate does the work.
-GRANT EXECUTE ON FUNCTION public.rpc_bulk_clean(text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -9182,325 +8305,25 @@ GRANT EXECUTE ON FUNCTION public.rpc_bulk_clean(text, jsonb) TO anon, authentica
 -- New signature is (..., p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL).
 
 -- ── rpc_get_smtp_config ──
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text);
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_get_smtp_config(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_s RECORD; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_get_smtp_config');
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from_name, smtp_from_email,
-         company_name, email_enabled, email_templates, accent_color, company_email,
-         -- 1363: the connection travels with the rest. Five definitions of
-         -- this function live in this file and Postgres keeps the last; making
-         -- them agree means re-running the setup cannot change whether a
-         -- connected mailbox is visible to the mailer.
-         smtp_oauth_provider, smtp_oauth_user, smtp_oauth_refresh, smtp_oauth_refresh_enc
-         password_login_enabled
-    INTO v_s FROM public.settings LIMIT 1;
-  IF NOT FOUND THEN RETURN '{}'::jsonb; END IF;
-  RETURN jsonb_build_object(
-    'smtp_host', v_s.smtp_host, 'smtp_port', v_s.smtp_port, 'smtp_user', v_s.smtp_user,
-    'smtp_pass', v_s.smtp_pass, 'smtp_from_name', v_s.smtp_from_name,
-    'smtp_from_email', v_s.smtp_from_email, 'company_name', v_s.company_name,
-    'email_enabled', v_s.email_enabled, 'email_templates', v_s.email_templates,
-    'accent_color', v_s.accent_color, 'company_email', v_s.company_email,
-    'smtp_oauth_provider', v_s.smtp_oauth_provider,
-    'smtp_oauth_user', v_s.smtp_oauth_user,
-    'smtp_oauth_refresh', COALESCE(NULLIF(v_s.smtp_oauth_refresh, ''), public._settings_decrypt(v_s.smtp_oauth_refresh_enc)),
-    -- The new-user invite path reads this to choose between a sign-in code
-    -- and a create-password link. Omitting it made that check silently false.
-    'password_login_enabled', COALESCE(v_s.password_login_enabled, false)
-  );
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_get_smtp_config(text,jsonb), defined again below)
 
 
 -- ── rpc_update_settings (also fixes dynamic SQL smell with jsonb_populate_record) ──
 -- Dropping dynamic SQL entirely: jsonb_populate_record safely coerces fields
 -- against the table's column types, and we build an UPDATE that only touches
 -- allowed columns. No EXECUTE, no quote_literal games.
-DROP FUNCTION IF EXISTS public.rpc_update_settings(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_update_settings(jsonb, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_update_settings(
-  p_data jsonb,
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE
-  v_mode text;
-  v_id uuid;
-  v_filtered jsonb := '{}'::jsonb;
-  v_key text;
-  v_allowed text[] := ARRAY[
-    'company_name','company_email','company_phone','company_address','company_number',
-    'company_ending','company_website','accent_color','theme_mode','logo_url','logo_url_light','pdf_logo_variant','email_logo_variant','password_login_enabled','font_display','font_body','font_mono','pdf_font_body','pdf_font_heading','email_font','favicon_data',
-    'portal_title','login_title','login_subtitle','login_support_email','login_button_text',
-    'login_custom_text','login_show_logo','login_show_company_name','login_show_title','sso_google_enabled','sso_microsoft_enabled',
-    'smtp_host','smtp_port','smtp_user','smtp_pass','smtp_oauth_provider','smtp_oauth_user','smtp_oauth_refresh','smtp_from_name','smtp_from_email',
-    'email_enabled','severity_colors','severity_style','notification_color','toast_success_color',
-    'google_api_key','currency_code','currency_symbol','day_rate','vat_rate','vat_number',
-    'assessment_types','session_timeout_minutes','theme_dark','theme_light',
-    'stripe_enabled','stripe_publishable_key','stripe_secret_key','stripe_webhook_secret',
-    'stripe_success_url','ai_provider','ai_api_key','meeting_integration','contact_integration',
-    'updated_at','pdf_templates','ai_custom_url','ai_custom_model','ai_custom_format',
-    'ai_custom_headers','ai_custom_max_tokens','ai_ollama_num_ctx','logo_data','color_bg','color_border',
-    'color_card','color_muted','color_primary','color_secondary','color_text','color_hover',
-    'teams_tenant_id','teams_client_id','teams_client_secret','teams_user_email',
-    'email_templates','loa_signatory_name','loa_signatory_title','loa_signature_data',
-    'session_timeout_action','session_signout_minutes','session_refresh_buffer_minutes',
-    'show_tester_teams','show_tester_slack','google_review_url','feedback_mode',
-    'loa_visibility','sig_name','sig_title','sig_email','sig_phone','sig_teams','sig_slack',
-    'sig_html','email_signature_enabled','notify_test_started','notify_test_ended','notify_critical_finding',
-    'notify_proposal_sent','notify_invoice_sent','notify_tester_assigned',
-    'notify_credentials_submitted','notify_comment_reply','notify_report_delivered',
-    'notify_new_sign_in','notify_new_device_sign_in','notify_mfa_changed',
-    'notify_role_changed','notify_user_created','notify_session_revoked',
-    'exec_summary_prompt','finding_desc_prompt','finding_rem_prompt',
-    'retest_summary_prompt','proposals_enabled','invoices_enabled','feedback_enabled',
-    'meet_calendar_enabled','meetings_enabled','contacts_enabled','dashboard_enabled',
-    'dashboard_layouts','proposal_multi_year_enabled','proposal_subscription_enabled',
-    'proposal_custom_titles','auto_start_enabled','auto_start_time','auto_complete_enabled',
-    'auto_complete_time','automation_timezone','automation_workdays_only',
-    'auto_credentials_enabled','auto_credentials_time','auto_credentials_days',
-    'self_scan_default_hour','mail_outbox_enabled',
-    'invoice_automation','invoice_auto_send_days','filename_templates'
-  ];
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_update_settings');
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-
-  -- Filter to allowed keys only
-  FOR v_key IN SELECT jsonb_object_keys(p_data) LOOP
-    IF v_key = ANY(v_allowed) THEN
-      v_filtered := v_filtered || jsonb_build_object(v_key, p_data->v_key);
-    END IF;
-  END LOOP;
-
-  IF v_filtered = '{}'::jsonb THEN RETURN false; END IF;
-
-  SELECT id INTO v_id FROM public.settings LIMIT 1;
-  IF v_id IS NULL THEN RETURN false; END IF;
-
-  -- Single UPDATE using jsonb_populate_record for type coercion. This replaces
-  -- the previous dynamic-SQL approach entirely. The table's own column types
-  -- do the validation; missing keys leave those columns unchanged via COALESCE.
-  --
-  -- Technique: update to (merged record).* selected out of the existing row,
-  -- where merged = jsonb_populate_record(existing_row, v_filtered).
-  UPDATE public.settings AS s SET
-    company_name = COALESCE((v_filtered->>'company_name')::text, s.company_name),
-    company_email = COALESCE((v_filtered->>'company_email')::text, s.company_email),
-    company_phone = COALESCE((v_filtered->>'company_phone')::text, s.company_phone),
-    company_address = COALESCE((v_filtered->>'company_address')::text, s.company_address),
-    company_number = COALESCE((v_filtered->>'company_number')::text, s.company_number),
-    company_ending = COALESCE((v_filtered->>'company_ending')::text, s.company_ending),
-    company_website = COALESCE((v_filtered->>'company_website')::text, s.company_website),
-    accent_color = COALESCE((v_filtered->>'accent_color')::text, s.accent_color),
-    theme_mode = COALESCE((v_filtered->>'theme_mode')::text, s.theme_mode),
-    logo_url = COALESCE((v_filtered->>'logo_url')::text, s.logo_url),
-    logo_url_light = COALESCE((v_filtered->>'logo_url_light')::text, s.logo_url_light),
-    password_login_enabled = COALESCE((v_filtered->>'password_login_enabled')::boolean, s.password_login_enabled),
-    font_display = COALESCE((v_filtered->>'font_display')::text, s.font_display),
-    font_body = COALESCE((v_filtered->>'font_body')::text, s.font_body),
-    font_mono = COALESCE((v_filtered->>'font_mono')::text, s.font_mono),
-    pdf_font_body = COALESCE((v_filtered->>'pdf_font_body')::text, s.pdf_font_body),
-    pdf_font_heading = COALESCE((v_filtered->>'pdf_font_heading')::text, s.pdf_font_heading),
-    email_font = COALESCE((v_filtered->>'email_font')::text, s.email_font),
-    pdf_logo_variant = COALESCE((v_filtered->>'pdf_logo_variant')::text, s.pdf_logo_variant),
-    email_logo_variant = COALESCE((v_filtered->>'email_logo_variant')::text, s.email_logo_variant),
-    favicon_data = COALESCE((v_filtered->>'favicon_data')::text, s.favicon_data),
-    portal_title = COALESCE((v_filtered->>'portal_title')::text, s.portal_title),
-    login_title = COALESCE((v_filtered->>'login_title')::text, s.login_title),
-    login_subtitle = COALESCE((v_filtered->>'login_subtitle')::text, s.login_subtitle),
-    login_support_email = COALESCE((v_filtered->>'login_support_email')::text, s.login_support_email),
-    login_button_text = COALESCE((v_filtered->>'login_button_text')::text, s.login_button_text),
-    login_custom_text = COALESCE((v_filtered->>'login_custom_text')::text, s.login_custom_text),
-    login_show_logo = COALESCE((v_filtered->>'login_show_logo')::boolean, s.login_show_logo),
-    login_show_company_name = COALESCE((v_filtered->>'login_show_company_name')::boolean, s.login_show_company_name),
-    login_show_title = COALESCE((v_filtered->>'login_show_title')::boolean, s.login_show_title),
-    sso_google_enabled = COALESCE((v_filtered->>'sso_google_enabled')::boolean, s.sso_google_enabled),
-    sso_microsoft_enabled = COALESCE((v_filtered->>'sso_microsoft_enabled')::boolean, s.sso_microsoft_enabled),
-    -- 1522: white-label SSO. The IDs and the directory hint are ordinary
-    -- settings. The two SECRETS are written here too and the encrypt trigger
-    -- moves each one into its _enc column on the way in, so the plaintext
-    -- column is empty by the time the row is committed. An empty string means
-    -- "clear it", which is how a firm turns white-label SSO back off; COALESCE
-    -- alone would make that impossible.
-    sso_google_client_id = COALESCE((v_filtered->>'sso_google_client_id')::text, s.sso_google_client_id),
-    sso_ms_client_id = COALESCE((v_filtered->>'sso_ms_client_id')::text, s.sso_ms_client_id),
-    sso_ms_tenant = COALESCE((v_filtered->>'sso_ms_tenant')::text, s.sso_ms_tenant),
-    sso_google_client_secret = CASE WHEN v_filtered ? 'sso_google_client_secret'
-      THEN NULLIF(v_filtered->>'sso_google_client_secret', '') ELSE s.sso_google_client_secret END,
-    sso_google_client_secret_enc = CASE WHEN v_filtered ? 'sso_google_client_secret' AND NULLIF(v_filtered->>'sso_google_client_secret', '') IS NULL
-      THEN NULL ELSE s.sso_google_client_secret_enc END,
-    sso_ms_client_secret = CASE WHEN v_filtered ? 'sso_ms_client_secret'
-      THEN NULLIF(v_filtered->>'sso_ms_client_secret', '') ELSE s.sso_ms_client_secret END,
-    sso_ms_client_secret_enc = CASE WHEN v_filtered ? 'sso_ms_client_secret' AND NULLIF(v_filtered->>'sso_ms_client_secret', '') IS NULL
-      THEN NULL ELSE s.sso_ms_client_secret_enc END,
-    smtp_host = COALESCE((v_filtered->>'smtp_host')::text, s.smtp_host),
-    smtp_port = COALESCE((v_filtered->>'smtp_port')::integer, s.smtp_port),
-    smtp_user = COALESCE((v_filtered->>'smtp_user')::text, s.smtp_user),
-    smtp_pass = COALESCE((v_filtered->>'smtp_pass')::text, s.smtp_pass),
-    smtp_from_name = COALESCE((v_filtered->>'smtp_from_name')::text, s.smtp_from_name),
-    smtp_from_email = COALESCE((v_filtered->>'smtp_from_email')::text, s.smtp_from_email),
-    email_enabled = COALESCE((v_filtered->>'email_enabled')::boolean, s.email_enabled),
-    severity_colors = COALESCE((v_filtered->'severity_colors')::jsonb, s.severity_colors),
-    severity_style  = COALESCE((v_filtered->'severity_style')::jsonb, s.severity_style),
-    notification_color = COALESCE((v_filtered->>'notification_color')::text, s.notification_color),
-    toast_success_color = COALESCE((v_filtered->>'toast_success_color')::text, s.toast_success_color),
-    google_api_key = COALESCE((v_filtered->>'google_api_key')::text, s.google_api_key),
-    currency_code = COALESCE((v_filtered->>'currency_code')::text, s.currency_code),
-    currency_symbol = COALESCE((v_filtered->>'currency_symbol')::text, s.currency_symbol),
-    day_rate = COALESCE((v_filtered->>'day_rate')::integer, s.day_rate),
-    vat_rate = COALESCE((v_filtered->>'vat_rate')::numeric, s.vat_rate),
-    vat_number = COALESCE((v_filtered->>'vat_number')::text, s.vat_number),
-    assessment_types = COALESCE((v_filtered->'assessment_types')::jsonb, s.assessment_types),
-    session_timeout_minutes = COALESCE((v_filtered->>'session_timeout_minutes')::integer, s.session_timeout_minutes),
-    theme_dark = COALESCE((v_filtered->'theme_dark')::jsonb, s.theme_dark),
-    theme_light = COALESCE((v_filtered->'theme_light')::jsonb, s.theme_light),
-    stripe_enabled = COALESCE((v_filtered->>'stripe_enabled')::boolean, s.stripe_enabled),
-    stripe_publishable_key = COALESCE((v_filtered->>'stripe_publishable_key')::text, s.stripe_publishable_key),
-    stripe_secret_key = COALESCE((v_filtered->>'stripe_secret_key')::text, s.stripe_secret_key),
-    stripe_webhook_secret = COALESCE((v_filtered->>'stripe_webhook_secret')::text, s.stripe_webhook_secret),
-    stripe_success_url = COALESCE((v_filtered->>'stripe_success_url')::text, s.stripe_success_url),
-    ai_provider = COALESCE((v_filtered->>'ai_provider')::text, s.ai_provider),
-    ai_api_key = COALESCE((v_filtered->>'ai_api_key')::text, s.ai_api_key),
-    meeting_integration = COALESCE((v_filtered->>'meeting_integration')::text, s.meeting_integration),
-    contact_integration = COALESCE((v_filtered->>'contact_integration')::text, s.contact_integration),
-    pdf_templates = COALESCE((v_filtered->'pdf_templates')::jsonb, s.pdf_templates),
-    ai_custom_url = COALESCE((v_filtered->>'ai_custom_url')::text, s.ai_custom_url),
-    ai_custom_model = COALESCE((v_filtered->>'ai_custom_model')::text, s.ai_custom_model),
-    ai_custom_format = COALESCE((v_filtered->>'ai_custom_format')::text, s.ai_custom_format),
-    -- 1832: a text column, read as text (jsonb beside text is refused by COALESCE).
-    ai_custom_headers = COALESCE((v_filtered->>'ai_custom_headers')::text, s.ai_custom_headers),
-    ai_custom_max_tokens = COALESCE((v_filtered->>'ai_custom_max_tokens')::integer, s.ai_custom_max_tokens),
-    ai_ollama_num_ctx = COALESCE((v_filtered->>'ai_ollama_num_ctx')::integer, s.ai_ollama_num_ctx),
-    logo_data = COALESCE((v_filtered->>'logo_data')::text, s.logo_data),
-    color_bg = COALESCE((v_filtered->>'color_bg')::varchar, s.color_bg),
-    color_border = COALESCE((v_filtered->>'color_border')::varchar, s.color_border),
-    color_card = COALESCE((v_filtered->>'color_card')::varchar, s.color_card),
-    color_muted = COALESCE((v_filtered->>'color_muted')::varchar, s.color_muted),
-    color_primary = COALESCE((v_filtered->>'color_primary')::varchar, s.color_primary),
-    color_secondary = COALESCE((v_filtered->>'color_secondary')::varchar, s.color_secondary),
-    color_text = COALESCE((v_filtered->>'color_text')::varchar, s.color_text),
-    color_hover = COALESCE((v_filtered->>'color_hover')::text, s.color_hover),
-    teams_tenant_id = COALESCE((v_filtered->>'teams_tenant_id')::text, s.teams_tenant_id),
-    teams_client_id = COALESCE((v_filtered->>'teams_client_id')::text, s.teams_client_id),
-    teams_client_secret = COALESCE((v_filtered->>'teams_client_secret')::text, s.teams_client_secret),
-    teams_user_email = COALESCE((v_filtered->>'teams_user_email')::text, s.teams_user_email),
-    email_templates = COALESCE((v_filtered->'email_templates')::jsonb, s.email_templates),
-    loa_signatory_name = COALESCE((v_filtered->>'loa_signatory_name')::text, s.loa_signatory_name),
-    loa_signatory_title = COALESCE((v_filtered->>'loa_signatory_title')::text, s.loa_signatory_title),
-    loa_signature_data = COALESCE((v_filtered->>'loa_signature_data')::text, s.loa_signature_data),
-    session_timeout_action = COALESCE((v_filtered->>'session_timeout_action')::text, s.session_timeout_action),
-    session_signout_minutes = COALESCE((v_filtered->>'session_signout_minutes')::integer, s.session_signout_minutes),
-    session_refresh_buffer_minutes = COALESCE((v_filtered->>'session_refresh_buffer_minutes')::integer, s.session_refresh_buffer_minutes),
-    show_tester_teams = COALESCE((v_filtered->>'show_tester_teams')::boolean, s.show_tester_teams),
-    show_tester_slack = COALESCE((v_filtered->>'show_tester_slack')::boolean, s.show_tester_slack),
-    google_review_url = COALESCE((v_filtered->>'google_review_url')::text, s.google_review_url),
-    feedback_mode = COALESCE((v_filtered->>'feedback_mode')::text, s.feedback_mode),
-    loa_visibility = COALESCE((v_filtered->>'loa_visibility')::text, s.loa_visibility),
-    sig_name = COALESCE((v_filtered->>'sig_name')::text, s.sig_name),
-    sig_title = COALESCE((v_filtered->>'sig_title')::text, s.sig_title),
-    sig_email = COALESCE((v_filtered->>'sig_email')::text, s.sig_email),
-    sig_phone = COALESCE((v_filtered->>'sig_phone')::text, s.sig_phone),
-    sig_teams = COALESCE((v_filtered->>'sig_teams')::text, s.sig_teams),
-    sig_slack = COALESCE((v_filtered->>'sig_slack')::text, s.sig_slack),
-    sig_html = COALESCE((v_filtered->>'sig_html')::text, s.sig_html),
-    email_signature_enabled = COALESCE((v_filtered->>'email_signature_enabled')::boolean, s.email_signature_enabled),
-    notify_test_started = COALESCE((v_filtered->>'notify_test_started')::boolean, s.notify_test_started),
-    notify_test_ended = COALESCE((v_filtered->>'notify_test_ended')::boolean, s.notify_test_ended),
-    notify_critical_finding = COALESCE((v_filtered->>'notify_critical_finding')::boolean, s.notify_critical_finding),
-    notify_proposal_sent = COALESCE((v_filtered->>'notify_proposal_sent')::boolean, s.notify_proposal_sent),
-    notify_invoice_sent = COALESCE((v_filtered->>'notify_invoice_sent')::boolean, s.notify_invoice_sent),
-    notify_tester_assigned = COALESCE((v_filtered->>'notify_tester_assigned')::boolean, s.notify_tester_assigned),
-    notify_credentials_submitted = COALESCE((v_filtered->>'notify_credentials_submitted')::boolean, s.notify_credentials_submitted),
-    notify_comment_reply = COALESCE((v_filtered->>'notify_comment_reply')::boolean, s.notify_comment_reply),
-    notify_report_delivered = COALESCE((v_filtered->>'notify_report_delivered')::boolean, s.notify_report_delivered),
-    notify_new_sign_in = COALESCE((v_filtered->>'notify_new_sign_in')::boolean, s.notify_new_sign_in),
-    notify_new_device_sign_in = COALESCE((v_filtered->>'notify_new_device_sign_in')::boolean, s.notify_new_device_sign_in),
-    notify_mfa_changed = COALESCE((v_filtered->>'notify_mfa_changed')::boolean, s.notify_mfa_changed),
-    notify_role_changed = COALESCE((v_filtered->>'notify_role_changed')::boolean, s.notify_role_changed),
-    notify_user_created = COALESCE((v_filtered->>'notify_user_created')::boolean, s.notify_user_created),
-    notify_session_revoked = COALESCE((v_filtered->>'notify_session_revoked')::boolean, s.notify_session_revoked),
-    exec_summary_prompt = COALESCE((v_filtered->>'exec_summary_prompt')::text, s.exec_summary_prompt),
-    finding_desc_prompt = COALESCE((v_filtered->>'finding_desc_prompt')::text, s.finding_desc_prompt),
-    finding_rem_prompt = COALESCE((v_filtered->>'finding_rem_prompt')::text, s.finding_rem_prompt),
-    retest_summary_prompt = COALESCE((v_filtered->>'retest_summary_prompt')::text, s.retest_summary_prompt),
-    proposals_enabled = COALESCE((v_filtered->>'proposals_enabled')::boolean, s.proposals_enabled),
-    invoices_enabled = COALESCE((v_filtered->>'invoices_enabled')::boolean, s.invoices_enabled),
-    feedback_enabled = COALESCE((v_filtered->>'feedback_enabled')::boolean, s.feedback_enabled),
-    meet_calendar_enabled = COALESCE((v_filtered->>'meet_calendar_enabled')::boolean, s.meet_calendar_enabled),
-    meetings_enabled = COALESCE((v_filtered->>'meetings_enabled')::boolean, s.meetings_enabled),
-    contacts_enabled = COALESCE((v_filtered->>'contacts_enabled')::boolean, s.contacts_enabled),
-    dashboard_enabled = COALESCE((v_filtered->>'dashboard_enabled')::boolean, s.dashboard_enabled),
-    dashboard_layouts = COALESCE((v_filtered->'dashboard_layouts')::jsonb, s.dashboard_layouts),
-    proposal_multi_year_enabled = COALESCE((v_filtered->>'proposal_multi_year_enabled')::boolean, s.proposal_multi_year_enabled),
-    proposal_subscription_enabled = COALESCE((v_filtered->>'proposal_subscription_enabled')::boolean, s.proposal_subscription_enabled),
-    proposal_custom_titles = COALESCE((v_filtered->>'proposal_custom_titles')::boolean, s.proposal_custom_titles),
-    auto_start_enabled = COALESCE((v_filtered->>'auto_start_enabled')::boolean, s.auto_start_enabled),
-    auto_start_time = COALESCE((v_filtered->>'auto_start_time')::text, s.auto_start_time),
-    auto_complete_enabled = COALESCE((v_filtered->>'auto_complete_enabled')::boolean, s.auto_complete_enabled),
-    auto_complete_time = COALESCE((v_filtered->>'auto_complete_time')::text, s.auto_complete_time),
-    automation_timezone = COALESCE((v_filtered->>'automation_timezone')::text, s.automation_timezone),
-    automation_workdays_only = COALESCE((v_filtered->>'automation_workdays_only')::boolean, s.automation_workdays_only),
-    auto_credentials_enabled = COALESCE((v_filtered->>'auto_credentials_enabled')::boolean, s.auto_credentials_enabled),
-    auto_credentials_time = COALESCE((v_filtered->>'auto_credentials_time')::text, s.auto_credentials_time),
-    auto_credentials_days = COALESCE((v_filtered->>'auto_credentials_days')::text, s.auto_credentials_days),
-    self_scan_default_hour = COALESCE((v_filtered->>'self_scan_default_hour')::smallint, s.self_scan_default_hour),
-    mail_outbox_enabled = COALESCE((v_filtered->>'mail_outbox_enabled')::boolean, s.mail_outbox_enabled),
-    invoice_automation = COALESCE((v_filtered->>'invoice_automation')::text, s.invoice_automation),
-    invoice_auto_send_days = COALESCE((v_filtered->>'invoice_auto_send_days')::integer, s.invoice_auto_send_days),
-    filename_templates = COALESCE((v_filtered->'filename_templates')::jsonb, s.filename_templates),
-    updated_at = CASE WHEN v_filtered ? 'updated_at' THEN (v_filtered->>'updated_at')::timestamptz ELSE now() END
-  WHERE s.id = v_id;
-
-  RETURN true;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_update_settings(jsonb, text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ── rpc_profile_lookup ──
-DROP FUNCTION IF EXISTS public.rpc_profile_lookup(text, text);
-DROP FUNCTION IF EXISTS public.rpc_profile_lookup(text, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_profile_lookup(p_email text, p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_row RECORD; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_profile_lookup');
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT id, name, role, active, email INTO v_row FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true LIMIT 1;
-  IF NOT FOUND THEN RETURN jsonb_build_object('found', false); END IF;
-  RETURN jsonb_build_object('found', true, 'id', v_row.id, 'name', v_row.name, 'email', v_row.email);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_profile_lookup(text, text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_profile_lookup(text,text,jsonb), defined again below)
 
 
 -- ── rpc_get_admin_email ──
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text);
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_get_admin_email(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
-RETURNS text LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_email text; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_get_admin_email');
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT email INTO v_email FROM public.profiles WHERE role = 'admin' AND active = true ORDER BY created_at ASC LIMIT 1;
-  RETURN v_email;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_get_admin_email(text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_get_admin_email(text,jsonb), defined again below)
 
 
 -- ── Login code RPCs ──
 -- These are called frequently (every login email). Keep dual-auth for rollout.
-DROP FUNCTION IF EXISTS public.rpc_login_code_create(text, text, timestamptz, text);
-DROP FUNCTION IF EXISTS public.rpc_login_code_create(text, text, timestamptz, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_login_code_create(
   p_email text, p_code text, p_expires_at timestamptz,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
@@ -9516,8 +8339,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_login_code_create(text, text, timestamptz, text, jsonb) TO anon, authenticated, service_role;
 
-DROP FUNCTION IF EXISTS public.rpc_login_code_verify(text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_login_code_verify(text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_login_code_verify(
   p_email text, p_code text,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
@@ -9539,8 +8360,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_login_code_verify(text, text, text, jsonb) TO anon, authenticated, service_role;
 
-DROP FUNCTION IF EXISTS public.rpc_login_code_invalidate(text, text);
-DROP FUNCTION IF EXISTS public.rpc_login_code_invalidate(text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_login_code_invalidate(
   p_email text,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
@@ -9556,8 +8375,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_login_code_invalidate(text, text, jsonb) TO anon, authenticated, service_role;
 
-DROP FUNCTION IF EXISTS public.rpc_login_code_count_recent(text, timestamptz, text);
-DROP FUNCTION IF EXISTS public.rpc_login_code_count_recent(text, timestamptz, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_login_code_count_recent(
   p_email text, p_since timestamptz,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
@@ -9574,8 +8391,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_login_code_count_recent(text, timestamptz, 
 
 
 -- ── rpc_verify_totp (from byo-mfa-enforcement.sql) ──
-DROP FUNCTION IF EXISTS public.rpc_verify_totp(text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_verify_totp(text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_verify_totp(
   p_email text, p_code text,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
@@ -9621,34 +8436,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_verify_totp(text, text, text, jsonb) TO ano
 
 -- ── rpc_clear_mfa (renamed rpc_admin_reset_mfa for clarity) ──
 -- Kept rpc_clear_mfa as a wrapper for backward compat during rollout.
-DROP FUNCTION IF EXISTS public.rpc_clear_mfa(text, text);
-DROP FUNCTION IF EXISTS public.rpc_clear_mfa(text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_mfa(text, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_admin_reset_mfa(
-  p_email text,
-  p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
-) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_auth_id uuid; v_mode text;
-BEGIN
-  -- Resetting another user's MFA is an authorisation action and now requires a
-  -- signed-in ADMIN of this portal. Pental's provisioning credential no longer
-  -- grants it, so Pental cannot clear MFA and impersonate a user. A firm that
-  -- loses every admin recovers through their own Supabase project.
-  IF auth.uid() IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE auth_user_id = auth.uid() AND role = 'admin' AND active = true
-  ) THEN
-    RAISE EXCEPTION 'Admin session required';
-  END IF;
-  SELECT auth_user_id INTO v_auth_id FROM public.profiles WHERE lower(email) = lower(p_email) AND active = true;
-  IF v_auth_id IS NULL THEN RETURN false; END IF;
-  UPDATE public.profiles SET totp_secret = NULL, totp_attempts = 0, totp_locked_until = NULL
-    WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM public._clear_mfa_verified(v_auth_id);
-  RETURN true;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_admin_reset_mfa(text, text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_admin_reset_mfa(text,text,jsonb), defined again below)
 
 -- ── rpc_admin_reset_all_portal_mfa ────────────────────────────────────────
 -- Wipes TOTP + WebAuthn for EVERY portal user in this BYO database.
@@ -9658,7 +8446,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_admin_reset_mfa(text, text, jsonb) TO anon,
 --
 -- Returns the number of profiles touched and webauthn rows deleted so
 -- the caller can confirm the wipe actually did something.
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_all_portal_mfa(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_admin_reset_all_portal_mfa(
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -9750,148 +8537,13 @@ COMMENT ON FUNCTION public.rpc_admin_reset_all_portal_mfa(text, jsonb) IS
 --   2. Run the exact same body as rpc_admin_reset_mfa (including
 --      _clear_mfa_verified and active=true filter) to keep behaviour
 --      identical.
-DROP FUNCTION IF EXISTS public.rpc_clear_mfa(text, text);
-CREATE OR REPLACE FUNCTION public.rpc_clear_mfa(
-  p_email text, p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
-) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_mode text; v_auth_id uuid;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_clear_mfa');
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Invalid secret'; END IF;
-  SELECT auth_user_id INTO v_auth_id FROM public.profiles
-    WHERE lower(email) = lower(p_email) AND active = true;
-  IF v_auth_id IS NULL THEN RETURN false; END IF;
-  -- Same column guard as rpc_save_totp_secret: it only lets admin/senior touch
-  -- totp_secret, so this path failed with "Cannot change MFA config" for every
-  -- other role. This function has already decided the caller is entitled to the
-  -- change, so raise the guard's own flag and drop it straight after.
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  UPDATE public.profiles
-    SET totp_secret = NULL, totp_attempts = 0, totp_locked_until = NULL
-    WHERE lower(email) = lower(p_email) AND active = true;
-  PERFORM set_config('pental.bypass_protect', 'false', true);
-  PERFORM public._clear_mfa_verified(v_auth_id);
-  RETURN true;
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_clear_mfa(text, text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_clear_mfa(text,text,jsonb), defined again below)
 
 
 -- ── rpc_bulk_import (replace with dual-auth + advisory lock) ──
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_import(
-  p_table text, p_rows jsonb,
-  p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE
-  r jsonb; v_inserted integer := 0; v_errors integer := 0; v_last_err text := '';
-  v_cols text[]; v_col_types text[]; v_sql text; v_key text; v_vals text[];
-  v_col_list text; v_col_type text; v_idx int; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_bulk_import');
-  IF v_mode IS NULL THEN RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Invalid provision secret'); END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_rows IS NULL OR jsonb_typeof(p_rows) != 'array' OR jsonb_array_length(p_rows) = 0 THEN
-    RETURN jsonb_build_object('success', true, 'inserted', 0, 'errors', 0);
-  END IF;
-  IF p_table IN ('_internal_secrets','_credentials_key','_encryption_keys') THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Table is reserved and cannot be imported');
-  END IF;
-  IF p_table = 'profiles_client_restore' THEN
-    FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
-      BEGIN UPDATE profiles SET client_id = (r->>'client_id')::uuid WHERE id = (r->>'id')::uuid;
-      EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; v_last_err := SQLERRM; END;
-    END LOOP;
-    RETURN jsonb_build_object('success', v_errors = 0, 'inserted', jsonb_array_length(p_rows) - v_errors, 'errors', v_errors, 'last_error', v_last_err);
-  END IF;
-  SELECT array_agg(column_name::text ORDER BY ordinal_position),
-         array_agg(data_type::text ORDER BY ordinal_position)
-    INTO v_cols, v_col_types
-    FROM information_schema.columns WHERE table_schema = 'public' AND table_name = p_table;
-  IF v_cols IS NULL THEN RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1, 'last_error', 'Table not found: ' || p_table); END IF;
-  FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
-    BEGIN
-      v_vals := ARRAY[]::text[]; v_col_list := '';
-      FOR v_key IN SELECT * FROM jsonb_object_keys(r) LOOP
-        IF r->v_key IS NULL OR jsonb_typeof(r->v_key) = 'null' THEN CONTINUE; END IF;
-        v_idx := array_position(v_cols, v_key);
-        IF v_idx IS NOT NULL THEN
-          v_col_type := v_col_types[v_idx];
-          v_col_list := v_col_list || CASE WHEN v_col_list = '' THEN '' ELSE ',' END || quote_ident(v_key);
-          IF v_col_type = 'jsonb' OR v_col_type = 'json' THEN
-            v_vals := v_vals || (quote_literal((r->v_key)::text) || '::jsonb');
-          ELSIF v_col_type = 'bytea' THEN
-            v_vals := v_vals || (quote_literal(r->>v_key) || '::bytea');
-          ELSE
-            v_vals := v_vals || quote_nullable(r ->> v_key);
-          END IF;
-        END IF;
-      END LOOP;
-      IF v_col_list != '' THEN
-        v_sql := 'INSERT INTO ' || quote_ident(p_table) || ' (' || v_col_list || ') VALUES (' || array_to_string(v_vals, ',') || ')';
-        EXECUTE v_sql;
-      END IF;
-      v_inserted := v_inserted + 1;
-    EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; v_last_err := SQLERRM; END;
-  END LOOP;
-  RETURN jsonb_build_object('success', v_errors = 0, 'inserted', v_inserted, 'errors', v_errors, 'last_error', v_last_err);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_bulk_import(text, jsonb, text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ── rpc_bulk_auth ──
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_auth(
-  p_profiles jsonb,
-  p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE r jsonb; v_created int := 0; v_errors int := 0; v_auth_id uuid; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_bulk_auth');
-  IF v_mode IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'created', 0, 'errors', 1, 'error', 'Invalid provision secret');
-  END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_profiles IS NULL OR jsonb_typeof(p_profiles) != 'array' THEN
-    RETURN jsonb_build_object('success', true, 'created', 0);
-  END IF;
-  FOR r IN SELECT * FROM jsonb_array_elements(p_profiles) LOOP
-    BEGIN
-      v_auth_id := COALESCE((r->>'auth_user_id')::uuid, (r->>'id')::uuid);
-      IF EXISTS (SELECT 1 FROM auth.users WHERE id = v_auth_id) THEN CONTINUE; END IF;
-      INSERT INTO auth.users (
-        id, instance_id, email, encrypted_password, email_confirmed_at, aud, role,
-        raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
-        confirmation_token, email_change, email_change_token_new, email_change_token_current,
-        email_change_confirm_status, phone, phone_change, phone_change_token,
-        reauthentication_token, is_sso_user, is_anonymous, recovery_token
-      ) VALUES (
-        v_auth_id, '00000000-0000-0000-0000-000000000000', lower(r->>'email'),
-        extensions.crypt(gen_random_uuid()::text, extensions.gen_salt('bf')),
-        now(), 'authenticated', 'authenticated',
-        jsonb_build_object('provider', 'email', 'providers', ARRAY['email']),
-        jsonb_build_object('name', COALESCE(r->>'name', '')),
-        now(), now(), '', '', '', '', 0, NULL, '', '', '', false, false, ''
-      );
-      INSERT INTO auth.identities (
-        id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
-      ) VALUES (
-        gen_random_uuid(), v_auth_id, lower(r->>'email'),
-        jsonb_build_object('sub', v_auth_id::text, 'email', lower(r->>'email'), 'email_verified', true),
-        'email', now(), now(), now()
-      );
-      UPDATE public.profiles SET auth_user_id = v_auth_id
-        WHERE lower(email) = lower(r->>'email') AND (auth_user_id IS NULL OR auth_user_id != v_auth_id);
-      v_created := v_created + 1;
-    EXCEPTION WHEN OTHERS THEN v_errors := v_errors + 1; END;
-  END LOOP;
-  RETURN jsonb_build_object('success', v_errors = 0, 'created', v_created, 'errors', v_errors);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_bulk_auth(jsonb, text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -9910,9 +8562,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_bulk_auth(jsonb, text, jsonb) TO anon, auth
 -- read everything). Now an address with no active profile is refused. The
 -- one creation left is the auth.users row for a person the firm invited who
 -- has never signed in, linked to their existing profile.
-DROP FUNCTION IF EXISTS public.rpc_set_bridge_password(text, text);
-DROP FUNCTION IF EXISTS public.rpc_set_bridge_password(text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_set_bridge_password(text, text, text, jsonb);
 
 CREATE OR REPLACE FUNCTION public.rpc_set_bridge_password(
   p_email text,
@@ -10022,14 +8671,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_set_bridge_password(text, text, text, jsonb
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- 12b. REMOVE rpc_export_all (replaced by per-table below)
--- ═══════════════════════════════════════════════════════════════════════════
-DROP FUNCTION IF EXISTS public.rpc_export_all();
-DROP FUNCTION IF EXISTS public.rpc_export_all(text);
-DROP FUNCTION IF EXISTS public.rpc_export_all(text, jsonb);
-
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- 13. PER-TABLE EXPORT RPCs (used by master→BYO migration)
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Replacement for rpc_export_all. Each function returns rows from ONE table.
@@ -10093,8 +8734,6 @@ END $gen$;
 -- 14. rpc_cleanup_orphan_auth ROLE-GATE
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Previously: anyone authenticated could call. Now admin-only or signed.
-DROP FUNCTION IF EXISTS public.rpc_cleanup_orphan_auth(text);
-DROP FUNCTION IF EXISTS public.rpc_cleanup_orphan_auth(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_cleanup_orphan_auth(
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
@@ -10215,13 +8854,29 @@ REVOKE EXECUTE ON FUNCTION public._get_cred_key() FROM PUBLIC, anon, authenticat
 -- is; one that cannot be (an address that is not one, the first's own, one
 -- named twice, or past the testers the firm pays for, as
 -- _enforce_user_limit refuses it) is left out and said, and the rest still are.
+-- 2313: ONCE THE DATABASE IS CONNECTED, PENTAL'S OWN SIGNED CALL ALONE. [stated]
+-- Arian, 14 December 2026: "at the start you can add multiple admins in the
+-- setup, just to check this cant be abused". The install token is used up when
+-- the database is connected on pental.io (rpc_provisioning_complete), days
+-- before the portal goes live perhaps, and from then until its first
+-- administrator was made this call made anybody one who held the database's
+-- address and anon key: the portal's own address hands those out once a firm's
+-- domain is verified, before it goes live. Now, with the token used up, it
+-- takes an envelope signed by both of Pental's keys for this call
+-- (`p_auth`, _verify_pental_auth: this database's firm, once, within minutes),
+-- as complete-setup sends it. Connected is told by what connecting leaves: the
+-- provisioning secret stored, or one of Pental's keys planted (the token's slot
+-- is empty both before and after). With the token there it is asked for as
+-- before; on a database pental.io has not connected (nobody but the firm holds
+-- its key) it is as it was.
 DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text);
 DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text, text);
 DROP FUNCTION IF EXISTS public.rpc_bootstrap_admin(text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_bootstrap_admin(
-  p_email text, p_name text, p_install_token text DEFAULT NULL, p_others jsonb DEFAULT NULL
+  p_email text, p_name text, p_install_token text DEFAULT NULL, p_others jsonb DEFAULT NULL, p_auth jsonb DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE
+  v_signed boolean := false;
   v_count integer;
   v_uid uuid;
   v_expected_hash text;
@@ -10248,6 +8903,13 @@ BEGIN
     v_provided_hash := encode(extensions.digest(p_install_token, 'sha256'), 'hex');
     IF v_provided_hash IS DISTINCT FROM v_expected_hash THEN
       RETURN jsonb_build_object('error', 'Invalid install token');
+    END IF;
+  -- 2313: the token used up, the database connected: Pental's signed call alone.
+  ELSIF COALESCE(octet_length(public._pental_pubkey_a()), 0) > 0 OR COALESCE(octet_length(public._pental_pubkey_b()), 0) > 0
+        OR EXISTS (SELECT 1 FROM public._internal_secrets WHERE key = 'PROVISION_SECRET' AND COALESCE(value, '') <> '') THEN
+    v_signed := true;
+    IF NOT public._verify_pental_auth(p_auth, 'rpc_bootstrap_admin') THEN
+      RETURN jsonb_build_object('error', 'The first administrators are made by Pental as the portal goes live.');
     END IF;
   END IF;
   -- If no hash in Vault (very first boot before rpc_bulk_clean ran), permit.
@@ -10342,13 +9004,13 @@ BEGIN
   END IF;
 
   INSERT INTO public._pental_rpc_audit_log (op, auth_mode, result)
-    VALUES ('rpc_bootstrap_admin', 'install_token', 'ok');
+    VALUES ('rpc_bootstrap_admin', CASE WHEN v_signed THEN 'signed' ELSE 'install_token' END, 'ok');
 
   RETURN jsonb_build_object('success', true, 'user_id', v_uid, 'message', 'Admin account created',
     'admins', v_made, 'admins_left', v_left);
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb, jsonb) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -10363,81 +9025,11 @@ GRANT EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb) TO
 -- callers sending only {..., p_secret} hit the pre-existing function.
 
 -- rpc_bulk_import_keys: signed overload
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_bulk_import_keys(
-  p_table text, p_rows jsonb,
-  p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE
-  v_mode text;
-  r jsonb; v_inserted integer := 0; v_errors integer := 0; v_last_err text := '';
-  v_cols text[]; v_col_types text[]; v_sql text; v_key text; v_vals text[];
-  v_col_list text; v_col_type text; v_idx int;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_bulk_import_keys');
-  IF v_mode IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1,
-      'last_error', 'Unauthorised');
-  END IF;
-  IF p_table NOT IN ('_credentials_key','_encryption_keys') THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1,
-      'last_error', 'Only _credentials_key and _encryption_keys accepted');
-  END IF;
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  IF p_rows IS NULL OR jsonb_typeof(p_rows) != 'array' OR jsonb_array_length(p_rows) = 0 THEN
-    RETURN jsonb_build_object('success', true, 'inserted', 0, 'errors', 0);
-  END IF;
-  EXECUTE 'DELETE FROM ' || quote_ident(p_table) || ' WHERE true';
-  SELECT array_agg(column_name::text ORDER BY ordinal_position),
-         array_agg(data_type::text ORDER BY ordinal_position)
-    INTO v_cols, v_col_types
-    FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = p_table;
-  IF v_cols IS NULL THEN
-    RETURN jsonb_build_object('success', false, 'inserted', 0, 'errors', 1,
-      'last_error', 'Table not found: ' || p_table);
-  END IF;
-  FOR r IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
-    BEGIN
-      v_vals := ARRAY[]::text[];
-      v_col_list := '';
-      FOR v_idx IN 1..array_length(v_cols, 1) LOOP
-        v_key := v_cols[v_idx];
-        v_col_type := v_col_types[v_idx];
-        IF r ? v_key THEN
-          IF v_col_list = '' THEN v_col_list := quote_ident(v_key);
-          ELSE v_col_list := v_col_list || ',' || quote_ident(v_key); END IF;
-          IF r->>v_key IS NULL THEN
-            v_vals := array_append(v_vals, 'NULL');
-          ELSE
-            v_vals := array_append(v_vals,
-              quote_literal(r->>v_key) || '::' || v_col_type);
-          END IF;
-        END IF;
-      END LOOP;
-      IF v_col_list != '' THEN
-        v_sql := format('INSERT INTO %I (%s) VALUES (%s) ON CONFLICT DO NOTHING',
-                        p_table, v_col_list, array_to_string(v_vals, ','));
-        EXECUTE v_sql;
-        v_inserted := v_inserted + 1;
-      END IF;
-    EXCEPTION WHEN OTHERS THEN
-      v_errors := v_errors + 1;
-      v_last_err := SQLERRM;
-    END;
-  END LOOP;
-  RETURN jsonb_build_object('success', v_errors = 0, 'inserted', v_inserted,
-    'errors', v_errors, 'last_error', v_last_err);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_bulk_import_keys(text, jsonb, text, jsonb)
-  TO anon, authenticated, service_role;
 
 
 -- rpc_save_totp_secret: signed overload
 -- Original signature: (p_email text, p_totp_secret text, p_secret text)
 -- New overload adds p_auth jsonb for signed-first auth.
-DROP FUNCTION IF EXISTS public.rpc_save_totp_secret(text, text, text, jsonb);
 -- rpc_save_totp_secret: signed overload, hardened.
 --
 -- Earlier overload accepted any signed-or-secret auth and blindly
@@ -10463,13 +9055,6 @@ DROP FUNCTION IF EXISTS public.rpc_save_totp_secret(text, text, text, jsonb);
 -- only fires when caller is saving their OWN secret AND the code
 -- matches, so an admin/attacker rotating someone else's secret
 -- doesn't get the stamp on the victim's session.
-DROP FUNCTION IF EXISTS public.rpc_save_totp_secret(text, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_save_totp_secret(text, text, text, text, jsonb);
--- 1798: and the three-argument form, which took the provisioning secret alone
--- and wrote any user's authenticator secret with no code and no signature.
--- Nothing calls it (the portal saves through the five-argument form below,
--- from api/admin.js, signed and with a code), so it goes.
-DROP FUNCTION IF EXISTS public.rpc_save_totp_secret(text, text, text);
 CREATE OR REPLACE FUNCTION public.rpc_save_totp_secret(
   p_email text,
   p_totp_secret text,
@@ -10835,6 +9420,7 @@ BEGIN
                 AND COALESCE(octet_length(public._pental_pubkey_b()), 0) = 32);
 END;
 $$;
+GRANT EXECUTE ON FUNCTION public.rpc_install_pental_keys(text, text, text) TO anon, authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION public.rpc_install_pental_keys(text, text, text) TO anon, authenticated, service_role;
 
@@ -10863,8 +9449,6 @@ REVOKE EXECUTE ON FUNCTION public._verify_install_token(text) FROM PUBLIC, anon,
 
 
 -- ── rpc_bulk_import: now requires p_install_token ─────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text, jsonb);
 
 CREATE OR REPLACE FUNCTION public.rpc_bulk_import(
   p_install_token text,
@@ -10964,8 +9548,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_bulk_import(text, text, jsonb) TO anon, aut
 
 
 -- ── rpc_bulk_auth: now requires p_install_token ───────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text, jsonb);
 
 CREATE OR REPLACE FUNCTION public.rpc_bulk_auth(
   p_install_token text,
@@ -11027,8 +9609,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_bulk_auth(text, jsonb) TO anon, authenticat
 
 
 -- ── rpc_bulk_import_keys: now requires p_install_token ────────────────────
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text, jsonb);
 
 CREATE OR REPLACE FUNCTION public.rpc_bulk_import_keys(
   p_install_token text,
@@ -11249,13 +9829,8 @@ END $rep$;
 --
 -- ═══════════════════════════════════════════════════════════════════════════
 
--- ─── 1. DROP rpc_export_all ──────────────────────────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_export_all();
-DROP FUNCTION IF EXISTS public.rpc_export_all(text);
-
 
 -- ─── 2. _pental_authorise: 4-arg version with user_jwt requirement ───────
-DROP FUNCTION IF EXISTS public._pental_authorise(jsonb, text, text, boolean);
 
 CREATE OR REPLACE FUNCTION public._pental_authorise(
   p_auth jsonb,
@@ -11369,11 +9944,6 @@ REVOKE INSERT, UPDATE, DELETE ON public._pental_ops_audit FROM PUBLIC, anon, aut
 -- Therefore: these three RPCs are NOT defined. Any caller still trying
 -- to invoke them gets PostgREST 404, which is the right answer.
 
-DROP FUNCTION IF EXISTS public.rpc_update_settings_branding(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_update_settings_branding(jsonb, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_update_settings_branding(jsonb, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_update_smtp_operator(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_mfa_operator(text, text);
 
 -- ─── 1841: A WRITE FROM PENTAL'S SERVERS, ONCE THIS PORTAL SENDS ITS OWN EMAIL
 -- Pental's servers still save the mail connection a firm sets up on
@@ -11588,9 +10158,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_update_settings_branding(jsonb, jsonb) TO a
 
 
 -- ─── 6. rpc_update_settings, require user_jwt, add p_install_token escape
-DROP FUNCTION IF EXISTS public.rpc_update_settings(jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_update_settings(jsonb, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_update_settings(jsonb, text, jsonb, text);
 CREATE OR REPLACE FUNCTION public.rpc_update_settings(
   p_data jsonb,
   p_secret text DEFAULT NULL,
@@ -11724,37 +10291,7 @@ REVOKE EXECUTE ON FUNCTION public._check_install_token(text) FROM PUBLIC, anon, 
 
 
 -- ─── 7. rpc_get_smtp_config, require user_jwt ───────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text);
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_get_smtp_config(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE v_s RECORD; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_get_smtp_config', true);
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Session required'; END IF;
-  SELECT smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from_name, smtp_from_email,
-         company_name, email_enabled, email_templates, accent_color, company_email,
-         -- 1363: the connection travels with the rest. Five definitions of
-         -- this function live in this file and Postgres keeps the last; making
-         -- them agree means re-running the setup cannot change whether a
-         -- connected mailbox is visible to the mailer.
-         smtp_oauth_provider, smtp_oauth_user, smtp_oauth_refresh, smtp_oauth_refresh_enc
-    INTO v_s FROM public.settings LIMIT 1;
-  IF NOT FOUND THEN RETURN '{}'::jsonb; END IF;
-  RETURN jsonb_build_object(
-    'smtp_host', v_s.smtp_host, 'smtp_port', v_s.smtp_port, 'smtp_user', v_s.smtp_user,
-    'smtp_pass', v_s.smtp_pass, 'smtp_from_name', v_s.smtp_from_name,
-    'smtp_from_email', v_s.smtp_from_email, 'company_name', v_s.company_name,
-    'email_enabled', v_s.email_enabled, 'email_templates', v_s.email_templates,
-    'accent_color', v_s.accent_color, 'company_email', v_s.company_email,
-    'smtp_oauth_provider', v_s.smtp_oauth_provider,
-    'smtp_oauth_user', v_s.smtp_oauth_user,
-    'smtp_oauth_refresh', COALESCE(NULLIF(v_s.smtp_oauth_refresh, ''), public._settings_decrypt(v_s.smtp_oauth_refresh_enc))
-  );
-END;
-$$;
+-- 2297: (public.rpc_get_smtp_config(text,jsonb), defined again below)
 -- Grant anon EXECUTE: the cosigner-signed envelope inside the function
 -- body is the security gate. Revoking the PostgREST ACL would make
 -- every portal login route to Pental SMTP fallback because the portal
@@ -11762,8 +10299,6 @@ $$;
 -- call before the function body runs. The function still rejects
 -- unsigned calls via _pental_authorise; the grant just lets the call
 -- reach the body where the real check happens.
-REVOKE ALL ON FUNCTION public.rpc_get_smtp_config(text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ─── 8. rpc_admin_reset_mfa, require user_jwt + admin role ──────────────
@@ -11771,7 +10306,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authe
 -- authenticated AND have admin role. 1810: a firm admin's action only, never
 -- Pental's: a Pental-signed envelope is no longer accepted, alone or beside a
 -- session, and the admin must always have presented a factor this session.
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_mfa(text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_admin_reset_mfa(
   p_email text,
   p_secret text DEFAULT NULL,
@@ -11839,8 +10373,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_admin_reset_mfa(text, text, jsonb) TO anon,
 
 
 -- ─── 9. rpc_clear_mfa, require user_jwt (user clears own MFA) ───────────
-DROP FUNCTION IF EXISTS public.rpc_clear_mfa(text, text);
-DROP FUNCTION IF EXISTS public.rpc_clear_mfa(text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_clear_mfa(
   p_email text,
   p_secret text DEFAULT NULL,
@@ -11895,29 +10427,13 @@ GRANT EXECUTE ON FUNCTION public.rpc_clear_mfa(text, text, jsonb) TO anon, authe
 
 
 -- ─── 11. rpc_get_admin_email, require user_jwt ──────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text);
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_get_admin_email(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE v_email text; v_mode text;
-BEGIN
-  v_mode := public._pental_authorise(p_auth, p_secret, 'rpc_get_admin_email', true);
-  IF v_mode IS NULL THEN RAISE EXCEPTION 'Session required'; END IF;
-  SELECT email INTO v_email FROM public.profiles WHERE role = 'admin' AND active = true LIMIT 1;
-  RETURN v_email;
-END;
-$$;
+-- 2297: (public.rpc_get_admin_email(text,jsonb), defined again below)
 -- Grant anon EXECUTE: same rationale as rpc_get_smtp_config above. The
 -- portal's auth-code lambda calls this with the publishable key during
 -- login flows. Revoking PostgREST ACL would silently break those calls.
-REVOKE ALL ON FUNCTION public.rpc_get_admin_email(text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_get_admin_email(text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ─── 12. Update _pental_rpc_audit_log RLS so admins can inspect ops ──────
-
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -11959,122 +10475,13 @@ REVOKE INSERT, UPDATE, DELETE, SELECT ON public.mfa_recovery_requests FROM PUBLI
 
 -- rpc_request_mfa_recovery: create a recovery code, email it to the user's
 -- own profile email. Requires valid user JWT.
-DROP FUNCTION IF EXISTS public.rpc_request_mfa_recovery();
-CREATE OR REPLACE FUNCTION public.rpc_request_mfa_recovery()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE
-  v_uid uuid;
-  v_email text;
-  v_company text;
-  v_code text;
-  v_recent_count int;
-BEGIN
-  v_uid := auth.uid();
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'Session required'; END IF;
-
-  -- Rate limit: max 3 requests per hour per user
-  SELECT count(*) INTO v_recent_count
-    FROM public.mfa_recovery_requests
-    WHERE auth_user_id = v_uid
-      AND created_at > now() - interval '1 hour';
-  IF v_recent_count >= 3 THEN
-    RAISE EXCEPTION 'Too many recovery requests. Wait up to an hour.';
-  END IF;
-
-  -- Find the user's profile email
-  SELECT email INTO v_email
-    FROM public.profiles
-    WHERE auth_user_id = v_uid AND active = true
-    LIMIT 1;
-  IF v_email IS NULL THEN RAISE EXCEPTION 'Profile not found'; END IF;
-
-  -- Generate 8-digit recovery code
-  v_code := lpad(((random() * 99999999)::bigint)::text, 8, '0');
-
-  -- Store hash + expiry
-  INSERT INTO public.mfa_recovery_requests (auth_user_id, code_hash, expires_at)
-    VALUES (v_uid, encode(extensions.digest(v_code, 'sha256'), 'hex'), now() + interval '15 minutes');
-
-  -- Queue email
-  SELECT company_name INTO v_company FROM public.settings LIMIT 1;
-  BEGIN
-    INSERT INTO public.email_notifications
-      (to_email, subject, body, notification_type, status)
-    VALUES (
-      v_email,
-      'Your authenticator recovery code',
-      '<p>You requested to reset your authenticator on ' || COALESCE(v_company, 'your portal') || '.</p>' ||
-      '<p>Your recovery code is:</p>' ||
-      '<p style="font-size:1.8em;font-weight:700;letter-spacing:0.2em;background:#f6f6f6;padding:14px 20px;border-radius:8px;display:inline-block;">' || v_code || '</p>' ||
-      '<p>It expires in 15 minutes. Enter it on the authenticator verification screen to reset your authenticator.</p>' ||
-      '<p>If you did not request this, ignore this email.</p>',
-      'mfa_recovery_code', 'pending'
-    );
-  EXCEPTION WHEN OTHERS THEN NULL; END;
-
-  -- Audit
-  INSERT INTO public._pental_ops_audit (op, target_email)
-    VALUES ('rpc_request_mfa_recovery', v_email);
-
-  RETURN jsonb_build_object('ok', true, 'emailed', true);
-END;
-$$;
-REVOKE ALL ON FUNCTION public.rpc_request_mfa_recovery() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_request_mfa_recovery() TO anon, authenticated, service_role;
+-- 2297: (public.rpc_request_mfa_recovery(), defined again below)
 
 
 -- rpc_clear_own_mfa_via_recovery: consume a recovery code, clear the
 -- caller's own MFA. Requires user JWT AND valid recovery code that was
 -- delivered to the user's email.
-DROP FUNCTION IF EXISTS public.rpc_clear_own_mfa_via_recovery(text);
-CREATE OR REPLACE FUNCTION public.rpc_clear_own_mfa_via_recovery(p_code text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE
-  v_uid uuid;
-  v_code_hash text;
-  v_request_id bigint;
-BEGIN
-  v_uid := auth.uid();
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'Session required'; END IF;
-
-  IF p_code IS NULL OR length(trim(p_code)) != 8 THEN
-    RAISE EXCEPTION 'Invalid code format';
-  END IF;
-
-  v_code_hash := encode(extensions.digest(trim(p_code), 'sha256'), 'hex');
-
-  SELECT id INTO v_request_id
-    FROM public.mfa_recovery_requests
-    WHERE auth_user_id = v_uid
-      AND code_hash = v_code_hash
-      AND used = false
-      AND expires_at > now()
-    ORDER BY created_at DESC
-    LIMIT 1;
-  IF v_request_id IS NULL THEN
-    RAISE EXCEPTION 'Invalid or expired recovery code';
-  END IF;
-
-  -- Consume the code
-  UPDATE public.mfa_recovery_requests SET used = true WHERE id = v_request_id;
-  -- Also invalidate any other outstanding codes for this user
-  UPDATE public.mfa_recovery_requests SET used = true
-    WHERE auth_user_id = v_uid AND used = false;
-
-  -- Clear MFA
-  UPDATE public.profiles
-    SET totp_secret = NULL, totp_attempts = 0, totp_locked_until = NULL, updated_at = now()
-    WHERE auth_user_id = v_uid;
-  PERFORM public._clear_mfa_verified(v_uid);
-
-  INSERT INTO public._pental_ops_audit (op)
-    VALUES ('rpc_clear_own_mfa_via_recovery');
-
-  RETURN true;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_clear_own_mfa_via_recovery(text), defined again below)
 
 
 -- ─── 15. rpc_bulk_clean, notification on call ───────────────────────────
@@ -12255,11 +10662,6 @@ COMMENT ON FUNCTION public._pental_authorise(jsonb, text, text, boolean) IS
 
 -- (Removed: COMMENT ON FUNCTION rpc_get_management_token, function deleted.)
 
-COMMENT ON FUNCTION public.rpc_request_mfa_recovery() IS
-'User-initiated MFA recovery. Emails an 8-digit code to the user''s profile email. Rate-limited 3/hour. User redeems via rpc_clear_own_mfa_via_recovery.';
-
-COMMENT ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) IS
-'User-initiated MFA reset. Consumes a recovery code. Requires user JWT + valid unexpired code. Replaces the need for rpc_admin_reset_mfa_operator in the common case.';
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ━━ byo-webauthn.sql ━━
@@ -12389,78 +10791,9 @@ END $$;
 -- ─── 5. rpc_register_webauthn, store a new credential ──────────────────
 -- Caller provides credential_id + COSE public key from navigator.credentials.create().
 -- Requires user_jwt: the calling user is the owner of this credential.
-DROP FUNCTION IF EXISTS public.rpc_register_webauthn(text, text, text, text);
-CREATE OR REPLACE FUNCTION public.rpc_register_webauthn(
-  p_credential_id text,
-  p_public_key text,
-  p_rp_id text,
-  p_label text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE v_uid uuid; v_id bigint;
-BEGIN
-  v_uid := auth.uid();
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'Session required'; END IF;
-  -- 1798: only a person with an active profile here enrols a key. A new key
-  -- stamps the session as second-factor fresh, and a session with no profile
-  -- (public sign-up, or a deactivated user) must never be made fresh.
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE auth_user_id = v_uid AND active = true) THEN
-    RAISE EXCEPTION 'Session required';
-  END IF;
-
-  IF p_credential_id IS NULL OR length(p_credential_id) < 16
-     OR p_public_key IS NULL OR length(p_public_key) < 16
-     OR p_rp_id IS NULL OR length(p_rp_id) < 1
-  THEN
-    RAISE EXCEPTION 'Invalid credential data';
-  END IF;
-
-  -- Cap per-user credentials at 10. Protects against a compromised user JWT
-  -- registering thousands of credentials. 10 is more than any human needs
-  -- (laptop Touch ID + phone + 2 hardware keys is typical).
-  IF (SELECT count(*) FROM public.webauthn_credentials WHERE auth_user_id = v_uid) >= 10 THEN
-    RAISE EXCEPTION 'Too many security keys registered. Remove an existing one before adding more.';
-  END IF;
-
-  -- Refuse if this credential_id is already registered (could be replay)
-  IF EXISTS (SELECT 1 FROM public.webauthn_credentials WHERE credential_id = p_credential_id) THEN
-    RAISE EXCEPTION 'Credential already registered';
-  END IF;
-
-  -- Adding a factor to an account that already has MFA requires current MFA (same
-  -- rule as the 5-argument overload and as the authenticator app). Both overloads
-  -- exist as separate functions, so the guard has to be on both or the older
-  -- signature would be an open route to the same bypass.
-  IF NOT public.mfa_is_fresh() AND (
-       EXISTS (SELECT 1 FROM public.webauthn_credentials WHERE auth_user_id = v_uid)
-       OR EXISTS (SELECT 1 FROM public.profiles
-                  WHERE auth_user_id = v_uid AND totp_secret IS NOT NULL AND totp_secret != '')
-     ) THEN
-    RAISE EXCEPTION 'Current MFA verification required to add another factor';
-  END IF;
-
-  INSERT INTO public.webauthn_credentials
-    (auth_user_id, credential_id, public_key, rp_id, label)
-  VALUES (v_uid, p_credential_id, p_public_key, p_rp_id,
-          COALESCE(NULLIF(trim(p_label), ''), 'Unnamed device'))
-  RETURNING id INTO v_id;
-
-  -- Audit
-  INSERT INTO public._pental_ops_audit (op, target_email, fields_changed)
-  VALUES ('rpc_register_webauthn',
-          (SELECT email FROM public.profiles WHERE auth_user_id = v_uid LIMIT 1),
-          jsonb_build_object('credential_id_prefix', left(p_credential_id, 16),
-                             'rp_id', p_rp_id,
-                             'label', p_label));
-
-  RETURN jsonb_build_object('ok', true, 'id', v_id);
-END;
-$$;
-REVOKE ALL ON FUNCTION public.rpc_register_webauthn(text, text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_register_webauthn(text, text, text, text) TO authenticated, service_role;
 
 
 -- ─── 6. rpc_remove_webauthn, user removes one of their own credentials ──
-DROP FUNCTION IF EXISTS public.rpc_remove_webauthn(text);
 CREATE OR REPLACE FUNCTION public.rpc_remove_webauthn(p_credential_id text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE v_uid uuid; v_count int;
@@ -12512,147 +10845,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_remove_webauthn(text) TO authenticated, ser
 --
 -- After verification, it dispatches to the appropriate operation. Currently
 -- supports op = 'rpc_update_settings'.
-DROP FUNCTION IF EXISTS public.rpc_apply_signed_settings(jsonb, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_apply_signed_settings(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_apply_signed_settings(
-  p_payload_canonical text,
-  p_assertion jsonb
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
-DECLARE
-  v_payload jsonb;
-  v_op text;
-  v_nonce text;
-  v_exp bigint;
-  v_credential_id text;
-  v_public_key text;
-  v_owner_uid uuid;
-  v_challenge_b64u text;
-  v_http_response jsonb;
-  v_rp_id text;
-  v_origin text;
-  v_owner_email text;
-  v_attested boolean;
-BEGIN
-  -- ── Parse and validate payload ────────────────────────────────────────
-  -- The portal sends the canonical payload as the EXACT BYTE STRING it
-  -- hashed for the WebAuthn challenge. We parse it for structure but use
-  -- the raw bytes for the hash. This avoids JSON serialization mismatches
-  -- between JS JSON.stringify and Postgres jsonb::text.
-  BEGIN
-    v_payload := p_payload_canonical::jsonb;
-  EXCEPTION WHEN OTHERS THEN
-    RAISE EXCEPTION 'Invalid canonical payload: not valid JSON';
-  END;
-
-  v_op := v_payload->>'op';
-  v_nonce := v_payload->>'nonce';
-  v_exp := (v_payload->>'exp')::bigint;
-
-  IF v_op IS NULL OR v_nonce IS NULL OR v_exp IS NULL THEN
-    RAISE EXCEPTION 'Payload missing required fields (op, nonce, exp)';
-  END IF;
-
-  IF v_exp < extract(epoch from now()) THEN
-    RAISE EXCEPTION 'Payload expired';
-  END IF;
-
-  -- Replay protection
-  BEGIN
-    INSERT INTO public._pental_used_nonces(nonce, op) VALUES (v_nonce, v_op);
-  EXCEPTION WHEN unique_violation THEN
-    RAISE EXCEPTION 'Nonce already used';
-  END;
-
-  -- Allowlist of operations
-  -- 1810: no MFA reset through this path (the later definition is the live one).
-  IF v_op NOT IN ('rpc_update_settings') THEN
-    RAISE EXCEPTION 'Operation not allowed via signed apply: %', v_op;
-  END IF;
-
-  -- ── Look up the credential ────────────────────────────────────────────
-  v_credential_id := p_assertion->>'credential_id';
-  IF v_credential_id IS NULL THEN
-    RAISE EXCEPTION 'Assertion missing credential_id';
-  END IF;
-
-  SELECT public_key, auth_user_id, rp_id
-    INTO v_public_key, v_owner_uid, v_rp_id
-    FROM public.webauthn_credentials
-    WHERE credential_id = v_credential_id;
-
-  IF v_public_key IS NULL THEN
-    RAISE EXCEPTION 'Unknown credential';
-  END IF;
-
-  -- The credential's owner must be a real, active admin or senior
-  SELECT email INTO v_owner_email
-    FROM public.profiles
-    WHERE auth_user_id = v_owner_uid AND active = true
-      AND role IN ('admin', 'senior')
-    LIMIT 1;
-  IF v_owner_email IS NULL THEN
-    RAISE EXCEPTION 'Credential owner is not an active admin';
-  END IF;
-
-  -- ── Compute the challenge: sha256(canonical payload bytes) ─────────────
-  -- Use the EXACT bytes the portal hashed. base64url-encoded for the verifier.
-  v_challenge_b64u := encode(extensions.digest(p_payload_canonical, 'sha256'), 'base64');
-  -- pgcrypto's encode wraps long base64 with newlines; strip them
-  v_challenge_b64u := replace(v_challenge_b64u, E'\n', '');
-  -- Strip '=' padding then convert to base64url alphabet
-  v_challenge_b64u := rtrim(v_challenge_b64u, '=');
-  v_challenge_b64u := translate(v_challenge_b64u, '+/', '-_');
-
-  v_origin := p_assertion->>'expected_origin';
-  IF v_origin IS NULL THEN
-    RAISE EXCEPTION 'Assertion missing expected_origin';
-  END IF;
-
-  -- ── 1803: the gateway verified this assertion already? ────────────────
-  -- Its header covers the credential and the exact bytes that were signed
-  -- over; a header that does not match is a refusal, not a fall-through.
-  v_attested := public._pental_attested('webauthn|' || v_credential_id || '|' || encode(extensions.digest(p_payload_canonical, 'sha256'), 'hex'));
-  IF v_attested IS FALSE THEN
-    RAISE EXCEPTION 'WebAuthn signature invalid: gateway attestation did not match';
-  END IF;
-  -- 1812: the check below runs for every caller; a mismatched header is still a refusal.
-  -- 1812: checked here, in this database, with no call to anything.
-  v_http_response := public._webauthn_verify_assertion(
-    v_public_key, v_challenge_b64u,
-    p_assertion->>'client_data_json', p_assertion->>'authenticator_data', p_assertion->>'signature',
-    v_origin, v_rp_id
-  );
-  IF v_http_response IS NULL OR (v_http_response->>'ok')::boolean IS NOT TRUE THEN
-    RAISE EXCEPTION 'WebAuthn signature invalid: %', COALESCE(v_http_response->>'reason', 'unknown');
-  END IF;
-
-  -- ── Update last_used_at on the credential ─────────────────────────────
-  UPDATE public.webauthn_credentials
-    SET last_used_at = now()
-    WHERE credential_id = v_credential_id;
-
-  -- ── Audit BEFORE applying ─────────────────────────────────────────────
-  -- 1798: the record says a secret changed, never what it became. It is read
-  -- by the firm's admins and seniors, and a column grant withholds these same
-  -- values from them everywhere else.
-  INSERT INTO public._pental_signed_changes_audit
-    (credential_id, auth_user_id, operation, payload, source_origin)
-  VALUES (v_credential_id, v_owner_uid, v_op,
-          CASE WHEN jsonb_typeof(v_payload->'fields') = 'object'
-               THEN jsonb_set(v_payload, '{fields}', public._redact_setting_fields(v_payload->'fields'))
-               ELSE v_payload END,
-          v_origin);
-
-  -- ── Dispatch to the actual operation ──────────────────────────────────
-  IF v_op = 'rpc_update_settings' THEN
-    PERFORM _apply_signed_settings_update(v_owner_uid, v_payload->'fields');
-  END IF;
-
-  RETURN jsonb_build_object('ok', true, 'op', v_op);
-END;
-$$;
-REVOKE ALL ON FUNCTION public.rpc_apply_signed_settings(text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_apply_signed_settings(text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_apply_signed_settings(text,jsonb), defined again below)
 
 
 -- ─── 8. Internal apply helpers ───────────────────────────────────────────
@@ -12722,25 +10915,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION public._apply_signed_settings_update(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 
 
--- 1810: the signed-apply MFA reset helpers are removed with the two operations
--- they served (see rpc_apply_signed_settings below). Dropped on every run.
-DROP FUNCTION IF EXISTS public._apply_signed_admin_reset_mfa(uuid, text);
-DROP FUNCTION IF EXISTS public._apply_signed_clear_mfa(uuid);
-
-
--- ─── 9. rpc_set_webauthn_verify_url, ops helper ─────────────────────────
--- Pental's installer sets this once per BYO during provisioning.
--- Install_token-gated to prevent post-install tampering.
--- 1812: rpc_set_webauthn_verify_url is gone with the URL it set. Nothing reads
--- a verifier URL; passkeys are checked in this database.
-DROP FUNCTION IF EXISTS public.rpc_set_webauthn_verify_url(text, text);
-
-
--- 1825: rpc_set_pental_verify_url is gone with the URL it set. Nothing reads a
--- signature verifier URL; Pental's signatures are checked in this database.
-DROP FUNCTION IF EXISTS public.rpc_set_pental_verify_url(text, text);
-
-
 -- ─── 10. Remove deprecated narrow-operator RPCs ──────────────────────────
 -- After WebAuthn ships fully (sessions 1-5), these are obsolete:
 --   - rpc_update_settings_branding
@@ -12754,8 +10928,6 @@ DROP FUNCTION IF EXISTS public.rpc_set_pental_verify_url(text, text);
 COMMENT ON TABLE public.webauthn_credentials IS
 'WebAuthn credentials registered by users. Each row is one authenticator (Touch ID, hardware key, etc). User can register multiple for redundancy.';
 
-COMMENT ON FUNCTION public.rpc_apply_signed_settings(text, jsonb) IS
-'Apply a settings change authorized by a WebAuthn assertion. The assertion must be over sha256(canonical_payload). Verified in this database (1812). Replay-protected via _pental_used_nonces.';
 
 COMMENT ON TABLE public._pental_signed_changes_audit IS
 'Every WebAuthn-signed change ever applied. Customer can review to detect malicious or unexpected changes. Indexed by credential_id and applied_at.';
@@ -12859,34 +11031,7 @@ SELECT public._pg_trigger('public._pental_signed_changes_audit', 'notify_on_sign
   FOR EACH ROW
   EXECUTE FUNCTION public._notify_signed_change_applied();$pg523$);
 
--- 1798: AND WHAT IS ALREADY STORED IS SCRUBBED. Every signed change before this
--- version kept its secrets in the audit row, and its notice kept them in the
--- email log. Both are rewritten on every run of this file, which changes
--- nothing once they are clean: the audit row keeps every field and says only
--- that a secret changed; a notice that printed one keeps its subject and date
--- and loses its body, since the rest of it was the same printout.
-DO $scrub_signed_secrets$
-DECLARE v_a integer := 0; v_n integer := 0;
-BEGIN
-  UPDATE public._pental_signed_changes_audit a
-     SET payload = jsonb_set(a.payload, '{fields}', public._redact_setting_fields(a.payload->'fields'))
-   WHERE jsonb_typeof(a.payload->'fields') = 'object'
-     AND a.payload->'fields' IS DISTINCT FROM public._redact_setting_fields(a.payload->'fields');
-  GET DIAGNOSTICS v_a = ROW_COUNT;
-  UPDATE public.email_notifications e
-     SET body = '<p>A settings change was applied to your portal through your security key. '
-             || 'This record printed secret values, so its details were removed. The change '
-             || 'itself is listed under Settings, Security.</p>'
-   WHERE e.notification_type = 'signed_change_applied'
-     AND e.body ~ '&quot;(smtp_pass|smtp_oauth_refresh|stripe_secret_key|stripe_webhook_secret|ai_api_key|teams_client_secret|zoom_client_secret|google_api_key|slack_bot_token|sso_google_client_secret|sso_ms_client_secret)&quot;|"(smtp_pass|smtp_oauth_refresh|stripe_secret_key|stripe_webhook_secret|ai_api_key|teams_client_secret|zoom_client_secret|google_api_key|slack_bot_token|sso_google_client_secret|sso_ms_client_secret)"'
-     AND e.body !~ 'changed \(value hidden\)|cleared \(now empty\)';
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_a + v_n > 0 THEN
-    RAISE NOTICE 'signed changes: % audit row(s) and % notice(s) had secrets removed', v_a, v_n;
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'signed-change secrets could not be scrubbed: %', SQLERRM;
-END $scrub_signed_secrets$;
+-- 2297: taken out, 1798's scrub of secrets in older signed-change records; every database is past it.
 
 
 -- ─── 11. Extend MFA recovery to also clear WebAuthn credentials ──────────
@@ -13065,13 +11210,13 @@ BEGIN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_bulk_clean(text, jsonb) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_bulk_clean(text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ─── 4. rpc_apply_signed_bulk_clean, WebAuthn-authorized wipe ──────────
 -- Called by the portal after a customer authorizes wipe-and-re-provision
 -- via WebAuthn. Verifies the assertion exactly like rpc_apply_signed_settings,
 -- then performs the bulk_clean.
-DROP FUNCTION IF EXISTS public.rpc_apply_signed_bulk_clean(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_apply_signed_bulk_clean(
   p_payload_canonical text,
   p_assertion jsonb
@@ -13286,7 +11431,6 @@ DO $pg526$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['mfa_methods
 
 
 -- ─── 2. rpc_clear_own_totp ──────────────────────────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_clear_own_totp();
 CREATE OR REPLACE FUNCTION public.rpc_clear_own_totp()
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -13340,59 +11484,8 @@ GRANT DELETE ON public.webauthn_credentials TO authenticated;
 
 -- ─── 4. Last-method protection triggers ────────────────────────────────
 
-CREATE OR REPLACE FUNCTION public._tr_prevent_last_mfa_removal_totp()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, pg_catalog, pg_temp
-AS $$
-DECLARE v_webauthn_count int;
-BEGIN
-  -- Operator escape hatch: rpc_admin_reset_all_portal_mfa sets this for
-  -- the duration of its transaction so a sequential TOTP+WebAuthn wipe
-  -- doesn't trip whichever trigger fires second (clearing one leaves the
-  -- other as the "last method" which would otherwise be refused).
-  IF current_setting('pental.bypass_protect', true) = 'true' THEN RETURN NEW; END IF;
-  IF (NEW.totp_secret IS NULL OR length(NEW.totp_secret) = 0)
-     AND OLD.totp_secret IS NOT NULL AND length(OLD.totp_secret) > 0
-     AND NEW.auth_user_id IS NOT NULL THEN
-    SELECT count(*) INTO v_webauthn_count
-      FROM public.webauthn_credentials
-      WHERE auth_user_id = NEW.auth_user_id;
-    IF v_webauthn_count = 0 THEN
-      RAISE EXCEPTION 'Cannot remove your only MFA method. Add another method first.'
-        USING ERRCODE = 'P0001';
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-CREATE OR REPLACE FUNCTION public._tr_prevent_last_mfa_removal_webauthn()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, pg_catalog, pg_temp
-AS $$
-DECLARE
-  v_other_webauthn int;
-  v_has_totp boolean;
-BEGIN
-  IF current_setting('pental.bypass_protect', true) = 'true' THEN RETURN OLD; END IF;
-  SELECT count(*) INTO v_other_webauthn
-    FROM public.webauthn_credentials
-    WHERE auth_user_id = OLD.auth_user_id
-      AND id != OLD.id;
-  IF v_other_webauthn > 0 THEN
-    RETURN OLD;
-  END IF;
-  SELECT (totp_secret IS NOT NULL AND length(totp_secret) > 0)
-    INTO v_has_totp
-    FROM public.profiles
-    WHERE auth_user_id = OLD.auth_user_id AND active = true
-    LIMIT 1;
-  IF NOT COALESCE(v_has_totp, false) THEN
-    RAISE EXCEPTION 'Cannot remove your only MFA method. Add another method first.'
-      USING ERRCODE = 'P0001';
-  END IF;
-  RETURN OLD;
-END;
-$$;
+-- 2297: (public._tr_prevent_last_mfa_removal_totp(), defined again below)
+-- 2297: (public._tr_prevent_last_mfa_removal_webauthn(), defined again below)
 
 
 -- ─── 5. Stamp trigger on webauthn_credentials ──────────────────────────
@@ -13508,7 +11601,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_ensure_mfa_stamp_trigger(text, jsonb) TO an
 
 
 -- ─── 6. rpc_mfa_methods_for_user ───────────────────────────────────────
-DROP FUNCTION IF EXISTS public.rpc_mfa_methods_for_user(text);
 CREATE OR REPLACE FUNCTION public.rpc_mfa_methods_for_user(p_email text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -13589,7 +11681,6 @@ DO $pg531$BEGIN IF NOT public._pg_rel_is('public.webauthn_mfa_challenges', 'rls'
 -- No authenticated policies, only RPCs (SECURITY DEFINER) touch this table.
 
 
-DROP FUNCTION IF EXISTS public.rpc_mfa_webauthn_challenge();
 CREATE OR REPLACE FUNCTION public.rpc_mfa_webauthn_challenge()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -13645,7 +11736,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_mfa_webauthn_challenge() TO authenticated;
 -- The last_used_at touch (already in the original) fires the stamp trigger,
 -- which writes mfa_verified_at via _stamp_mfa_verified. The user must
 -- refresh their JWT to pick up the new claim.
-DROP FUNCTION IF EXISTS public.rpc_apply_signed_settings(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_apply_signed_settings(
   p_payload_canonical text,
   p_assertion jsonb
@@ -13850,84 +11940,16 @@ DO $pg533$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['mfa_methods
 
 
 -- ─── 2. Updated last-method triggers ───────────────────────────────────
-CREATE OR REPLACE FUNCTION public._tr_prevent_last_mfa_removal_totp()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, pg_catalog, pg_temp
-AS $$
-DECLARE
-  v_webauthn_count int;
-  v_required text;
-BEGIN
-  IF (NEW.totp_secret IS NULL OR length(NEW.totp_secret) = 0)
-     AND OLD.totp_secret IS NOT NULL AND length(OLD.totp_secret) > 0
-     AND NEW.auth_user_id IS NOT NULL THEN
-
-    SELECT COALESCE(mfa_methods_required, 'any') INTO v_required
-      FROM public.settings LIMIT 1;
-
-    IF v_required = 'all' THEN
-      RAISE EXCEPTION 'Your administrator requires both an authenticator app and a security key. Cannot remove the authenticator.'
-        USING ERRCODE = 'P0001';
-    END IF;
-
-    SELECT count(*) INTO v_webauthn_count
-      FROM public.webauthn_credentials
-      WHERE auth_user_id = NEW.auth_user_id;
-    IF v_webauthn_count = 0 THEN
-      RAISE EXCEPTION 'Cannot remove your only MFA method. Add another method first.'
-        USING ERRCODE = 'P0001';
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
+-- 2297: (public._tr_prevent_last_mfa_removal_totp(), defined again below)
 
 
-CREATE OR REPLACE FUNCTION public._tr_prevent_last_mfa_removal_webauthn()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, pg_catalog, pg_temp
-AS $$
-DECLARE
-  v_other_webauthn int;
-  v_has_totp boolean;
-  v_required text;
-BEGIN
-  SELECT count(*) INTO v_other_webauthn
-    FROM public.webauthn_credentials
-    WHERE auth_user_id = OLD.auth_user_id
-      AND id != OLD.id;
-
-  SELECT COALESCE(mfa_methods_required, 'any') INTO v_required
-    FROM public.settings LIMIT 1;
-
-  IF v_required = 'all' AND v_other_webauthn = 0 THEN
-    RAISE EXCEPTION 'Your administrator requires both an authenticator app and a security key. Cannot remove your only security key.'
-      USING ERRCODE = 'P0001';
-  END IF;
-
-  IF v_other_webauthn > 0 THEN
-    RETURN OLD;
-  END IF;
-
-  SELECT (totp_secret IS NOT NULL AND length(totp_secret) > 0)
-    INTO v_has_totp
-    FROM public.profiles
-    WHERE auth_user_id = OLD.auth_user_id AND active = true
-    LIMIT 1;
-  IF NOT COALESCE(v_has_totp, false) THEN
-    RAISE EXCEPTION 'Cannot remove your only MFA method. Add another method first.'
-      USING ERRCODE = 'P0001';
-  END IF;
-  RETURN OLD;
-END;
-$$;
+-- 2297: (public._tr_prevent_last_mfa_removal_webauthn(), defined again below)
 
 
 -- ─── 3. rpc_clear_own_totp_with_code ───────────────────────────────────
 -- BYO does the verify itself by calling _totp_check inline. The secret
 -- never leaves Postgres. Records failed attempts and lock state same as
 -- the sign-in TOTP path.
-DROP FUNCTION IF EXISTS public.rpc_clear_own_totp_with_code(text);
 CREATE OR REPLACE FUNCTION public.rpc_clear_own_totp_with_code(p_totp_code text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -14023,8 +12045,6 @@ DO $pg535$BEGIN IF NOT public._pg_has_cols('public.webauthn_credentials', ARRAY[
 
 
 -- ── Update rpc_register_webauthn to accept transports ────────────────────
-DROP FUNCTION IF EXISTS public.rpc_register_webauthn(text, text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_register_webauthn(text, text, text, text, text[]);
 CREATE OR REPLACE FUNCTION public.rpc_register_webauthn(
   p_credential_id text,
   p_public_key text,
@@ -14105,6 +12125,10 @@ BEGIN
     USING ERRCODE = '42501';
 END;
 $$;
+REVOKE ALL ON FUNCTION public.rpc_request_mfa_recovery() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_request_mfa_recovery() TO anon, authenticated, service_role;
+COMMENT ON FUNCTION public.rpc_request_mfa_recovery() IS
+'User-initiated MFA recovery. Emails an 8-digit code to the user''s profile email. Rate-limited 3/hour. User redeems via rpc_clear_own_mfa_via_recovery.';
 
 CREATE OR REPLACE FUNCTION public.rpc_clear_own_mfa_via_recovery(p_code text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
@@ -14115,6 +12139,10 @@ BEGIN
     USING ERRCODE = '42501';
 END;
 $$;
+REVOKE ALL ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) TO anon, authenticated, service_role;
+COMMENT ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) IS
+'User-initiated MFA reset. Consumes a recovery code. Requires user JWT + valid unexpired code. Replaces the need for rpc_admin_reset_mfa_operator in the common case.';
 
 REVOKE ALL ON FUNCTION public.rpc_request_mfa_recovery() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.rpc_clear_own_mfa_via_recovery(text) FROM PUBLIC, anon, authenticated;
@@ -14131,7 +12159,6 @@ END $rep$;
 -- BYO parity for master-webauthn-transports-backfill.sql. See that file's
 -- header for the full rationale.
 -- ═══════════════════════════════════════════════════════════════════════════
-
 
 
 DO $rep$
@@ -14158,7 +12185,6 @@ END $rep$;
 -- Idempotent.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_session_register(text, text, text, text, timestamptz);
 CREATE OR REPLACE FUNCTION public.rpc_session_register(
   p_auth_session_id text,
   p_ip text DEFAULT NULL,
@@ -14263,7 +12289,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_session_register(text, text, text, text, ti
 -- Idempotent.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_get_mfa_policy();
 CREATE OR REPLACE FUNCTION public.rpc_get_mfa_policy()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -14302,51 +12327,8 @@ GRANT EXECUTE ON FUNCTION public.rpc_get_mfa_policy() TO authenticated;
 -- Idempotent.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_mfa(uuid);
-CREATE OR REPLACE FUNCTION public.rpc_admin_reset_mfa(p_target_profile_id uuid)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public, pg_catalog, pg_temp
-AS $$
-DECLARE
-  v_role text;
-  v_target_auth_uid uuid;
-BEGIN
-  v_role := public.current_user_role();
-  IF v_role NOT IN ('admin','senior') THEN RAISE EXCEPTION 'Not authorized'; END IF;
+-- 2297: (public.rpc_admin_reset_mfa(uuid), defined again below)
 
-  -- BYO single-tenant: profiles has no tenant_id column, so no cross-tenant
-  -- check. Role gate above is the authorisation boundary.
-  SELECT auth_user_id
-    INTO v_target_auth_uid
-    FROM public.profiles WHERE id = p_target_profile_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'User not found'; END IF;
-
-  PERFORM set_config('pental.bypass_protect', 'true', true);
-  PERFORM set_config('pental.bypass_mfa_protection', 'true', true);
-
-  -- Wipe TOTP
-  UPDATE public.profiles
-     SET totp_secret = NULL,
-         totp_attempts = 0,
-         totp_locked_until = NULL
-   WHERE id = p_target_profile_id;
-
-  -- Wipe WebAuthn credentials (BYO table).
-  IF v_target_auth_uid IS NOT NULL THEN
-    DELETE FROM public.webauthn_credentials WHERE auth_user_id = v_target_auth_uid;
-  END IF;
-
-  PERFORM set_config('pental.bypass_protect', 'false', true);
-  PERFORM set_config('pental.bypass_mfa_protection', 'false', true);
-
-  RETURN true;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.rpc_admin_reset_mfa(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rpc_admin_reset_mfa(uuid) TO authenticated;
-
-DO $$ BEGIN RAISE NOTICE 'rpc_admin_reset_mfa updated to also wipe WebAuthn credentials'; END $$;
 
 -- ━━ byo-rpc-admin-reset-mfa-trigger-fix ━━
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14424,7 +12406,6 @@ BEFORE DELETE ON public.webauthn_credentials
 FOR EACH ROW EXECUTE FUNCTION public._tr_prevent_last_mfa_removal_webauthn();$pg537$);
 
 
-DROP FUNCTION IF EXISTS public.rpc_admin_reset_mfa(uuid);
 CREATE OR REPLACE FUNCTION public.rpc_admin_reset_mfa(p_target_profile_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_catalog, pg_temp
@@ -14500,7 +12481,6 @@ $$;
 REVOKE ALL ON FUNCTION public.rpc_admin_reset_mfa(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_reset_mfa(uuid) TO authenticated;
 
-DO $$ BEGIN RAISE NOTICE 'BYO admin reset MFA: bypass-flag added, both triggers updated'; END $$;
 
 -- ━━ byo-realtime-publication ━━
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14583,7 +12563,6 @@ BEGIN
   END LOOP;
 END $$;
 
-DO $$ BEGIN RAISE NOTICE 'Realtime publication updated. Restart the realtime service or wait ~30s for changes to propagate.'; END $$;
 
 -- ━━ byo-add-reply-to-setting ━━
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14614,7 +12593,6 @@ EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
 
-DO $$ BEGIN RAISE NOTICE 'settings.notify_reply_to_email added'; END $$;
 
 -- ━━ byo-add-webauthn-export ━━
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14629,32 +12607,6 @@ DO $$ BEGIN RAISE NOTICE 'settings.notify_reply_to_email added'; END $$;
 --
 -- Idempotent.
 -- ═══════════════════════════════════════════════════════════════════════════
-
-DROP FUNCTION IF EXISTS public.rpc_export_webauthn_credentials(text);
-DROP FUNCTION IF EXISTS public.rpc_export_webauthn_credentials(text, jsonb);
-
-CREATE OR REPLACE FUNCTION public.rpc_export_webauthn_credentials(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_webauthn_credentials');
-  -- Defensive: if the table doesn't exist on this BYO (older deploy), return
-  -- an empty array so the migration script can keep going without crashing.
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'webauthn_credentials'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(t)) FROM (SELECT * FROM public.webauthn_credentials) t),
-    '[]'::jsonb
-  );
-END;
-$$;
-
-GRANT EXECUTE ON FUNCTION public.rpc_export_webauthn_credentials(text, jsonb) TO anon, authenticated, service_role;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14694,8 +12646,6 @@ BEGIN
   END IF;
 END $$;
 
-DO $$ BEGIN RAISE NOTICE 'BYO late-added settings columns granted to authenticated'; END $$;
-
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ━━ byo-realtime-add-user-sessions ━━
@@ -14725,8 +12675,6 @@ BEGIN
   END IF;
 END $$;
 
-DO $$ BEGIN RAISE NOTICE 'BYO user_sessions added to supabase_realtime'; END $$;
-
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ━━ byo-rpc-verify-pental-keys-planted ━━
@@ -14745,7 +12693,6 @@ DO $$ BEGIN RAISE NOTICE 'BYO user_sessions added to supabase_realtime'; END $$;
 -- public anyway). Idempotent.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_verify_pental_keys_planted(text);
 CREATE OR REPLACE FUNCTION public.rpc_verify_pental_keys_planted(
   p_install_token text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -14777,8 +12724,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.rpc_verify_pental_keys_planted(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_verify_pental_keys_planted(text) TO anon, authenticated, service_role;
-
-DO $$ BEGIN RAISE NOTICE 'rpc_verify_pental_keys_planted installed'; END $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -14817,8 +12762,6 @@ DO $$ BEGIN RAISE NOTICE 'rpc_verify_pental_keys_planted installed'; END $$;
 --      result rather than an exception so that record is not rolled back.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_reissue_install_token();
-DROP FUNCTION IF EXISTS public.rpc_reissue_install_token(text);
 CREATE OR REPLACE FUNCTION public.rpc_reissue_install_token(p_secret text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, vault, extensions, pg_catalog, pg_temp
@@ -14910,8 +12853,6 @@ EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'install window could not be closed: %', SQLERRM;
 END $close_install_window$;
 
-DO $$ BEGIN RAISE NOTICE 'rpc_reissue_install_token installed'; END $$;
-
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ━━ byo-debug-verify-auth ━━
@@ -14923,7 +12864,6 @@ DO $$ BEGIN RAISE NOTICE 'rpc_reissue_install_token installed'; END $$;
 -- the audit log row directly. Install_token gated.
 -- ═══════════════════════════════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public.rpc_debug_verify_auth(jsonb, text, text);
 CREATE OR REPLACE FUNCTION public.rpc_debug_verify_auth(
   p_auth jsonb,
   p_expected_op text,
@@ -14981,24 +12921,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.rpc_debug_verify_auth(jsonb, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_debug_verify_auth(jsonb, text, text) TO anon, authenticated, service_role;
-
-DO $$ BEGIN RAISE NOTICE 'rpc_debug_verify_auth installed'; END $$;
-
-
--- ═══════════════════════════════════════════════════════════════════════════
--- ━━ byo-management-token-removal ━━
--- ═══════════════════════════════════════════════════════════════════════════
--- The Supabase Management API PAT is no longer used by Pental. Login emails
--- are sent by Pental directly via /api/auth-code, reading SMTP from BYO
--- settings via cosigner-signed RPC, so the PAT-related RPCs and the
--- _internal_secrets row that stored the PAT are dead weight. Drop them.
-DROP FUNCTION IF EXISTS public.rpc_set_management_token(text, text);
-DROP FUNCTION IF EXISTS public.rpc_set_management_token(text);
-DROP FUNCTION IF EXISTS public.rpc_get_management_token(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_get_management_token(text);
-DROP FUNCTION IF EXISTS public.rpc_get_management_token();
-DROP FUNCTION IF EXISTS public.rpc_management_token_status();
-DO $$ BEGIN RAISE NOTICE 'Legacy PAT RPCs and stored secret removed'; END $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -15361,8 +13283,6 @@ SELECT public._pg_trigger('public.assessment_phase_checklist_state', 'tg_apcs_to
 -- Mirrors rpc_export_kb_entries / rpc_export_profiles / etc. so master's
 -- migrateBYOToMaster() can pull these tables when an Enterprise tenant
 -- downgrades to Starter/Pro.
-DROP FUNCTION IF EXISTS public.rpc_export_checklists_runbooks(text);
-DROP FUNCTION IF EXISTS public.rpc_export_checklists_runbooks(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_export_checklists_runbooks(
   p_secret text DEFAULT NULL,
   p_auth jsonb DEFAULT NULL
@@ -15381,8 +13301,6 @@ END;
 $fn$;
 GRANT EXECUTE ON FUNCTION public.rpc_export_checklists_runbooks(text, jsonb) TO anon, authenticated, service_role;
 
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_phase_checklist_state(text);
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_phase_checklist_state(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_export_assessment_phase_checklist_state(
   p_secret text DEFAULT NULL,
   p_auth jsonb DEFAULT NULL
@@ -15558,470 +13476,6 @@ SELECT public._pg_policy('storage.objects', 'templates_staff_delete', $pg568$CRE
 -- ═══════════════════════════════════════════════════════════════════════════
 
 
-DROP FUNCTION IF EXISTS public.rpc_export_settings(text);
-DROP FUNCTION IF EXISTS public.rpc_export_settings(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_settings(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_settings');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'settings'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.settings) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_settings(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_profiles(text);
-DROP FUNCTION IF EXISTS public.rpc_export_profiles(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_profiles(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_profiles');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'profiles'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.profiles) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_profiles(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_clients(text);
-DROP FUNCTION IF EXISTS public.rpc_export_clients(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_clients(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_clients');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'clients'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.clients) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_clients(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_assessments(text);
-DROP FUNCTION IF EXISTS public.rpc_export_assessments(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_assessments(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_assessments');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'assessments'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.assessments) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_assessments(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_findings(text);
-DROP FUNCTION IF EXISTS public.rpc_export_findings(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_findings(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_findings');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'findings'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.findings) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_findings(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_proposals(text);
-DROP FUNCTION IF EXISTS public.rpc_export_proposals(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_proposals(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_proposals');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'proposals'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.proposals) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_proposals(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_invoices(text);
-DROP FUNCTION IF EXISTS public.rpc_export_invoices(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_invoices(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_invoices');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'invoices'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.invoices) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_invoices(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_kb_entries(text);
-DROP FUNCTION IF EXISTS public.rpc_export_kb_entries(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_kb_entries(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_kb_entries');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'kb_entries'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.kb_entries) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_kb_entries(text, jsonb) TO anon, authenticated, service_role;
-
-
--- 1888: the blog's own export, gone with it.
-DROP FUNCTION IF EXISTS public.rpc_export_blog_posts(text);
-DROP FUNCTION IF EXISTS public.rpc_export_blog_posts(text, jsonb);
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_meetings(text);
-DROP FUNCTION IF EXISTS public.rpc_export_meetings(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_meetings(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_meetings');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'meetings'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.meetings) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_meetings(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_meeting_attendees(text);
-DROP FUNCTION IF EXISTS public.rpc_export_meeting_attendees(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_meeting_attendees(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_meeting_attendees');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'meeting_attendees'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.meeting_attendees) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_meeting_attendees(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_contractor_payments(text);
-DROP FUNCTION IF EXISTS public.rpc_export_contractor_payments(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_contractor_payments(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_contractor_payments');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'contractor_payments'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.contractor_payments) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_contractor_payments(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_email_notifications(text);
-DROP FUNCTION IF EXISTS public.rpc_export_email_notifications(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_email_notifications(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_email_notifications');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'email_notifications'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.email_notifications) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_email_notifications(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_feedback(text);
-DROP FUNCTION IF EXISTS public.rpc_export_feedback(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_feedback(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_feedback');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'feedback'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.feedback) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_feedback(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_tickets(text);
-DROP FUNCTION IF EXISTS public.rpc_export_tickets(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_tickets(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_tickets');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'tickets'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.tickets) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_tickets(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_timeline_events(text);
-DROP FUNCTION IF EXISTS public.rpc_export_timeline_events(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_timeline_events(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_timeline_events');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'timeline_events'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.timeline_events) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_timeline_events(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_comments(text);
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_comments(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_assessment_comments(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_assessment_comments');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'assessment_comments'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.assessment_comments) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_assessment_comments(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_files(text);
-DROP FUNCTION IF EXISTS public.rpc_export_assessment_files(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_assessment_files(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_assessment_files');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'assessment_files'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.assessment_files) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_assessment_files(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_qa_comments(text);
-DROP FUNCTION IF EXISTS public.rpc_export_qa_comments(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_qa_comments(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_qa_comments');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'qa_comments'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.qa_comments) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_qa_comments(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_payment_events(text);
-DROP FUNCTION IF EXISTS public.rpc_export_payment_events(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_payment_events(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_payment_events');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'payment_events'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.payment_events) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_payment_events(text, jsonb) TO anon, authenticated, service_role;
-
-
-DROP FUNCTION IF EXISTS public.rpc_export_login_codes(text);
-DROP FUNCTION IF EXISTS public.rpc_export_login_codes(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_export_login_codes(
-  p_secret text DEFAULT NULL,
-  p_auth jsonb DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $fn$
-BEGIN
-  PERFORM public._pental_require_auth(p_auth, p_secret, 'rpc_export_login_codes');
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'login_codes'
-  ) THEN
-    RETURN '[]'::jsonb;
-  END IF;
-  RETURN COALESCE(
-    (SELECT jsonb_agg(row_to_json(r)) FROM (SELECT * FROM public.login_codes) r),
-    '[]'::jsonb
-  );
-END;
-$fn$;
-GRANT EXECUTE ON FUNCTION public.rpc_export_login_codes(text, jsonb) TO anon, authenticated, service_role;
-
 -- ═══════════════════════════════════════════════════════════════════════════
 -- rpc_check_settings_secrets, returns has-flags for sensitive settings cols.
 -- Portal calls this on bootstrap to drive "✓ Configured" UI without
@@ -16056,7 +13510,6 @@ BEGIN
 END $ssf$;
 REVOKE ALL ON FUNCTION public._settings_secrets_fault() FROM PUBLIC, anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.rpc_check_settings_secrets();
 CREATE OR REPLACE FUNCTION public.rpc_check_settings_secrets()
   RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = public, extensions, pg_catalog, pg_temp
@@ -16391,13 +13844,6 @@ GRANT ALL ON public.accounting_sync_queue TO service_role;
 
 -- ── RPCs (server-side helpers, all SECURITY DEFINER) ────────────────
 
--- 1838: rpc_accounting_encrypt and rpc_accounting_decrypt are gone. Only
--- Pental's website called them, to store and read a firm's Xero tokens from
--- its own servers, and they read a key (_encryption_keys) that moved to the
--- vault long ago. This database seals and opens them itself now
--- (_xero_seal, _xero_unseal).
-DROP FUNCTION IF EXISTS public.rpc_accounting_encrypt(text, uuid);
-DROP FUNCTION IF EXISTS public.rpc_accounting_decrypt(text, uuid);
 
 -- Read-only status view for the Integrations Settings page. Returns
 -- enough info for the UI to render "Connected to <org>" / "Not connected"
@@ -16525,24 +13971,7 @@ CREATE TABLE IF NOT EXISTS public.accounting_settings (
 -- recommended: a VAT-registered firm's Xero then had every invoice short of
 -- its VAT.
 SELECT public._pg_default('public.accounting_settings', 'line_tax_type', $pg597$ALTER TABLE public.accounting_settings ALTER COLUMN line_tax_type SET DEFAULT 'AUTO';$pg597$);
--- And a firm that charges VAT, with 'NONE' saved (the card's old default,
--- called recommended), is moved to 'AUTO' once, on the update: with 'NONE'
--- every invoice would now fail the total check. Said in the sync log.
-DO $xero_tax_auto$
-BEGIN
-  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-    IF COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025100501
-       AND COALESCE((SELECT vat_rate FROM public.settings ORDER BY created_at ASC NULLS LAST, id LIMIT 1), 0) > 0 THEN
-      UPDATE public.accounting_settings SET line_tax_type = 'AUTO', updated_at = now()
-       WHERE provider = 'xero' AND upper(btrim(COALESCE(line_tax_type, ''))) = 'NONE';
-      IF FOUND THEN
-        INSERT INTO public.accounting_sync_log (provider, event_type, details, success)
-        VALUES ('xero', 'tax_type_changed', jsonb_build_object('from', 'NONE', 'to', 'AUTO', 'note',
-          'You charge VAT, and NONE sent every invoice to Xero without it. Invoices now go with the sales account''s own tax rate, and Xero''s total is checked against what the client was asked for. Choose another in Settings, Integrations, Xero if your sales account has no tax rate.'), NULL);
-      END IF;
-    END IF;
-  END IF;
-END $xero_tax_auto$;
+-- 2297: taken out, the Xero tax type's move to AUTO (setups before 2025100501); every database is past it.
 -- And the account card payments go to (Stripe pays out in batches, net of its
 -- fees, so firms often keep a clearing account for it); the payments account
 -- where none is named.
@@ -16563,7 +13992,6 @@ GRANT ALL ON public.accounting_settings TO service_role;
 -- Helper RPC to upsert settings idempotently
 -- 1839: and the account card payments go to (p_card_payment_account_code;
 -- '' for the payments account), and a tax type checked for its shape.
-DROP FUNCTION IF EXISTS public.rpc_accounting_settings_save(text, text, text, text, text, text, boolean, boolean);
 CREATE OR REPLACE FUNCTION public.rpc_accounting_settings_save(
   p_provider text,
   p_payment_account_code text DEFAULT NULL,
@@ -16757,41 +14185,9 @@ NOTIFY pgrst, 'reload schema';
 -- refused.
 
 -- rpc_get_smtp_config, returns smtp_pass in plaintext
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text);
-DROP FUNCTION IF EXISTS public.rpc_get_smtp_config(text, jsonb);
-CREATE OR REPLACE FUNCTION public.rpc_get_smtp_config(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-DECLARE v_s RECORD;
-BEGIN
-  IF public._pental_authorise(p_auth, p_secret, 'rpc_get_smtp_config', true) IS NULL THEN
-    RAISE EXCEPTION 'Unauthorised: signed auth required';
-  END IF;
-  SELECT smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from_name, smtp_from_email,
-         company_name, email_enabled, email_templates, accent_color, company_email,
-         -- 1363: the connection travels with the rest. Five definitions of
-         -- this function live in this file and Postgres keeps the last; making
-         -- them agree means re-running the setup cannot change whether a
-         -- connected mailbox is visible to the mailer.
-         smtp_oauth_provider, smtp_oauth_user, smtp_oauth_refresh, smtp_oauth_refresh_enc
-    INTO v_s FROM public.settings LIMIT 1;
-  IF NOT FOUND THEN RETURN '{}'::jsonb; END IF;
-  RETURN jsonb_build_object(
-    'smtp_host', v_s.smtp_host, 'smtp_port', v_s.smtp_port, 'smtp_user', v_s.smtp_user,
-    'smtp_pass', v_s.smtp_pass, 'smtp_from_name', v_s.smtp_from_name,
-    'smtp_from_email', v_s.smtp_from_email, 'company_name', v_s.company_name,
-    'email_enabled', v_s.email_enabled, 'email_templates', v_s.email_templates,
-    'accent_color', v_s.accent_color, 'company_email', v_s.company_email,
-    'smtp_oauth_provider', v_s.smtp_oauth_provider,
-    'smtp_oauth_user', v_s.smtp_oauth_user,
-    'smtp_oauth_refresh', COALESCE(NULLIF(v_s.smtp_oauth_refresh, ''), public._settings_decrypt(v_s.smtp_oauth_refresh_enc))
-  );
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authenticated, service_role;
+-- 2297: (public.rpc_get_smtp_config(text,jsonb), defined again below)
 
 -- rpc_profile_lookup, profile PII
-DROP FUNCTION IF EXISTS public.rpc_profile_lookup(text, text);
-DROP FUNCTION IF EXISTS public.rpc_profile_lookup(text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_profile_lookup(p_email text, p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE v_row RECORD;
@@ -16810,8 +14206,6 @@ $$;
 GRANT EXECUTE ON FUNCTION public.rpc_profile_lookup(text, text, jsonb) TO anon, authenticated, service_role;
 
 -- rpc_get_admin_email, admin PII
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text);
-DROP FUNCTION IF EXISTS public.rpc_get_admin_email(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_get_admin_email(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $$
 DECLARE v_email text;
@@ -16825,14 +14219,6 @@ END;
 $$;
 GRANT EXECUTE ON FUNCTION public.rpc_get_admin_email(text, jsonb) TO anon, authenticated, service_role;
 
--- ── 2. Drop the entire migration RPC surface ───────────────────────────────
--- Bulk write / auth / key-move (master→BYO transfer only, no longer exists).
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_bulk_import(text, jsonb, text, jsonb) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_bulk_auth(jsonb, text, jsonb) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_bulk_import_keys(text, jsonb, text, jsonb) CASCADE;
 -- NOTE: rpc_set_bridge_password is deliberately NOT dropped. Despite its
 -- historical use during master→BYO migration, it is the LIVE login bridge:
 -- after a login code is verified, the portal calls it (with a cosigner-signed
@@ -16866,10 +14252,6 @@ BEGIN
   END LOOP;
 END $drop_exports$;
 
--- Legacy single-shot export, if any residue remains.
-DROP FUNCTION IF EXISTS public.rpc_export_all() CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_export_all(text) CASCADE;
-DROP FUNCTION IF EXISTS public.rpc_export_all(text, jsonb) CASCADE;
 
 -- (end of the hardening block; see the 2025092909 note at its start)
 
@@ -16885,7 +14267,7 @@ NOTIFY pgrst, 'reload schema';
 --   SELECT to_regprocedure('public.rpc_export_findings(text,jsonb)');          -- NULL
 -- While genuine provisioning RPCs remain:
 --   SELECT to_regprocedure('public.rpc_bulk_clean(text,jsonb)');               -- not NULL
---   SELECT to_regprocedure('public.rpc_bootstrap_admin(text,text,jsonb)');     -- not NULL
+--   SELECT to_regprocedure('public.rpc_bootstrap_admin(text,text,text,jsonb,jsonb)');  -- not NULL
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- ADMIN SUPPORT RPC, BYO session revoke
@@ -16896,22 +14278,12 @@ NOTIFY pgrst, 'reload schema';
 -- envelope (p_auth), NOT provision_secret.
 -- ═══════════════════════════════════════════════════════════════════════════
 
--- rpc_wipe_byo_webauthn: REMOVED (1810). It let a Pental-signed call delete
--- every passkey in this database, admins' included: Pental resetting a firm's
--- MFA. A firm's own admin resets a person's MFA on the portal's Users screen
--- (rpc_admin_reset_mfa, signed in with fresh MFA); a firm with no admin able to
--- sign in uses public.owner_reset_mfa from its own database console. Dropped
--- on every run, so a database that has it loses it.
-DROP FUNCTION IF EXISTS public.rpc_wipe_byo_webauthn(text);
-DROP FUNCTION IF EXISTS public.rpc_wipe_byo_webauthn(text, jsonb);
 
 -- rpc_revoke_all_byo_sessions(p_secret, p_auth)
 --   → jsonb { tracking_revoked, gotrue_sessions_deleted, gotrue_tokens_deleted }
 -- Marks every active user_sessions row revoked (app-level tracking) AND
 -- deletes the underlying GoTrue auth.sessions / auth.refresh_tokens so the
 -- JWTs actually stop working. Scoped to active portal profiles in this DB.
-DROP FUNCTION IF EXISTS public.rpc_revoke_all_byo_sessions(text);
-DROP FUNCTION IF EXISTS public.rpc_revoke_all_byo_sessions(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_revoke_all_byo_sessions(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, extensions, pg_catalog, pg_temp AS $$
@@ -17109,7 +14481,6 @@ SELECT public._pg_trigger('public.profiles', 'tr_enforce_user_limit_on_role', $p
 -- its function, are dropped on every run, so a database that had them loses
 -- them.
 
-DROP FUNCTION IF EXISTS public._enforce_client_limit();
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 2244: WHAT CLAUDE IS SIGNED IN WITH WHEN A FIRM KEEPS NO KEY (workload
@@ -17446,6 +14817,7 @@ BEGIN
   );
 END;
 $$;
+GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.rpc_get_smtp_config(text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_get_smtp_config(text, jsonb) TO anon, authenticated, service_role;
 
@@ -17738,7 +15110,6 @@ BEGIN
   END IF;
   RETURN v_seen IS NOT NULL;
 END $aiga$;
-DROP FUNCTION IF EXISTS public._ai_gateway_alive();
 REVOKE ALL ON FUNCTION public._ai_gateway_alive(text) FROM PUBLIC, anon, authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -18010,7 +15381,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $aiwg$;
-REVOKE ALL ON FUNCTION public._settings_guard_ai_wif() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public._settings_guard_ai_wif() FROM PUBLIC, anon, authenticated;   -- (2297: and the signed-in, as every trigger's own)
 SELECT public._pg_trigger('public.settings', 'trg_settings_guard_ai_wif', $pg1844$CREATE TRIGGER trg_settings_guard_ai_wif
   BEFORE INSERT OR UPDATE ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public._settings_guard_ai_wif();$pg1844$);
@@ -18209,14 +15580,14 @@ END $ailimits$;
 -- 2241: and what it is for (p_purpose, _ai_purpose): that use's model where
 -- the firm chose one (_ai_use_model), and the person's allowance and most
 -- context held (_ai_held).
-DROP FUNCTION IF EXISTS public._ai_submit_core(text, jsonb, text, uuid, uuid);
 CREATE OR REPLACE FUNCTION public._ai_submit_core(p_kind text, p_body jsonb, p_after text, p_asked_by uuid, p_scan_run uuid, p_purpose text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $aisb$
 DECLARE v_sender text; v_ep jsonb; v_id uuid; v_net bigint; v_n integer; v_oldest timestamptz; v_keys text[]; v_text bigint; v_body jsonb := p_body;
   v_limit integer; v_purpose text := CASE WHEN p_scan_run IS NOT NULL AND p_asked_by IS NULL THEN 'scans' ELSE public._ai_purpose(p_purpose) END;
   v_hold jsonb; v_model text;
 BEGIN
-  IF p_asked_by IS NULL AND p_scan_run IS NULL THEN RAISE EXCEPTION 'Nobody asked' USING ERRCODE = '42501'; END IF;
+  -- (2292: or the AI SOC, by the firm's hub, within its own monthly limit)
+  IF p_asked_by IS NULL AND p_scan_run IS NULL AND v_purpose IS DISTINCT FROM 'soc' THEN RAISE EXCEPTION 'Nobody asked' USING ERRCODE = '42501'; END IF;
   IF p_kind IS NULL OR p_kind NOT IN ('chat', 'models') THEN RAISE EXCEPTION 'Unknown AI request' USING ERRCODE = '22023'; END IF;
   IF p_kind = 'chat' AND (p_body IS NULL OR jsonb_typeof(p_body) <> 'object') THEN RAISE EXCEPTION 'The AI request has no body' USING ERRCODE = '22023'; END IF;
   IF p_after IS NOT NULL AND p_after !~ '^[A-Za-z0-9._:-]{1,200}$' THEN RAISE EXCEPTION 'Not a page of models' USING ERRCODE = '22023'; END IF;
@@ -18298,7 +15669,6 @@ END $aisb$;
 REVOKE ALL ON FUNCTION public._ai_submit_core(text, jsonb, text, uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 
 -- 2241: with what it is for (a page from before it: reporting).
-DROP FUNCTION IF EXISTS public.rpc_ai_submit(text, jsonb, text);
 CREATE OR REPLACE FUNCTION public.rpc_ai_submit(p_kind text, p_body jsonb DEFAULT NULL, p_after text DEFAULT NULL, p_purpose text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $aisbw$
 BEGIN
@@ -18424,7 +15794,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_ai_result(uuid) TO authenticated;
 -- portal asks every two), and made in the last five minutes. p_worker, the
 -- worker's own key in pental.meta, is kept with each, so a request that worker
 -- was sending when it went is said as that.
-DROP FUNCTION IF EXISTS public._ai_claim(integer);
 CREATE OR REPLACE FUNCTION public._ai_claim(p_limit integer DEFAULT 4, p_worker text DEFAULT NULL)
 RETURNS TABLE (r_id uuid, r_method text, r_url text, r_headers jsonb, r_body jsonb, r_timeout_ms integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $aicl$
@@ -18528,6 +15897,14 @@ CREATE TABLE IF NOT EXISTS public.notes (
 );
 SELECT public._pg_index($pg1831$CREATE INDEX IF NOT EXISTS notes_owner ON public.notes (owner_id, updated_at DESC);$pg1831$);
 SELECT public._pg_index($pg1832$CREATE INDEX IF NOT EXISTS notes_shared ON public.notes (updated_at DESC) WHERE shared;$pg1832$);
+-- 2303: A NOTE'S GROUP AND ITS TABS. [stated] Arian, 14 December 2026, 09:36: "Also should be able to group in notes
+-- and sub tabs"; asked how, "Groups in the list, tabs in a note (Recommended)". A note's group is its owner's own word
+-- for it ('' for none), by which their list gathers their notes; a note's tabs are its pages: the first is its body
+-- (first_tab its name), the others in tabs, each { id, title, body }, in order. Written by rpc_note_save alone.
+DO $pg2303a$BEGIN IF NOT public._pg_has_cols('public.notes', ARRAY['group_name', 'first_tab', 'tabs']) THEN EXECUTE $pg2303b$ALTER TABLE public.notes
+  ADD COLUMN IF NOT EXISTS group_name text NOT NULL DEFAULT '' CHECK (char_length(group_name) <= 80),
+  ADD COLUMN IF NOT EXISTS first_tab text NOT NULL DEFAULT '' CHECK (char_length(first_tab) <= 80),
+  ADD COLUMN IF NOT EXISTS tabs jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tabs) = 'array');$pg2303b$; END IF; END$pg2303a$;
 CREATE TABLE IF NOT EXISTS public.ai_threads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -18550,7 +15927,7 @@ CREATE TABLE IF NOT EXISTS public.ai_people (
 CREATE TABLE IF NOT EXISTS public.ai_usage (
   profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   day date NOT NULL,
-  purpose text NOT NULL CHECK (purpose IN ('reporting', 'scans', 'documents', 'helper', 'phishing')),   -- 2246: phishing
+  purpose text NOT NULL CHECK (purpose IN ('reporting', 'scans', 'documents', 'helper', 'phishing', 'grc', 'purple')),   -- 2246: phishing; 2308: grc; 2312: purple
   requests integer NOT NULL DEFAULT 0,
   input_tokens bigint NOT NULL DEFAULT 0,
   output_tokens bigint NOT NULL DEFAULT 0,
@@ -18631,21 +16008,56 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $ntex$
            '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&amp;', '&'), '\s+', ' ', 'g')), 220)
 $ntex$;
 
+-- 2303: a note's other tabs as they are kept: a list of 30 at most, each { id, title, body }, its id 1 to 40
+-- characters and its own, its name 80 at most, nothing else in it.
+CREATE OR REPLACE FUNCTION public._note_tabs_ok(p jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $nttbok$
+  SELECT COALESCE(jsonb_typeof(p), '') = 'array' AND jsonb_array_length(p) <= 30
+     AND NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(p) t
+        WHERE COALESCE(jsonb_typeof(t), '') <> 'object'
+           OR COALESCE(jsonb_typeof(t->'id'), '') <> 'string' OR char_length(t->>'id') NOT BETWEEN 1 AND 40
+           OR COALESCE(jsonb_typeof(COALESCE(t->'title', '""'::jsonb)), '') <> 'string' OR char_length(COALESCE(t->>'title', '')) > 80
+           OR COALESCE(jsonb_typeof(COALESCE(t->'body', '""'::jsonb)), '') <> 'string'
+           OR EXISTS (SELECT 1 FROM jsonb_object_keys(t) k WHERE k NOT IN ('id', 'title', 'body')))
+     AND (SELECT count(DISTINCT t->>'id') FROM jsonb_array_elements(p) t) = jsonb_array_length(p)
+$nttbok$;
+REVOKE ALL ON FUNCTION public._note_tabs_ok(jsonb) FROM PUBLIC, anon, authenticated;
+-- The words of a note's other tabs, one after another (for its excerpt), and how long they are.
+CREATE OR REPLACE FUNCTION public._note_tabs_text(p jsonb) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $nttbtx$
+  SELECT COALESCE((SELECT string_agg(COALESCE(t->>'body', ''), ' ' ORDER BY o) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p) = 'array' THEN p ELSE '[]'::jsonb END) WITH ORDINALITY AS x(t, o)), '')
+$nttbtx$;
+REVOKE ALL ON FUNCTION public._note_tabs_text(jsonb) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public._note_tabs_len(p jsonb) RETURNS bigint
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $nttbln$
+  SELECT COALESCE((SELECT sum(char_length(COALESCE(t->>'body', ''))) FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p) = 'array' THEN p ELSE '[]'::jsonb END) t), 0)::bigint
+$nttbln$;
+REVOKE ALL ON FUNCTION public._note_tabs_len(jsonb) FROM PUBLIC, anon, authenticated;
+-- A group's name as it is kept: on one line, its spaces single, 80 characters at most.
+CREATE OR REPLACE FUNCTION public._note_group_of(p text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $ntgrof$
+  SELECT btrim(regexp_replace(COALESCE(p, ''), '[[:space:][:cntrl:]]+', ' ', 'g'))
+$ntgrof$;
+REVOKE ALL ON FUNCTION public._note_group_of(text) FROM PUBLIC, anon, authenticated;
+
 -- ── Notes ────────────────────────────────────────────────────────────────
 -- The person's own notes, and those their team shared (without their words:
--- each is read whole when it is opened).
+-- each is read whole when it is opened). 2303: each with its group (their own)
+-- and how many tabs it has, its excerpt from the first of its words in any.
 CREATE OR REPLACE FUNCTION public.rpc_notes_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntls$
 DECLARE v_me uuid := public._notes_me();
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Notes are not available to this account' USING ERRCODE = '42501'; END IF;
   RETURN jsonb_build_object(
-    'mine', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(n.body), 'shared', n.shared,
-               'pinned', n.pinned, 'assessment_id', n.assessment_id, 'version', n.version, 'size', char_length(n.body),
+    'mine', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(left(n.body, 20000) || ' ' || left(public._note_tabs_text(n.tabs), 20000)), 'shared', n.shared,
+               'pinned', n.pinned, 'assessment_id', n.assessment_id, 'version', n.version, 'size', char_length(n.body) + public._note_tabs_len(n.tabs),
+               'group', n.group_name, 'tabs', 1 + jsonb_array_length(n.tabs),
                'created_at', n.created_at, 'updated_at', n.updated_at) ORDER BY n.pinned DESC, n.updated_at DESC)
              FROM public.notes n WHERE n.owner_id = v_me), '[]'::jsonb),
-    'team', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(n.body), 'owner_id', n.owner_id,
-               'owner', p.name, 'assessment_id', n.assessment_id, 'updated_at', n.updated_at) ORDER BY n.updated_at DESC)
+    'team', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(left(n.body, 20000) || ' ' || left(public._note_tabs_text(n.tabs), 20000)), 'owner_id', n.owner_id,
+               'owner', p.name, 'assessment_id', n.assessment_id, 'tabs', 1 + jsonb_array_length(n.tabs), 'updated_at', n.updated_at) ORDER BY n.updated_at DESC)
              FROM public.notes n JOIN public.profiles p ON p.id = n.owner_id
             WHERE n.shared AND n.owner_id <> v_me AND public._note_readable(n.owner_id, n.shared)), '[]'::jsonb));
 END $ntls$;
@@ -18661,7 +16073,9 @@ BEGIN
   IF NOT FOUND OR NOT public._note_readable(n.owner_id, n.shared) THEN RETURN jsonb_build_object('ok', false, 'code', 'gone'); END IF;
   RETURN jsonb_build_object('ok', true, 'id', n.id, 'title', n.title, 'body', n.body, 'shared', n.shared, 'pinned', n.pinned,
     'assessment_id', n.assessment_id, 'version', n.version, 'mine', n.owner_id = v_me, 'owner_id', n.owner_id,
-    'owner', (SELECT p.name FROM public.profiles p WHERE p.id = n.owner_id), 'created_at', n.created_at, 'updated_at', n.updated_at);
+    'owner', (SELECT p.name FROM public.profiles p WHERE p.id = n.owner_id), 'created_at', n.created_at, 'updated_at', n.updated_at,
+    -- 2303: its tabs; its group to its owner alone (their own word for it)
+    'first_tab', n.first_tab, 'tabs', n.tabs, 'group_name', CASE WHEN n.owner_id = v_me THEN n.group_name END);
 END $ntgt$;
 REVOKE ALL ON FUNCTION public.rpc_note_get(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_note_get(uuid) TO authenticated;
@@ -18670,22 +16084,32 @@ GRANT EXECUTE ON FUNCTION public.rpc_note_get(uuid) TO authenticated;
 -- new note (p_id NULL), or the person's own note at the version the page
 -- holds. Written meanwhile somewhere else (another tab): not overwritten, and
 -- said ('version', with the version it is at). An engagement only one the
--- person may open.
+-- person may open. 2303: and its group and its tabs, each kept as it was where
+-- it is not given (NULL; a new note's none), so a portal that does not know
+-- them, calling as 2241 did, leaves them as they are; its words, every tab's
+-- together, 3,000,000 characters at most. (Its older form, of seven arguments,
+-- goes with every rpc_ at the top of this file, before it is made again.)
 CREATE OR REPLACE FUNCTION public.rpc_note_save(p_id uuid, p_title text, p_body text, p_shared boolean DEFAULT false, p_pinned boolean DEFAULT false,
-  p_assessment_id uuid DEFAULT NULL, p_version integer DEFAULT NULL) RETURNS jsonb
+  p_assessment_id uuid DEFAULT NULL, p_version integer DEFAULT NULL, p_group text DEFAULT NULL, p_first_tab text DEFAULT NULL, p_tabs jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntsv$
-DECLARE v_me uuid := public._notes_me(); n public.notes;
+DECLARE v_me uuid := public._notes_me(); n public.notes; v_group text := public._note_group_of(p_group); v_first text := public._note_group_of(p_first_tab);
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Notes are not available to this account' USING ERRCODE = '42501'; END IF;
   IF char_length(COALESCE(p_title, '')) > 300 THEN RAISE EXCEPTION 'A note''s title is 300 characters at most' USING ERRCODE = '22023'; END IF;
-  IF char_length(COALESCE(p_body, '')) > 3000000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_large'); END IF;
+  IF char_length(v_group) > 80 THEN RAISE EXCEPTION 'A group''s name is 80 characters at most' USING ERRCODE = '22023'; END IF;
+  IF char_length(v_first) > 80 THEN RAISE EXCEPTION 'A tab''s name is 80 characters at most' USING ERRCODE = '22023'; END IF;
+  IF p_tabs IS NOT NULL AND NOT public._note_tabs_ok(p_tabs) THEN
+    RAISE EXCEPTION 'A note''s tabs are a list of 30 at most, each with an id of its own, a name of 80 characters at most and its words' USING ERRCODE = '22023';
+  END IF;
+  IF char_length(COALESCE(p_body, '')) + public._note_tabs_len(p_tabs) > 3000000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_large'); END IF;
   IF p_assessment_id IS NOT NULL AND NOT public.can_access_assessment(p_assessment_id) THEN
     RAISE EXCEPTION 'That engagement is not one this account may open' USING ERRCODE = '42501';
   END IF;
   IF p_id IS NULL THEN
     IF (SELECT count(*) FROM public.notes WHERE owner_id = v_me) >= 5000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_many'); END IF;
-    INSERT INTO public.notes (owner_id, title, body, shared, pinned, assessment_id)
-      VALUES (v_me, COALESCE(p_title, ''), COALESCE(p_body, ''), COALESCE(p_shared, false), COALESCE(p_pinned, false), p_assessment_id)
+    INSERT INTO public.notes (owner_id, title, body, shared, pinned, assessment_id, group_name, first_tab, tabs)
+      VALUES (v_me, COALESCE(p_title, ''), COALESCE(p_body, ''), COALESCE(p_shared, false), COALESCE(p_pinned, false), p_assessment_id,
+              v_group, v_first, COALESCE(p_tabs, '[]'::jsonb))
       RETURNING * INTO n;
     RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at);
   END IF;
@@ -18694,13 +16118,33 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> n.version THEN
     RETURN jsonb_build_object('ok', false, 'code', 'version', 'version', n.version, 'updated_at', n.updated_at);
   END IF;
+  IF p_tabs IS NULL AND char_length(COALESCE(p_body, '')) + public._note_tabs_len(n.tabs) > 3000000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_large'); END IF;
   UPDATE public.notes SET title = COALESCE(p_title, ''), body = COALESCE(p_body, ''), shared = COALESCE(p_shared, false), pinned = COALESCE(p_pinned, false),
-         assessment_id = p_assessment_id, version = version + 1, updated_at = now()
+         assessment_id = p_assessment_id, version = version + 1, updated_at = now(),
+         group_name = CASE WHEN p_group IS NULL THEN group_name ELSE v_group END,
+         first_tab = CASE WHEN p_first_tab IS NULL THEN first_tab ELSE v_first END,
+         tabs = COALESCE(p_tabs, tabs)
    WHERE id = p_id RETURNING * INTO n;
   RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at);
 END $ntsv$;
-REVOKE ALL ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb) TO authenticated;
+
+-- 2303: a group of theirs renamed, or emptied ('': its notes in none), every one of their notes in it with it
+-- (whichever way its name's letters were written). Their notes' words and versions as they were.
+CREATE OR REPLACE FUNCTION public.rpc_notes_group_rename(p_from text, p_to text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntgrrn$
+DECLARE v_me uuid := public._notes_me(); v_from text := public._note_group_of(p_from); v_to text := public._note_group_of(p_to); v_n integer;
+BEGIN
+  IF v_me IS NULL THEN RAISE EXCEPTION 'Notes are not available to this account' USING ERRCODE = '42501'; END IF;
+  IF v_from = '' THEN RETURN jsonb_build_object('ok', false, 'code', 'no_group'); END IF;
+  IF char_length(v_to) > 80 THEN RAISE EXCEPTION 'A group''s name is 80 characters at most' USING ERRCODE = '22023'; END IF;
+  UPDATE public.notes SET group_name = v_to WHERE owner_id = v_me AND lower(group_name) = lower(v_from);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN jsonb_build_object('ok', true, 'count', v_n);
+END $ntgrrn$;
+REVOKE ALL ON FUNCTION public.rpc_notes_group_rename(text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_notes_group_rename(text, text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.rpc_note_delete(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntdl$
@@ -18718,10 +16162,12 @@ GRANT EXECUTE ON FUNCTION public.rpc_note_delete(uuid) TO authenticated;
 -- the QA review; the default), scans (writing up and grouping scan results),
 -- documents (the Document Builder, AI Setup, imports read by AI), helper
 -- (each person's AI helper), phishing (2246: AI Phishing's steps, asked by
--- the firm's hub as the person who started each).
+-- the firm's hub as the person who started each), soc (2292: the AI SOC's
+-- triage, asked by the firm's hub for no person, within its own monthly limit), grc (2308: the AI GRC's
+-- steps, asked by the GRC person's open portal, within the steps a month the firm sets).
 CREATE OR REPLACE FUNCTION public._ai_purpose(p text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $aipp$
-  SELECT CASE WHEN p IN ('reporting', 'scans', 'documents', 'helper', 'phishing') THEN p ELSE 'reporting' END
+  SELECT CASE WHEN p IN ('reporting', 'scans', 'documents', 'helper', 'phishing', 'soc', 'grc', 'purple') THEN p ELSE 'reporting' END   -- 2312: purple
 $aipp$;
 -- The helper's settings, each as it may be, with what it is where the firm
 -- set nothing: on, no allowance, 64,000 tokens of context, the allowance
@@ -18738,7 +16184,12 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $aico2$
     -- 200 unless set; the most context of a client's conversation, 32,000 tokens unless set.
     'clients', CASE WHEN jsonb_typeof(h->'clients') = 'boolean' THEN (h->>'clients')::boolean ELSE false END,
     'client_requests', CASE WHEN jsonb_typeof(h->'client_requests') = 'number' THEN LEAST(100000, GREATEST(1, (h->>'client_requests')::numeric))::integer ELSE 200 END,
-    'client_context', CASE WHEN jsonb_typeof(h->'client_context') = 'number' THEN LEAST(2000000, GREATEST(4000, (h->>'client_context')::numeric))::integer ELSE 32000 END)
+    'client_context', CASE WHEN jsonb_typeof(h->'client_context') = 'number' THEN LEAST(2000000, GREATEST(4000, (h->>'client_context')::numeric))::integer ELSE 32000 END,
+    -- 2271: [stated] Arian, 13 December 2026: "make the intro message customisable as well in admin settings". What the
+    -- helper says first to the firm's people, after Hello and their name (up to 800 characters, its lines kept; none: the
+    -- portal's own).
+    'intro', CASE WHEN jsonb_typeof(h->'intro') = 'string' AND btrim(regexp_replace(h->>'intro', '[\x01-\x09\x0b-\x1f\x7f]', '', 'g')) <> ''
+                  THEN left(btrim(regexp_replace(h->>'intro', '[\x01-\x09\x0b-\x1f\x7f]', '', 'g')), 800) END)
 $aico2$;
 CREATE OR REPLACE FUNCTION public._ai_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aicf$
@@ -18928,10 +16379,14 @@ BEGIN
     IF (SELECT lower(COALESCE(NULLIF(btrim(s.ai_provider), ''), 'groq')) FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1) = 'ollama' THEN
       RETURN jsonb_build_object('client', true, 'helper', false, 'why', 'local');
     END IF;
+    -- 2311: the model their helper uses (the helper's own, else the firm's) and its provider, so their portal knows whether
+    -- it reads the pictures they give it ([stated] Arian, 14 December 2026: "also why cant ai helper see screenshots?")
     RETURN jsonb_build_object('client', true, 'prompt', '', 'icon', NULL,
       'firm_icon', (SELECT s.ai_icon FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1),
       'name', NULL, 'firm_name', (SELECT s.ai_name FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1),
-      'monthly_tokens', 0, 'max_context', (c->>'client_context')::bigint, 'covers', 'helper', 'helper', true, 'model', public._ai_use_model('helper'),
+      'monthly_tokens', 0, 'max_context', (c->>'client_context')::bigint, 'covers', 'helper', 'helper', true,
+      'model', COALESCE(public._ai_use_model('helper'), (SELECT NULLIF(btrim(s.ai_custom_model), '') FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1)),
+      'provider', (SELECT lower(COALESCE(NULLIF(btrim(s.ai_provider), ''), 'groq')) FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1),
       'requests', (c->>'client_requests')::bigint, 'requests_used', public._ai_client_used(v_cl),
       'used', public._ai_month_used(v_me, 'all'), 'used_helper', public._ai_month_used(v_me, 'helper'), 'by_use', '{}'::jsonb);
   END IF;
@@ -18995,6 +16450,34 @@ BEGIN
 END $aiics$;
 REVOKE ALL ON FUNCTION public.rpc_ai_icon_save(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_ai_icon_save(text, text) TO authenticated;
+-- 2271: Notes' and Both's icons (above, with the columns): a person's own (anybody of the firm who has notes, with a fresh
+-- second factor, as the rest of their profile), or the firm's (an administrator, with a fresh second factor). NULL: the
+-- next one's.
+CREATE OR REPLACE FUNCTION public.rpc_panel_icon_save(p_which text, p_icon text, p_for text DEFAULT 'me') RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $pnlics$
+DECLARE v_me uuid; v text := NULLIF(btrim(COALESCE(p_icon, '')), ''); v_role text := public.current_user_role();
+BEGIN
+  IF p_which IS NULL OR p_which NOT IN ('notes', 'both') THEN RETURN jsonb_build_object('ok', false, 'error', 'An icon is Notes'' or Both''s.'); END IF;
+  IF NOT public._panel_icon_ok(p_which, v) THEN RETURN jsonb_build_object('ok', false, 'error', 'Not an icon the portal takes: one of its own, or a square picture it made.'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('ok', false, 'error', 'Confirm your second factor again, then save it again.'); END IF;
+  IF p_for = 'firm' THEN
+    IF v_role IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('ok', false, 'error', 'Only an administrator sets the icons for everyone.'); END IF;
+    UPDATE public.settings SET panel_icons = NULLIF(CASE WHEN v IS NULL THEN COALESCE(panel_icons, '{}'::jsonb) - p_which ELSE COALESCE(panel_icons, '{}'::jsonb) || jsonb_build_object(p_which, v) END, '{}'::jsonb)
+     WHERE id = (SELECT s0.id FROM public.settings s0 ORDER BY s0.created_at ASC NULLS LAST, s0.id LIMIT 1);
+    RETURN jsonb_build_object('ok', true, 'firm', (SELECT s.panel_icons FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1));
+  END IF;
+  IF p_for IS DISTINCT FROM 'me' THEN RETURN jsonb_build_object('ok', false, 'error', 'An icon is yours, or the firm''s.'); END IF;
+  IF v_role IS NULL OR v_role IN ('client', 'none') THEN RETURN jsonb_build_object('ok', false, 'error', 'Notes are not available to this account.'); END IF;
+  v_me := public.current_profile_id();
+  IF v_me IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'Not signed in.'); END IF;
+  PERFORM set_config('pental.bypass_protect', 'true', true);
+  UPDATE public.profiles SET panel_icons = NULLIF(CASE WHEN v IS NULL THEN COALESCE(panel_icons, '{}'::jsonb) - p_which ELSE COALESCE(panel_icons, '{}'::jsonb) || jsonb_build_object(p_which, v) END, '{}'::jsonb),
+         updated_at = now()
+   WHERE id = v_me;
+  RETURN jsonb_build_object('ok', true, 'mine', (SELECT p.panel_icons FROM public.profiles p WHERE p.id = v_me));
+END $pnlics$;
+REVOKE ALL ON FUNCTION public.rpc_panel_icon_save(text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_panel_icon_save(text, text, text) TO authenticated;
 
 -- 2254: the helper's name: a person's own (p_for 'me'; none is the firm's), or
 -- the firm's for everyone (p_for 'firm', an administrator with a fresh second
@@ -19079,13 +16562,72 @@ GRANT EXECUTE ON FUNCTION public.rpc_ai_thread_save(uuid, text, text, jsonb, int
 CREATE OR REPLACE FUNCTION public.rpc_ai_thread_delete(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aitd$
 DECLARE v_me uuid := public._ai_helper_me();   -- 2258: a client's own too
+  v_files jsonb;
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'The AI helper is not available to this account' USING ERRCODE = '42501'; END IF;
-  DELETE FROM public.ai_threads WHERE id = p_id AND owner_id = v_me;
-  RETURN jsonb_build_object('ok', FOUND);
+  -- 2303: and the files it held (each in the person's own folder), named for the portal to take away
+  DELETE FROM public.ai_threads WHERE id = p_id AND owner_id = v_me RETURNING public._ai_thread_files(messages, v_me) INTO v_files;
+  RETURN jsonb_build_object('ok', FOUND, 'files', COALESCE(v_files, '[]'::jsonb));
 END $aitd$;
 REVOKE ALL ON FUNCTION public.rpc_ai_thread_delete(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_ai_thread_delete(uuid) TO authenticated;
+
+-- ── 2303: FILES FOR THE HELPER ─────────────────────────────────────────────
+-- [stated] Arian, 14 December 2026, 09:05: "should be able to upload stuff etc to the AI helper as well basically full
+-- support to help like files"; asked where they are kept, "Kept with it, encrypted (Recommended)"; for clients, "Yes,
+-- within their limits (Recommended)". 10:26: "also how like claude works for the ai helper pasting long to become a
+-- file as well". A file given to the helper is kept in the private bucket ai-files, at <the person's id>/<the file's
+-- id>/<its name>, in the person's own folder alone, read, put and taken out by them alone (sealed by their browser under
+-- the firm's key, or their client's, where the firm's encryption is on); 25 MB at most. A conversation names its files
+-- in its messages (each { id, name, path, ... }); deleted, it says them, for the portal to take away; one never kept
+-- (the page closed before it was) is found again a day later and taken away the same way.
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('ai-files', 'ai-files', false, 26214400)
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = EXCLUDED.file_size_limit;
+
+-- Whether a path is in the folder of the person signed in, who has the helper: <their id>/<a file id>/<a name>.
+CREATE OR REPLACE FUNCTION public._ai_file_mine(p_name text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aifmn$
+  SELECT p_name IS NOT NULL AND p_name NOT LIKE '%..%' AND split_part(p_name, '/', 3) <> '' AND split_part(p_name, '/', 4) = ''
+     AND split_part(p_name, '/', 2) ~ '^[A-Za-z0-9_-]{6,64}$'
+     AND split_part(p_name, '/', 1) = COALESCE(public._ai_helper_me()::text, '-')
+$aifmn$;
+REVOKE ALL ON FUNCTION public._ai_file_mine(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public._ai_file_mine(text) TO authenticated, service_role;
+SELECT public._pg_policy('storage.objects', 'ai_files_own_read', $pg2303c$CREATE POLICY ai_files_own_read ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'ai-files' AND (SELECT public._files_mfa_fresh()) AND public._ai_file_mine(name));$pg2303c$, false);
+SELECT public._pg_policy('storage.objects', 'ai_files_own_insert', $pg2303d$CREATE POLICY ai_files_own_insert ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'ai-files' AND (SELECT public._files_mfa_fresh()) AND public._ai_file_mine(name));$pg2303d$, false);
+SELECT public._pg_policy('storage.objects', 'ai_files_own_delete', $pg2303e$CREATE POLICY ai_files_own_delete ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'ai-files' AND (SELECT public._files_mfa_fresh()) AND public._ai_file_mine(name));$pg2303e$, false);
+
+-- The files a conversation's messages name, in its owner's folder.
+CREATE OR REPLACE FUNCTION public._ai_thread_files(p_messages jsonb, p_owner uuid) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $aitf$
+  SELECT COALESCE(jsonb_agg(DISTINCT f->>'path'), '[]'::jsonb)
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_messages) = 'array' THEN p_messages ELSE '[]'::jsonb END) m,
+         jsonb_array_elements(CASE WHEN jsonb_typeof(m->'files') = 'array' THEN m->'files' ELSE '[]'::jsonb END) f
+   WHERE jsonb_typeof(f->'path') = 'string' AND f->>'path' LIKE p_owner::text || '/%'
+$aitf$;
+REVOKE ALL ON FUNCTION public._ai_thread_files(jsonb, uuid) FROM PUBLIC, anon, authenticated;
+
+-- Files of the person's own, put more than a day ago, that none of their conversations names: left by a conversation
+-- never kept, for the portal to take away. 200 at a time.
+CREATE OR REPLACE FUNCTION public.rpc_ai_files_left() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aifl$
+DECLARE v_me uuid := public._ai_helper_me(); v_named jsonb;
+BEGIN
+  IF v_me IS NULL THEN RAISE EXCEPTION 'The AI helper is not available to this account' USING ERRCODE = '42501'; END IF;
+  SELECT COALESCE(jsonb_agg(p), '[]'::jsonb) INTO v_named
+    FROM (SELECT jsonb_array_elements_text(public._ai_thread_files(t.messages, v_me)) AS p FROM public.ai_threads t WHERE t.owner_id = v_me) x;
+  RETURN COALESCE((SELECT jsonb_agg(o.name ORDER BY o.created_at) FROM (
+      SELECT o.name, o.created_at FROM storage.objects o
+       WHERE o.bucket_id = 'ai-files' AND o.name LIKE v_me::text || '/%' AND o.created_at < now() - interval '1 day'
+         AND NOT (v_named ? o.name)
+       ORDER BY o.created_at LIMIT 200) o), '[]'::jsonb);
+END $aifl$;
+REVOKE ALL ON FUNCTION public.rpc_ai_files_left() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_ai_files_left() TO authenticated;
 
 -- ── An administrator's ───────────────────────────────────────────────────
 -- The models for each use and the helper's settings, checked as they are
@@ -19099,7 +16641,7 @@ BEGIN
   IF p_models IS NOT NULL THEN
     IF jsonb_typeof(p_models) <> 'object' THEN RAISE EXCEPTION 'Models by use are a list of uses' USING ERRCODE = '22023'; END IF;
     FOR k, v IN SELECT e.key, e.value #>> '{}' FROM jsonb_each(p_models) e LOOP
-      IF k NOT IN ('reporting', 'scans', 'documents', 'helper', 'phishing') THEN RAISE EXCEPTION 'Not a use of the firm''s AI: %', k USING ERRCODE = '22023'; END IF;   -- 2246: phishing
+      IF k NOT IN ('reporting', 'scans', 'documents', 'helper', 'phishing', 'soc', 'grc', 'purple') THEN RAISE EXCEPTION 'Not a use of the firm''s AI: %', k USING ERRCODE = '22023'; END IF;   -- 2246: phishing; 2292: soc; 2308: grc; 2312: purple
       v := btrim(COALESCE(v, ''));
       IF v <> '' THEN
         IF char_length(v) > 160 OR v !~ '^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$' THEN RAISE EXCEPTION 'Not a model''s name: %', v USING ERRCODE = '22023'; END IF;
@@ -19457,7 +16999,6 @@ $$;
 -- signature at all, and the op must ALSO be listed in KNOWN_OPS on both the
 -- portal and the website sign modules or no envelope is ever minted, which is
 -- exactly the "unknown op" failure this replaces.
-DROP FUNCTION IF EXISTS public.rpc_issue_password_token(text, text, text);
 CREATE OR REPLACE FUNCTION public.rpc_issue_password_token(
   p_email text,
   p_purpose text DEFAULT 'set',
@@ -19948,7 +17489,6 @@ $$;
 --
 -- Discovery is done from the catalogue rather than a hand-written list, so a
 -- table added later is handled without anyone remembering to update this.
-DROP FUNCTION IF EXISTS public.rpc_admin_delete_profile(uuid);
 -- WHO OWNS THIS PORTAL, answered inside the tenant database.
 --
 -- The subscription owner is known to the MASTER database, by the email that
@@ -20516,10 +18056,7 @@ CREATE TABLE IF NOT EXISTS public.common_password_bases (
 DO $pg654$BEGIN IF NOT public._pg_rel_is('public.common_password_bases', 'rls') THEN EXECUTE $pg653$ALTER TABLE public.common_password_bases ENABLE ROW LEVEL SECURITY;$pg653$; END IF; END$pg654$;
 REVOKE ALL ON public.common_password_bases FROM anon, authenticated;
 
--- Anything below the minimum length can never be reached, so it is removed
--- rather than left to look like protection. Runs on every execution of this
--- file, so a database seeded by an earlier version is cleaned up.
-DELETE FROM public.common_passwords WHERE length(pw) < 12;
+-- 2297: taken out, the removal of seeded passwords under twelve characters (none is seeded now); every database is past it.
 
 INSERT INTO public.common_password_bases (base) VALUES
  ('000000'),('00000000'),('111111'),('11111111'),('121212'),('123123'),('123321'),
@@ -20725,15 +18262,7 @@ $fcur$;
 REVOKE ALL ON FUNCTION public._firm_currency() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public._firm_currency() TO authenticated, service_role;
 SELECT public._pg_default('public.scan_billing_plans', 'currency', $pg662$ALTER TABLE public.scan_billing_plans ALTER COLUMN currency SET DEFAULT public._firm_currency();$pg662$);
-DO $scan_plan_cur$
-BEGIN
-  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-    IF COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025100501 THEN
-      UPDATE public.scan_billing_plans SET currency = public._firm_currency(), updated_at = now()
-       WHERE currency = 'gbp' AND public._firm_currency() <> 'gbp' AND stripe_subscription_id IS NULL;
-    END IF;
-  END IF;
-END $scan_plan_cur$;
+-- 2297: taken out, the scan plans' currency (setups before 2025100501); every database is past it.
 
 CREATE TABLE IF NOT EXISTS public.scan_schedules (
   id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -21045,14 +18574,14 @@ SELECT public._pg_index($pg710$CREATE INDEX IF NOT EXISTS idx_client_scan_target
 -- Who asked for a run, and whether it was the customer or the vendor. A
 -- vendor running one FOR a customer is the same machinery with a different
 -- requester, which is why this is a column and not a second table.
-DO $pg712$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['requested_by']) THEN EXECUTE $pg711$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS requested_by uuid REFERENCES public.profiles(id);$pg711$; END IF; END$pg712$;
+DO $pg712$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['requested_by']) THEN EXECUTE $pg711$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS requested_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;$pg711$; END IF; END$pg712$;
 DO $pg714$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['requested_for_client_id']) THEN EXECUTE $pg713$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS requested_for_client_id uuid REFERENCES public.clients(id) ON DELETE SET NULL;$pg713$; END IF; END$pg714$;
 -- 'client' when the customer pressed it, 'staff' when the vendor did.
 DO $pg716$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['requested_side']) THEN EXECUTE $pg715$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS requested_side text;$pg715$; END IF; END$pg716$;
 -- Where the results went, so a run that is still in the holding area can be
 -- told from one already on an engagement.
 DO $pg718$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['released_at']) THEN EXECUTE $pg717$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS released_at timestamptz;$pg717$; END IF; END$pg718$;
-DO $pg720$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['released_by']) THEN EXECUTE $pg719$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS released_by uuid REFERENCES public.profiles(id);$pg719$; END IF; END$pg720$;
+DO $pg720$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['released_by']) THEN EXECUTE $pg719$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS released_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;$pg719$; END IF; END$pg720$;
 
 -- FIRM-WIDE SETTINGS FOR THE MODULE.
 -- On by default, switchable off, exactly as asked.
@@ -21270,7 +18799,7 @@ DO $pg782$BEGIN IF NOT public._pg_has_cols('public.scan_cadences', ARRAY['period
 -- actually agreed at the time.
 DO $pg784$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['cadence_id']) THEN EXECUTE $pg783$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS cadence_id uuid REFERENCES public.scan_cadences(id) ON DELETE SET NULL;$pg783$; END IF; END$pg784$;
 DO $pg786$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['authorisation_accepted_at']) THEN EXECUTE $pg785$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS authorisation_accepted_at timestamptz;$pg785$; END IF; END$pg786$;
-DO $pg788$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['authorisation_accepted_by']) THEN EXECUTE $pg787$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS authorisation_accepted_by uuid REFERENCES public.profiles(id);$pg787$; END IF; END$pg788$;
+DO $pg788$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['authorisation_accepted_by']) THEN EXECUTE $pg787$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS authorisation_accepted_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;$pg787$; END IF; END$pg788$;
 DO $pg790$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['authorisation_text']) THEN EXECUTE $pg789$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS authorisation_text text;$pg789$; END IF; END$pg790$;
 DO $pg792$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['charged_pence']) THEN EXECUTE $pg791$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS charged_pence integer;$pg791$; END IF; END$pg792$;
 DO $pg794$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['scan_type']) THEN EXECUTE $pg793$ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS scan_type text;$pg793$; END IF; END$pg794$;
@@ -21377,7 +18906,6 @@ DO $pg840$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['self_scan_n
 DO $pg842$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['self_scan_report']) THEN EXECUTE $pg841$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS self_scan_report boolean NOT NULL DEFAULT true;$pg841$; END IF; END$pg842$;
 
 
-
 -- The edited Word report, once a firm has applied it. From that moment the
 -- document THEY delivered is the authoritative one, so it becomes the file the
 -- portal hands back rather than a fresh generation that would differ from what
@@ -21476,38 +19004,8 @@ DO $pg869$BEGIN IF NOT public._pg_has_cols('public.findings', ARRAY['scan_last_s
 -- same issue they have already written up.
 DO $pg871$BEGIN IF NOT public._pg_has_cols('public.kb_entries', ARRAY['scan_titles']) THEN EXECUTE $pg870$ALTER TABLE public.kb_entries ADD COLUMN IF NOT EXISTS scan_titles text[];$pg870$; END IF; END$pg871$;
 
--- A CONSTRAINT WRITTEN LATER DOES NOT REACH AN EXISTING TENANT (652). [stated]
--- Arian: deleting a profile fails with `scan_runs_triggered_by_fkey ... Key
--- (triggered_by)=(...) is not present in table "profiles"`.
---
--- `CREATE TABLE IF NOT EXISTS` skips a table that already exists, so a tenant
--- whose `scan_runs` predates the `ON DELETE SET NULL` on these columns still
--- has the ORIGINAL constraint — and the file has said the right thing ever
--- since without changing a single live database. Removing anybody who has run
--- a scan has been impossible on those tenants.
---
--- Rebuilt to what the file declares. Idempotent, and it repairs the rows that
--- already point at a profile which no longer exists — those are what make the
--- constraint refuse to be re-added.
-DO $sr_fk$
-DECLARE r record;
-BEGIN
-  FOR r IN
-    SELECT c.conname, a.attname
-      FROM pg_constraint c
-      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-     WHERE c.conrelid = 'public.scan_runs'::regclass
-       AND c.contype = 'f'
-       AND c.confrelid = 'public.profiles'::regclass
-       AND c.confdeltype <> 'n'          -- 'n' is SET NULL; anything else is wrong
-  LOOP
-    EXECUTE format('UPDATE public.scan_runs SET %I = NULL WHERE %I IS NOT NULL AND %I NOT IN (SELECT id FROM public.profiles)',
-                   r.attname, r.attname, r.attname);
-    EXECUTE format('ALTER TABLE public.scan_runs DROP CONSTRAINT %I', r.conname);
-    EXECUTE format('ALTER TABLE public.scan_runs ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.profiles(id) ON DELETE SET NULL',
-                   r.conname, r.attname);
-  END LOOP;
-END $sr_fk$;
+-- 2297: taken out, 652's rebuild of scan_runs' references to profiles; every database is past it,
+-- and the three columns it rebuilt are made with ON DELETE SET NULL above.
 
 -- PUBLISHED WHERE THE TABLE EXISTS (676). 611 put `scan_runs` in the realtime
 -- list near the top of this file — which runs THOUSANDS of lines before the
@@ -21621,7 +19119,6 @@ $scanfam$;
 -- reported them, where a scanner stood behind that run. An upload had none and
 -- stays NULL until it is reported again. Only NULLs are touched, so running
 -- this file again changes nothing.
-
 
 
 -- BACKFILLED, OR THE FIX ONLY WORKS ON A DATABASE THAT HAS NEVER SCANNED.
@@ -22511,14 +20008,8 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'id', v_id, 'token_cleared', v_reset);
 END;
 $scanprov$;
--- 729 added p_scan_types; the 12-argument form goes with it.
-DROP FUNCTION IF EXISTS public.rpc_scan_provider_save(uuid, text, text, text, text, jsonb, jsonb, boolean, text, text, uuid, text);
 REVOKE ALL ON FUNCTION public.rpc_scan_provider_save(uuid, text, text, text, text, jsonb, jsonb, boolean, text, text, uuid, text, text[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_scan_provider_save(uuid, text, text, text, text, jsonb, jsonb, boolean, text, text, uuid, text, text[]) TO authenticated, service_role;
--- Every earlier form must go or it survives as an overload and PostgREST
--- refuses to choose between them on a named call.
-DROP FUNCTION IF EXISTS public.rpc_scan_provider_save(uuid, text, text, text, text, jsonb, jsonb, boolean, text);
-DROP FUNCTION IF EXISTS public.rpc_scan_provider_save(uuid, text, text, text, text, jsonb, jsonb, boolean, text, text);
 
 CREATE OR REPLACE FUNCTION public.rpc_scan_provider_delete(p_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
@@ -22825,11 +20316,9 @@ GRANT EXECUTE ON FUNCTION public.rpc_scan_schedule_save(jsonb) TO authenticated,
 -- ── Worker entry points ─────────────────────────────────────────────────────
 -- What is due, and what is still in flight. One call per tenant per cron tick.
 -- `rpc_scan_due` IS GONE (352). It handed the cron the schedules that were
--- owed, and nothing schedules a scan any more. Dropped on existing tenants
--- too, since a function holds no data — unlike `scan_schedules`, which STAYS:
+-- owed, and nothing schedules a scan any more. `scan_schedules` STAYS:
 -- `rpc_scan_import` reads it in ten places to decide where findings land and
 -- what the severity floor is, and it holds a firm's own records besides.
-DROP FUNCTION IF EXISTS public.rpc_scan_due(integer, text, jsonb);
 
 
 -- Open a run and move the schedule on in the same statement, so a worker that
@@ -23071,10 +20560,6 @@ BEGIN
     'was_running', v_run.status IN ('starting', 'running'));
 END;
 $scancancel$;
--- The one-argument form must go or PostgREST cannot choose between them;
--- 2202: and the two-argument one, for the same reason.
-DROP FUNCTION IF EXISTS public.rpc_scan_run_cancel(uuid);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_cancel(uuid, boolean);
 REVOKE ALL ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_scan_run_cancel(uuid, boolean, text) TO authenticated, service_role;
 
@@ -23716,10 +21201,6 @@ AS $aof$
   );
 $aof$;
 
--- THE SIGNATURE CHANGED, SO THE OLD FORM GOES (561). CREATE OR REPLACE cannot
--- change a parameter list, and leaving both would give PostgREST two overloads
--- to choose between and it refuses to choose.
-DROP FUNCTION IF EXISTS public.rpc_client_request_scan(text[], text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_client_request_scan(
   p_targets text[],
   p_accept_auth boolean DEFAULT false,
@@ -24276,14 +21757,6 @@ BEGIN
                             'status', 'pending');
 END;
 $setcad$;
--- 716 ADDED p_hour, so the old form goes: two overloads and PostgREST refuses
--- to choose, and the grants have to name the new signature or the function is
--- invisible to the API for the same reason.
-DROP FUNCTION IF EXISTS public.rpc_client_set_cadence(text, text[], boolean, text, jsonb);
--- 731 added p_new_targets and p_cadence_id; the 6-argument form goes with it.
-DROP FUNCTION IF EXISTS public.rpc_client_set_cadence(text, text[], boolean, text, jsonb, smallint);
--- 734 added p_new_type; the 8-argument form goes with it.
-DROP FUNCTION IF EXISTS public.rpc_client_set_cadence(text, text[], boolean, text, jsonb, smallint, text[], uuid);
 GRANT EXECUTE ON FUNCTION public.rpc_client_set_cadence(text, text[], boolean, text, jsonb, smallint, text[], text, uuid) TO authenticated;
 
 -- THE FIRM DECIDES ON A SCANNING REQUEST (716). [stated] Arian: "the schedule is
@@ -26690,9 +24163,6 @@ REVOKE ALL ON FUNCTION public._scan_subscription_sync_core(uuid, jsonb, uuid, uu
 
 -- (1841: rpc_scan_inbound_match is retired, with Pental's old scan path; see the RETIRED IN 1841 section.)
 
--- (rpc_scan_run_open_adhoc opened a run with no schedule behind it, for a post
--- to Pental's webhook; 1841 retired it. Its older forms are dropped here too.)
-DROP FUNCTION IF EXISTS public.rpc_scan_run_open_adhoc(uuid, uuid, jsonb, text, uuid, text, jsonb);
 
 -- DELETING A SCAN RUN. There was no way to remove one at all, and because the
 -- attention badge counts every failed run that has ever existed, a single
@@ -26746,7 +24216,6 @@ BEGIN
 
   RETURN jsonb_build_object('ok', true, 'deleted', v_n);
 END $$;
-DROP FUNCTION IF EXISTS public.rpc_scan_runs_clear_failed(uuid);
 REVOKE ALL ON FUNCTION public.rpc_scan_runs_clear_failed(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_scan_runs_clear_failed(uuid, text, jsonb) TO authenticated, service_role;
 
@@ -26991,9 +24460,6 @@ BEGIN
 
   RETURN jsonb_build_object('ok', true, 'findings_kept', v_findings);
 END $$;
--- The one-argument form shipped in 327 and has to go, or two overloads exist
--- and PostgREST cannot choose between them.
-DROP FUNCTION IF EXISTS public.rpc_scan_run_delete(uuid);
 REVOKE ALL ON FUNCTION public.rpc_scan_run_delete(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_scan_run_delete(uuid, text, jsonb) TO authenticated, service_role;
 
@@ -28419,37 +25885,8 @@ CREATE TABLE IF NOT EXISTS public._pental_schema_version (
 );
 
 
-
 -- ── Merge duplicate settings rows into a single canonical row ──────────────
--- Historic client code paths could INSERT extra settings rows; reads were
--- unordered, so which row the app or the AI proxy saw could differ between
--- calls (AI keys "vanishing", saved templates and custom fields not surviving
--- a refresh). Keep the OLDEST row (the same row the portal now canonically
--- loads), fill any of its NULL columns from the newer duplicates (newest
--- first), then delete the duplicates, and add a table-wide unique index so a
--- second row can never be inserted again. Idempotent: with one row and the
--- index in place this block does nothing.
-DO $$
-DECLARE
-  keeper uuid;
-  dup record;
-  setcols text;
-BEGIN
-  SELECT id INTO keeper FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
-  IF keeper IS NULL THEN RETURN; END IF;
-  SELECT string_agg(format('%1$I = COALESCE(k.%1$I, o.%1$I)', column_name), ', ')
-    INTO setcols
-    FROM information_schema.columns
-   WHERE table_schema = 'public' AND table_name = 'settings'
-     AND column_name NOT IN ('id', 'created_at');
-  FOR dup IN
-    SELECT id FROM public.settings WHERE id <> keeper ORDER BY created_at DESC NULLS LAST, id DESC
-  LOOP
-    EXECUTE format('UPDATE public.settings k SET %s FROM public.settings o WHERE k.id = $1 AND o.id = $2', setcols)
-      USING keeper, dup.id;
-    DELETE FROM public.settings WHERE id = dup.id;
-  END LOOP;
-END $$;
+-- 2297: taken out, the merge of duplicate settings rows (one row, by its index, since); every database is past it.
 SELECT public._pg_index($pg1029$CREATE UNIQUE INDEX IF NOT EXISTS settings_singleton_guard ON public.settings ((true));$pg1029$);
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -30642,7 +28079,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_tickets_run_state(uuid) TO authenticated;
 -- 1841: Pental's own ticket work (its 'pental' route, and the five minutes
 -- this database held its own work back for it) is retired; p_lease no longer
 -- does anything.
-DROP FUNCTION IF EXISTS public.rpc_tickets_route(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_tickets_route(p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL, p_lease boolean DEFAULT true) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $tkroute$
 DECLARE v_mode text; v_state public._tickets_state; v_sender text; v_ring boolean;
@@ -31012,7 +28448,6 @@ DO $pg1071$BEGIN IF NOT public._pg_has_cols('public._mail_jobs', ARRAY['origin']
 -- never handed over left it unsent, and it is sent again; one gone while it
 -- was handing it over may have sent it, and it is not sent twice.
 DO $pg1073$BEGIN IF NOT public._pg_has_cols('public._mail_jobs', ARRAY['handed_at']) THEN EXECUTE $pg1072$ALTER TABLE public._mail_jobs ADD COLUMN IF NOT EXISTS handed_at timestamptz;$pg1072$; END IF; END$pg1073$;
-DROP INDEX IF EXISTS public._mail_jobs_key_idx;
 SELECT public._pg_index($pg1074$CREATE UNIQUE INDEX IF NOT EXISTS _mail_jobs_key_uq ON public._mail_jobs (asked_by, submit_key) WHERE submit_key IS NOT NULL;$pg1074$);
 SELECT public._pg_index($pg1075$CREATE INDEX IF NOT EXISTS _mail_jobs_note_idx ON public._mail_jobs (notification_id) WHERE notification_id IS NOT NULL;$pg1075$);
 SELECT public._pg_index($pg1076$CREATE INDEX IF NOT EXISTS _mail_jobs_live_idx ON public._mail_jobs (state, created_at) WHERE state IN ('planned', 'queued', 'sending');$pg1076$);
@@ -31300,7 +28735,6 @@ REVOKE ALL ON FUNCTION public._mail_local_failing() FROM PUBLIC, anon, authentic
 -- through, or did not. A renewal's key says nothing of the mail service, so
 -- it does not undo a send that was not answered a moment ago. The state is
 -- taken before any job, as everything here takes them.
-DROP FUNCTION IF EXISTS public._mail_net_mark(text, boolean);
 CREATE OR REPLACE FUNCTION public._mail_net_mark(p_fp text, p_ok boolean, p_leg text) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $mlnm$
   UPDATE public._mail_state SET net_fp = p_fp, net_ok = p_ok, net_leg = CASE WHEN p_ok THEN NULL ELSE p_leg END, net_at = now(), updated_at = now()
@@ -31335,7 +28769,8 @@ CREATE OR REPLACE FUNCTION public._mail_detail_type(p_type text) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $mldt$
   -- (2200: and a share's, 2092's: what was shared and the sender's note, which
   -- the portal leaves out of the version made for Pental too)
-  SELECT COALESCE(p_type, '') IN ('critical_finding', 'comment_new', 'comment_reply', 'item_shared');
+  -- (2291: and a security incident's: what happened, what to do and its title)
+  SELECT COALESCE(p_type, '') IN ('critical_finding', 'comment_new', 'comment_reply', 'item_shared', 'soc_incident', 'soc_incident_update');
 $mldt$;
 REVOKE ALL ON FUNCTION public._mail_detail_type(text) FROM PUBLIC, anon, authenticated;
 
@@ -31674,7 +29109,6 @@ REVOKE ALL ON FUNCTION public._mail_sent(uuid, boolean, boolean, text, text, jso
 -- asked for (or one was refused a moment ago; five minutes, when it is asked
 -- only to learn whether this side gets through again: p_probe). The refresh
 -- token is in the request only as it leaves.
-DROP FUNCTION IF EXISTS public._mail_renew(text);
 CREATE OR REPLACE FUNCTION public._mail_renew(p_fp text, p_probe boolean DEFAULT false) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $mlrenew$
 DECLARE s jsonb; v_id uuid; v_net bigint; v_tenant uuid;
@@ -32814,10 +30248,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_mail_capability() TO authenticated;
 -- 2006: and which of the portal's emails it is, with its details (p_template,
 -- p_template_data), which is all Pental's servers send it from if this side
 -- hands it to them (_mail_handback).
-DROP FUNCTION IF EXISTS public.rpc_mail_submit(text, text, text, text, uuid, text, text);
-DROP FUNCTION IF EXISTS public.rpc_mail_submit(text, text, text, text, uuid, text, text, text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_mail_submit(text, text, text, text, uuid, text, text, text, text, text, text);
-DROP FUNCTION IF EXISTS public.rpc_mail_submit(text, text, text, text, uuid, text, text, text, text, text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_mail_submit(p_to text, p_subject text, p_body text, p_type text DEFAULT 'general',
   p_related_id uuid DEFAULT NULL, p_from_name text DEFAULT NULL, p_reply_to text DEFAULT NULL,
   p_fallback_subject text DEFAULT NULL, p_fallback_body text DEFAULT NULL, p_key text DEFAULT NULL, p_calendar text DEFAULT NULL,
@@ -32967,7 +30397,6 @@ REVOKE ALL ON FUNCTION public._mail_known_address(text) FROM PUBLIC, anon, authe
 -- rpc_mail_hand_result), or { ok: false, code?, error }. 1844: with an
 -- invitation's calendar (p_calendar), which this side attaches. (The form
 -- before it is dropped, or PostgREST would find two and choose neither.)
-DROP FUNCTION IF EXISTS public.rpc_mail_hand(text, text, text, text, uuid, text, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_mail_hand(p_to text, p_subject text, p_body text, p_type text DEFAULT 'general',
   p_related_id uuid DEFAULT NULL, p_from_name text DEFAULT NULL, p_reply_to text DEFAULT NULL,
   p_secret text DEFAULT NULL, p_auth jsonb DEFAULT NULL, p_calendar text DEFAULT NULL) RETURNS jsonb
@@ -33115,7 +30544,6 @@ REVOKE ALL ON FUNCTION public._mail_claim(integer, text) FROM PUBLIC, anon, auth
 -- and is told whether it is still its own to send: one given up on (its
 -- worker thought gone) and taken by another since is not, and is not sent;
 -- nor is it under an older claim of the same worker's (p_claim, its try).
-DROP FUNCTION IF EXISTS public._mail_handing(uuid, text);
 CREATE OR REPLACE FUNCTION public._mail_handing(p_id uuid, p_worker text, p_claim integer DEFAULT NULL) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $mlhanding$
 BEGIN
@@ -33133,7 +30561,6 @@ REVOKE ALL ON FUNCTION public._mail_handing(uuid, text, integer) FROM PUBLIC, an
 -- to say. 1844 (G7): one said as possibly sent because its worker was thought
 -- gone once it had handed it over, which that worker then says it sent, is
 -- sent, and the Email Log says so.
-DROP FUNCTION IF EXISTS public._mail_complete(uuid, boolean, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public._mail_complete(p_id uuid, p_ok boolean, p_error text, p_transport text DEFAULT NULL, p_meta jsonb DEFAULT NULL, p_worker text DEFAULT NULL)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $mlcomplete$
 DECLARE j public._mail_jobs;
@@ -33548,7 +30975,6 @@ REVOKE ALL ON FUNCTION public._scan_push_readers() FROM PUBLIC, anon, authentica
 -- 2006: and which of the portal's emails it is, with its values (p_template,
 -- p_data), all Pental's servers send it from where the firm has no mailbox of
 -- its own.
-DROP FUNCTION IF EXISTS public._scan_mail_one(text, text, text, text, uuid);
 CREATE OR REPLACE FUNCTION public._scan_mail_one(p_to text, p_subject text, p_body text, p_type text, p_related uuid,
                                                  p_template text DEFAULT NULL, p_data jsonb DEFAULT NULL) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $smo$
@@ -33570,6 +30996,42 @@ BEGIN
   RETURN true;
 END $smo$;
 REVOKE ALL ON FUNCTION public._scan_mail_one(text, text, text, text, uuid, text, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- 2291 (#877, the SOC's part 5.2): one email with a client's detail that this
+-- database writes itself, as _scan_mail_one writes one without. Sent from the
+-- firm's own side where it sends email (1836), with the version without the
+-- detail kept to hand back (_mail_handback), as rpc_mail_submit keeps the
+-- portal's; left for Pental's drain otherwise as that version alone, saying
+-- which email it is (p_template) and its values without the detail (p_data),
+-- which is all Pental's servers write it from (2006). Only a kind
+-- _mail_detail_type names. True when it was written.
+CREATE OR REPLACE FUNCTION public._mail_detail_one(p_to text, p_subject text, p_body text, p_lean_subject text, p_lean_body text,
+                                                   p_type text, p_related uuid, p_template text, p_data jsonb) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $mdone$
+DECLARE v_side text; v_nid uuid; v_job uuid; v_named jsonb := public._mail_named(p_template, p_data);
+BEGIN
+  IF NOT public._mail_addr_ok(btrim(COALESCE(p_to, ''))) OR NOT public._mail_detail_type(p_type) OR v_named IS NULL
+     OR COALESCE(p_subject, '') = '' OR COALESCE(p_body, '') = '' OR COALESCE(p_lean_subject, '') = '' OR COALESCE(p_lean_body, '') = '' THEN
+    RETURN false;
+  END IF;
+  v_side := public._mail_side();
+  IF v_side IS NOT NULL OR public._mail_locked() THEN
+    INSERT INTO public.email_notifications (to_email, subject, body, notification_type, related_id, status, attempts, sent_via,
+                                            fallback_subject, fallback_body, error_message, template, template_data)
+    VALUES (btrim(p_to), left(p_subject, 2000), public._mail_framed(p_subject, p_body, p_type), p_type, p_related, 'pending', 0, 'local',
+            left(p_lean_subject, 2000), public._mail_framed(p_lean_subject, p_lean_body, p_type),
+            CASE WHEN v_side IS NULL THEN 'Waiting to be sent from this portal''s own side, which cannot send just now.' END,
+            v_named ->> 'template', v_named -> 'data')
+    RETURNING id INTO v_nid;
+    INSERT INTO public._mail_jobs (kind, notification_id, input) VALUES ('send', v_nid, '{}'::jsonb) RETURNING id INTO v_job;
+    IF v_side IS NOT NULL THEN PERFORM public._mail_dispatch(v_job, v_side); END IF;
+  ELSE
+    INSERT INTO public.email_notifications (to_email, subject, body, notification_type, related_id, status, attempts, template, template_data)
+    VALUES (btrim(p_to), left(p_lean_subject, 2000), p_lean_body, p_type, p_related, 'pending', 0, v_named ->> 'template', v_named -> 'data');
+  END IF;
+  RETURN true;
+END $mdone$;
+REVOKE ALL ON FUNCTION public._mail_detail_one(text, text, text, text, text, text, uuid, text, jsonb) FROM PUBLIC, anon, authenticated;
 
 -- TWO PROGRAMS HOLD A COLLECTOR'S OLD TOKEN. A collector replaces a token
 -- that came through Pental's servers with one of its own
@@ -34369,8 +31831,27 @@ BEGIN
     -- them before a browser opens them, so the collector is told to stop
     -- sending them (`partial_skipped`) and the run counts them instead
     -- (rpc_collector_progress, `found`). The last send is kept, as before.
+    -- 2263: KEPT AGAIN, AS THEY COME, WITHIN A LIMIT. [stated] Arian, 12
+    -- December 2026: "its supposed to be live realtime updates", then "do a
+    -- modern efficient solution for this". What 2199 found is answered
+    -- elsewhere now: the collector sends each result once (2199), the page
+    -- reads a run a little at a time and one page at a time (2199), and the
+    -- run says the moment something waits (`live_waiting`), so the firm's
+    -- open page reads results so far in as they arrive and they never pile
+    -- up. Where nobody reads them, a run keeps no more than 8 MB of them
+    -- waiting; past that it is told to count them instead, as before, and
+    -- its last send carries everything as it always has.
     IF COALESCE(p_partial, false) THEN
-      RETURN jsonb_build_object('ok', true, 'deferred', true, 'partial_skipped', true);
+      IF jsonb_array_length(p_results) = 0 THEN RETURN jsonb_build_object('ok', true, 'deferred', true); END IF;
+      IF COALESCE((SELECT sum(pg_column_size(q.args)) FROM public._e2e_scan_queue q WHERE q.run_id = p_run_id AND q.partial), 0)
+         + pg_column_size(p_results) > 8388608 THEN
+        RETURN jsonb_build_object('ok', true, 'deferred', true, 'partial_skipped', true);
+      END IF;
+      INSERT INTO public._e2e_scan_queue (run_id, kind, args, partial)
+      VALUES (p_run_id, 'results', jsonb_build_object('results', p_results, 'final', false,
+                'full', CASE WHEN r.trigger_source = 'webhook' THEN true ELSE NOT public._scan_reports_deltas(COALESCE(v_kind, r.provider)) END), true);
+      PERFORM public._e2e_scan_live_waiting(p_run_id);
+      RETURN jsonb_build_object('ok', true, 'deferred', true, 'waiting', true);
     END IF;
     RETURN public._e2e_scan_wait(r, 'results', jsonb_build_object('results', p_results,
              'final', COALESCE(p_final, false) AND NOT COALESCE(p_partial, false),
@@ -35127,7 +32608,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_scan_upload_open(uuid, uuid) TO authenticat
 -- scan, the switch on the import screen), within its own scanner's findings.
 -- 2220: p_e2e, from a page that opens only what a batch will touch
 -- (_e2e_scan_need, at the end of the encryption's scan section).
-DROP FUNCTION IF EXISTS public.rpc_scan_upload_batch(uuid, jsonb, boolean, boolean);
 CREATE OR REPLACE FUNCTION public.rpc_scan_upload_batch(p_run_id uuid, p_results jsonb, p_final boolean DEFAULT false, p_full_report boolean DEFAULT false,
                                                         p_e2e jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $sub$
@@ -35263,13 +32743,6 @@ DO $pg1178$BEGIN IF NOT public._pg_has_cols('public.accounting_connections', ARR
 DO $pg1180$BEGIN IF NOT public._pg_has_cols('public.accounting_connections', ARRAY['disconnected_at']) THEN EXECUTE $pg1179$ALTER TABLE public.accounting_connections ADD COLUMN IF NOT EXISTS disconnected_at timestamptz;$pg1179$; END IF; END$pg1180$;
 DO $pg1182$BEGIN IF NOT public._pg_has_cols('public.invoice_external_links', ARRAY['org_id']) THEN EXECUTE $pg1181$ALTER TABLE public.invoice_external_links ADD COLUMN IF NOT EXISTS org_id text;$pg1181$; END IF; END$pg1182$;
 DO $pg1184$BEGIN IF NOT public._pg_has_cols('public.client_external_links', ARRAY['org_id']) THEN EXECUTE $pg1183$ALTER TABLE public.client_external_links ADD COLUMN IF NOT EXISTS org_id text;$pg1183$; END IF; END$pg1184$;
--- Links made before 1838 were made in the organisation connected then. Where
--- only one organisation was ever connected they are plainly its own, so they
--- are given it (read back, and kept when it is connected again). Where there
--- were more, which one a link was made in was never recorded: it is left
--- unknown, and a push treats it as not linked (found again by name or number
--- in the organisation connected now).
-
 -- A push is a few calls (the contact, the invoice, its payment): where it has
 -- got, what it has learnt on the way, and how often a person has asked for it
 -- again (each time a new key, so Xero does not answer from the last).
@@ -36193,7 +33666,6 @@ REVOKE ALL ON FUNCTION public._xero_task_next(uuid) FROM PUBLIC, anon, authentic
 -- as of p_as_of (when the call that read it was sent), so the next read-back
 -- asks for anything changed since then, even if this answer was applied
 -- later.
-DROP FUNCTION IF EXISTS public._xero_pull_apply(jsonb, boolean, uuid);
 CREATE OR REPLACE FUNCTION public._xero_pull_apply(p_inv jsonb, p_manual boolean, p_by uuid DEFAULT NULL, p_as_of timestamptz DEFAULT NULL) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $xpull$
 DECLARE l public.invoice_external_links; p public.invoices; v_status text := upper(COALESCE(p_inv ->> 'Status', ''));
@@ -37205,69 +34677,9 @@ BEGIN
 END $xtick$;
 REVOKE ALL ON FUNCTION public._xero_tick(text) FROM PUBLIC, anon, authenticated;
 
--- Pushes queued before 1838 were queued under the rules of then, when every
--- push of an invoice paid here recorded its payment in Xero, whoever had
--- marked it, and nothing said who had. Upgrading to 2025100401, those still
--- waiting (or failed, for a person to send again) are finished under those
--- rules: each takes the vouch for the time its invoice was marked paid. Once
--- only: a push queued from here on carries the team's vouch, or none.
-DO $xthen$
-BEGIN
-  IF to_regclass('public._pental_schema_version') IS NULL
-     OR COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025100401 THEN
-    UPDATE public.accounting_sync_queue q
-       SET outcome = COALESCE(q.outcome, '{}'::jsonb) || public._xero_vouch(i.paid_at), updated_at = now()
-      FROM public.invoices i
-     WHERE q.provider = 'xero' AND q.task_type = 'push_invoice' AND q.subject_id = i.id
-       AND q.status IN ('pending', 'in_progress', 'failed') AND i.status = 'paid'
-       AND NOT COALESCE(q.outcome ? 'vouched_paid_at', false);
-    -- And what was marked sent or paid in the days before, with Xero
-    -- connected, but never queued: the portal that queued pushes itself (and
-    -- only from its own buttons) had gone, or never queued that one. Queued
-    -- now, as the trigger below would have, marking by marking: marked sent
-    -- (whatever followed: overdue, a bank transfer claimed, a payment awaiting
-    -- confirmation, or paid since) where pushes on sending are on, or marked
-    -- paid where pushes on payment are; by when it was marked, in the thirty
-    -- days before and since Xero was connected; never an archived one. No
-    -- vouch: whose marking it was is not known, so a payment is left for the
-    -- team to confirm.
-    INSERT INTO public.accounting_sync_queue (provider, task_type, subject_id, status, scheduled_for)
-    SELECT 'xero', 'push_invoice', i.id, 'pending', now()
-      FROM public.invoices i
-     WHERE i.archived_at IS NULL
-       AND i.status IN ('sent', 'overdue', 'pending_bank_verification', 'pending_payment_confirmation', 'paid')
-       AND EXISTS (SELECT 1 FROM public.accounting_connections c
-                     CROSS JOIN LATERAL (SELECT GREATEST(c.created_at, now() - interval '30 days') AS since) w
-                    WHERE c.provider = 'xero' AND c.is_active
-                      AND (((CASE WHEN i.status = 'paid' THEN i.sent_at ELSE COALESCE(i.sent_at, i.created_at) END) > w.since
-                            AND COALESCE((SELECT s.auto_push_on_sent FROM public.accounting_settings s WHERE s.provider = 'xero'), true))
-                        OR (i.status = 'paid' AND COALESCE(i.paid_at, i.sent_at, i.created_at) > w.since
-                            AND COALESCE((SELECT s.auto_push_on_paid FROM public.accounting_settings s WHERE s.provider = 'xero'), true))))
-       AND NOT EXISTS (SELECT 1 FROM public.invoice_external_links l WHERE l.invoice_id = i.id AND l.provider = 'xero')
-       AND NOT EXISTS (SELECT 1 FROM public.accounting_sync_queue q WHERE q.subject_id = i.id AND q.provider = 'xero' AND q.task_type = 'push_invoice');
-  END IF;
-END $xthen$;
+-- 2297: taken out, 1838's Xero pushes finished under the old rules (setups before 2025100401); every database is past it.
 
--- A connection made before 1838 was made through Pental's earlier Xero app,
--- whose secret was on Pental's servers and whose sign-in only that app can
--- renew: this database cannot use it. Upgrading to 2025100401 it is ended
--- here and now, its sign-in no longer kept, and the administrator told to
--- connect again (the card shows why); what is waiting goes once connected.
--- Once only, as the vouch above.
-DO $xoldapp$
-DECLARE c record;
-BEGIN
-  IF to_regclass('public._pental_schema_version') IS NULL
-     OR COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025100401 THEN
-    FOR c IN UPDATE public.accounting_connections
-                SET is_active = false, encrypted_tokens = '', disconnected_at = now(), updated_at = now(), auth_error_at = now(),
-                    auth_error = 'Xero was connected through Pental''s earlier Xero app, which did your Xero work from Pental''s servers. This database does it itself now: connect Xero again to carry on, and what is waiting goes then.'
-              WHERE provider = 'xero' AND is_active
-             RETURNING org_name, auth_error LOOP
-      PERFORM public._xero_log('reconnect_needed', false, jsonb_build_object('error', c.auth_error, 'org_name', c.org_name));
-    END LOOP;
-  END IF;
-END $xoldapp$;
+-- 2297: taken out, 1838's end of connections through the earlier Xero app (setups before 2025100401); every database is past it.
 
 -- ── Queued here when an invoice is sent or paid ────────────────────────────
 -- As the portal's two calls queued it (when an invoice was marked sent, and
@@ -37545,7 +34957,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_xero_capability() TO authenticated;
 -- bound to this database's verifier. The state carries the portal's address
 -- (48 hex, a dot, the address in base64url), so pental.io's connect page
 -- knows where to hand the code back without having been visited first.
-DROP FUNCTION IF EXISTS public.rpc_xero_connect_start(text, text, text);
 CREATE OR REPLACE FUNCTION public.rpc_xero_connect_start(p_client_id text, p_redirect_uri text, p_scope text, p_origin text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $xcstart$
 DECLARE v_profile uuid := public.current_profile_id(); v_state text; v_verifier text; v_challenge text; v_scope text := btrim(regexp_replace(COALESCE(p_scope, ''), '\s+', ' ', 'g'));
@@ -37656,8 +35067,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_xero_job_result(uuid) TO authenticated;
 -- the payment and answering no (p_payment false), their no stands: no push of
 -- the invoice waiting keeps a vouch, the one joined or another beside it (a
 -- payment already planned is then not sent, _xero_build).
-DROP FUNCTION IF EXISTS public._xero_task_now(uuid, text);
-DROP FUNCTION IF EXISTS public._xero_task_now(uuid, text, text, timestamptz);
 CREATE OR REPLACE FUNCTION public._xero_task_now(p_invoice uuid, p_type text, p_seen_status text DEFAULT NULL, p_seen_paid_at timestamptz DEFAULT NULL, p_payment boolean DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $xtnow$
 DECLARE v_id uuid; v_vouch jsonb;
@@ -37711,8 +35120,6 @@ BEGIN
 END $xtnow$;
 REVOKE ALL ON FUNCTION public._xero_task_now(uuid, text, text, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.rpc_xero_push_now(uuid);
-DROP FUNCTION IF EXISTS public.rpc_xero_push_now(uuid, text, timestamptz);
 CREATE OR REPLACE FUNCTION public.rpc_xero_push_now(p_invoice_id uuid, p_seen_status text DEFAULT NULL, p_seen_paid_at timestamptz DEFAULT NULL, p_payment boolean DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $xpushnow$
   SELECT public._xero_task_now(p_invoice_id, 'push_invoice', p_seen_status, p_seen_paid_at, p_payment);
@@ -38091,36 +35498,7 @@ REVOKE ALL ON FUNCTION public._invoice_before_write() FROM PUBLIC, anon, authent
 SELECT public._pg_trigger('public.invoices', 'aa_invoice_before_write', $pg1229$CREATE TRIGGER aa_invoice_before_write BEFORE INSERT OR UPDATE ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION public._invoice_before_write();$pg1229$);
 
--- Numbers two invoices already share are made their own, once: the one in
--- Xero (or else the first sent, or else the first made) keeps it; the others
--- are given the next free one,
--- and their engagement's timeline says so. Then one number is one invoice for
--- good (the index).
-DO $inv_dedupe$
-DECLARE g record; r record; v_new text; v_first boolean;
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'invoices_number_uq') THEN RETURN; END IF;
-  FOR g IN SELECT lower(btrim(invoice_number)) AS k FROM public.invoices GROUP BY 1 HAVING count(*) > 1 LOOP
-    v_first := true;
-    FOR r IN SELECT i.id, i.invoice_number, i.assessment_id FROM public.invoices i
-              WHERE lower(btrim(i.invoice_number)) = g.k
-              ORDER BY EXISTS (SELECT 1 FROM public.invoice_external_links l WHERE l.invoice_id = i.id) DESC,
-                       (COALESCE(i.status, 'draft') <> 'draft') DESC, i.created_at ASC NULLS LAST, i.id LOOP
-      IF v_first THEN v_first := false; CONTINUE; END IF;
-      v_new := public._invoice_next_number(btrim(r.invoice_number), r.id);
-      PERFORM set_config('pental.xero_pulling', 'on', true);
-      UPDATE public.invoices SET invoice_number = v_new, updated_at = now() WHERE id = r.id;
-      PERFORM set_config('pental.xero_pulling', 'off', true);
-      IF r.assessment_id IS NOT NULL THEN
-        BEGIN
-          INSERT INTO public.timeline_events (assessment_id, event, title)
-          VALUES (r.assessment_id, 'Invoice ' || btrim(r.invoice_number) || ' shared its number with another invoice, so it is now ' || v_new, 'Invoice renumbered');
-        EXCEPTION WHEN OTHERS THEN NULL;
-        END;
-      END IF;
-    END LOOP;
-  END LOOP;
-END $inv_dedupe$;
+-- 2297: taken out, the renumbering of invoices sharing a number, before its index; every database is past it.
 DO $inv_uq$ BEGIN
   PERFORM public._pg_index($ix$CREATE UNIQUE INDEX IF NOT EXISTS invoices_number_uq ON public.invoices (lower(btrim(invoice_number)))$ix$);
 EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'invoice numbers are not yet each an invoice''s own: %', SQLERRM;
@@ -39805,7 +37183,6 @@ REVOKE ALL ON FUNCTION public._stripe_said(jsonb, integer, text) FROM PUBLIC, an
 -- (twenty calls in ten minutes for a person, two hundred waiting in all).
 -- NULL where it can. (1840's took p_test, for a Stripe handed back to
 -- Pental's routes; there are none now.)
-DROP FUNCTION IF EXISTS public._stripe_cannot(boolean);
 CREATE OR REPLACE FUNCTION public._stripe_cannot() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $stcannot$
 BEGIN
@@ -40193,7 +37570,6 @@ BEGIN
 END $ststate$;
 REVOKE ALL ON FUNCTION public.rpc_stripe_state() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_stripe_state() TO authenticated;
-
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -40975,7 +38351,6 @@ BEGIN
   RETURN v_n;
 END $stslook$;
 REVOKE ALL ON FUNCTION public._stripe_sent_look() FROM PUBLIC, anon, authenticated;
-
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -41794,15 +39169,6 @@ END $rvres$;
 REVOKE ALL ON FUNCTION public.rpc_google_reviews_result(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_google_reviews_result(uuid) TO authenticated;
 
--- ── Retired in 1843 ────────────────────────────────────────────────────────
--- The two signed reads that gave Pental's servers the Teams secret and the
--- Google key, and the import their review sync called with the reviews it
--- had read (this database reads them itself now, _places_details_answer).
-DROP FUNCTION IF EXISTS public.rpc_read_teams_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_read_google_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_feedback_import_google(jsonb);
-
-
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- SIGN-IN FROM THE FIRM'S OWN SIDE (1839: Phase 5 of "Taking client data off
@@ -41970,7 +39336,6 @@ REVOKE ALL ON FUNCTION public._signin_locked() FROM PUBLIC, anon, authenticated;
 -- _pental_rpc_audit_log for the firm to see; each caller then answers with a
 -- refusal (nothing made, nothing found, nothing given) rather than an
 -- exception, so that record is not rolled back with it.
-DROP FUNCTION IF EXISTS public._signin_refuse_pental(text);
 CREATE OR REPLACE FUNCTION public._signin_refuse_pental(p_op text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $sirefuse$
 BEGIN
@@ -42934,7 +40299,6 @@ $sisweep$;
 REVOKE ALL ON FUNCTION public._signin_sweep() FROM PUBLIC, anon, authenticated;
 
 
-
 -- 2025100506 (1844): an invitation's calendar file is the email's own
 --   (email_notifications.calendar; rpc_mail_submit's p_calendar), attached by
 --   every sender: Graph as a file, Gmail as nodemailer lays a message out
@@ -43670,94 +41034,12 @@ REVOKE ALL ON FUNCTION public._signin_sweep() FROM PUBLIC, anon, authenticated;
 -- Running the same computation again at the END is what makes it hold: it is
 -- idempotent, it recomputes from the live catalogue, and there is no ordering
 -- to get wrong because nothing adds a column after it.
-DO $col_grants$
-DECLARE
-  v_cols text;
-  v_secret_cols text[] := public._settings_secret_columns();
-BEGIN
-  SELECT string_agg(quote_ident(column_name), ', ')
-    INTO v_cols
-    FROM information_schema.columns
-   WHERE table_schema = 'public'
-     AND table_name = 'settings'
-     AND column_name <> ALL(v_secret_cols);
-
-  IF v_cols IS NOT NULL THEN
-    EXECUTE 'REVOKE SELECT ON public.settings FROM authenticated';
-    EXECUTE 'GRANT SELECT (' || v_cols || ') ON public.settings TO authenticated';
-  END IF;
-END
-$col_grants$;
+-- 2297: the signed-in's read of settings is granted once, at the end of this
+-- file ($final_col_grants$), from the columns there then; the same grant made
+-- here and halfway down was undone by it on every run.
 GRANT INSERT, UPDATE, DELETE ON public.settings TO authenticated;
 
--- 674: a tenant created before the default changed still reads false. The
--- column is NOT NULL so there is no "never set" to detect — this runs once,
--- guarded by a marker, rather than overriding a firm that turned it off later.
-DO $crb_default$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public._pental_schema_version WHERE version >= 2025080487) THEN
-    UPDATE public.settings SET enable_checklists_runbooks = true
-     WHERE enable_checklists_runbooks IS NOT TRUE;
-  END IF;
-END $crb_default$;
-
--- ═══════════════════════════════════════════════════════════════════════════
--- 855: EVERY PUBLISHED TABLE NEEDS REPLICA IDENTITY FULL, AND SEVEN DID NOT
--- ═══════════════════════════════════════════════════════════════════════════
--- [stated] Arian: "realtime seems to be an issue in that area as well."
---
--- Realtime needs THREE things to agree, and this file has now got two of them
--- right three separate times. 611 added a table to the publication and not to
--- the portal's map. 829 added the scan tables to both and not to this. 848 did
--- the same for the two checklist tables.
---
--- WHY IT MATTERS, and why it looks like nothing rather than like an error:
--- Supabase Realtime applies RLS to each change before delivering it, and for an
--- UPDATE or a DELETE it has to judge the OLD row. With the default replica
--- identity the old row is the PRIMARY KEY AND NOTHING ELSE, so any policy that
--- reads another column (`client_id`, `client_visible`, a role lookup) cannot be
--- satisfied and the event is silently dropped. The table is in the publication,
--- the portal is subscribed, the change happens, and nobody is told.
---
--- The block further up sets it for the seventeen tables it names. The scan
--- block and the checklist block add tables to the same publication and set
--- nothing, so `scan_runs`, `client_scan_targets`, `scan_cadences`,
--- `scan_providers`, `scan_schedules`, `checklists_runbooks` and
--- `assessment_phase_checklist_state` were all publishing key-only old rows.
---
--- DERIVED FROM THE PUBLICATION, NOT FROM A LIST. A hand-maintained restatement
--- of something the database already knows is exactly what failed three times;
--- asking `pg_publication_tables` means the next table anybody publishes gets
--- this without anybody remembering to come back here.
-DO $rt_identity$
-DECLARE
-  v_table text;
-  v_fixed int := 0;
-BEGIN
-  FOR v_table IN
-    SELECT t.tablename FROM pg_publication_tables t
-     WHERE t.pubname = 'supabase_realtime' AND t.schemaname = 'public'
-       -- 1925: a box being written in sends its words only to those who may
-       -- read the record, and a delete says no more than which row went.
-       AND t.tablename <> 'co_live'
-  LOOP
-    -- `relreplident` is 'f' for FULL. Only touched where it is not, so this is
-    -- cheap to re-run and says how many it actually changed.
-    IF EXISTS (
-      SELECT 1 FROM pg_class c
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relname = v_table AND c.relreplident <> 'f'
-    ) THEN
-      BEGIN
-        EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', v_table);
-        v_fixed := v_fixed + 1;
-      EXCEPTION WHEN OTHERS THEN
-        RAISE NOTICE 'realtime: could not set replica identity on % (%)', v_table, SQLERRM;
-      END;
-    END IF;
-  END LOOP;
-  RAISE NOTICE 'realtime: replica identity FULL set on % published table(s)', v_fixed;
-END $rt_identity$;
+-- 2297: taken out, 674's checklists default (setups before 2025080487; the column defaults to true); every database is past it.
 
 
 -- ═════════════════════════════════════════════════
@@ -44150,7 +41432,6 @@ END $co_live_gw$;
 --     address somebody deliberately re-typed later is never put back.
 -- ═════════════════════════════════════════════════
 
-DROP FUNCTION IF EXISTS public._profile_email_lower();
 
 CREATE OR REPLACE FUNCTION public._profile_email_trim()
 RETURNS trigger LANGUAGE plpgsql
@@ -44170,8 +41451,9 @@ SELECT public._pg_trigger('public.profiles', 'aa_profile_email_trim', $pg1299$CR
 -- Every lookup is on lower(email) now.
 SELECT public._pg_index($pg1300$CREATE INDEX IF NOT EXISTS idx_profiles_email_lower ON public.profiles (lower(email));$pg1300$);
 
+-- 2297: the capitals put back once, on the run that brought a database up to
+-- 2025092504, are taken out: every database is past it.
 DO $email_case$
-DECLARE v_from bigint := 0; v_back int := 0;
 BEGIN
   PERFORM set_config('pental.bypass_protect', 'true', true);
   -- The sign-in record is the identity: lower case, as 1707 left it.
@@ -44180,24 +41462,6 @@ BEGIN
    WHERE u.email IS DISTINCT FROM lower(btrim(u.email))
      AND NOT EXISTS (SELECT 1 FROM auth.users o
                       WHERE o.id <> u.id AND lower(btrim(o.email)) = lower(btrim(u.email)));
-
-  IF to_regclass('public._pental_schema_version') IS NOT NULL THEN
-    SELECT COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) INTO v_from;
-  END IF;
-  IF v_from > 0 AND v_from < 2025092504 THEN
-    UPDATE public.profiles p
-       SET email = btrim(i.identity_data->>'email')
-      FROM auth.identities i
-     WHERE i.user_id = p.auth_user_id
-       AND i.provider = 'email'
-       AND p.email = lower(p.email)
-       AND btrim(i.identity_data->>'email') <> p.email
-       AND lower(btrim(i.identity_data->>'email')) = p.email;
-    GET DIAGNOSTICS v_back = ROW_COUNT;
-    IF v_back > 0 THEN
-      RAISE NOTICE 'Put the capitals back on % address(es), as they were typed when the accounts were made.', v_back;
-    END IF;
-  END IF;
   PERFORM set_config('pental.bypass_protect', 'false', true);
 END $email_case$;
 
@@ -44316,17 +41580,6 @@ INSERT INTO public._pental_transfer (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 -- more than a service key can otherwise do.
 REVOKE ALL ON public._pental_transfer FROM PUBLIC, anon, authenticated, service_role;
 
--- The earlier signatures (2025092905), replaced below.
-DROP FUNCTION IF EXISTS public.rpc_transfer_manifest();
-DROP FUNCTION IF EXISTS public.rpc_transfer_export(text, text, jsonb, integer);
-DROP FUNCTION IF EXISTS public.rpc_transfer_export_vault();
-DROP FUNCTION IF EXISTS public.rpc_transfer_begin(jsonb);
-DROP FUNCTION IF EXISTS public.rpc_transfer_import(text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_transfer_import_vault(jsonb);
-DROP FUNCTION IF EXISTS public.rpc_transfer_finish();
--- And the drafts of this version, replaced below.
-DROP FUNCTION IF EXISTS public.rpc_transfer_source_begin(boolean);
-DROP FUNCTION IF EXISTS public._transfer_require_export(uuid);
 
 -- The database's own service role: PostgREST's SET ROLE for a service key,
 -- or the claims the gateway sets for the setup token (which runs as the
@@ -44559,7 +41812,6 @@ BEGIN
   RETURN NULL;
 END $thg$;
 REVOKE ALL ON FUNCTION public._transfer_hold_guard() FROM PUBLIC, anon, authenticated;
-DROP FUNCTION IF EXISTS public._transfer_hold_check(boolean);
 
 -- Puts the pause's triggers on every public table that moves (left alone
 -- where they are already as they should be), or takes them off. Every lock
@@ -47664,7 +44916,6 @@ REVOKE ALL ON FUNCTION public._docs_id_ok(text) FROM PUBLIC, anon, authenticated
 -- again (its check failed in passing, or its answer was lost); p_count:
 -- whether it counts as one of its three tries (a sender that went away does
 -- not: the file is let go for someone else to send).
-DROP FUNCTION IF EXISTS public._docs_fail(uuid, text);
 CREATE OR REPLACE FUNCTION public._docs_fail(p_item uuid, p_error text, p_keep boolean DEFAULT false, p_count boolean DEFAULT true) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsfail$
 BEGIN
@@ -48995,7 +46246,6 @@ REVOKE ALL ON FUNCTION public._docs_gw_step(uuid, text) FROM PUBLIC, anon, authe
 -- Sent: the file SharePoint or Drive says it made, checked from here before
 -- it is taken as done (its folder, and the size its sender sent: a file
 -- replaced here while it was being sent is sent again as a new version).
-DROP FUNCTION IF EXISTS public._docs_uploaded(uuid, text, uuid, text);
 CREATE OR REPLACE FUNCTION public._docs_uploaded(p_item uuid, p_remote_id text, p_user uuid, p_worker text, p_size bigint DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsup$
 DECLARE i public._docs_items; c jsonb := public._docs_cfg(); v_job uuid;
@@ -49017,7 +46267,6 @@ BEGIN
 END $dsup$;
 REVOKE ALL ON FUNCTION public._docs_uploaded(uuid, text, uuid, text, bigint) FROM PUBLIC, anon, authenticated;
 
-DROP FUNCTION IF EXISTS public.rpc_docs_sync_uploaded(uuid, text);
 CREATE OR REPLACE FUNCTION public.rpc_docs_sync_uploaded(p_item uuid, p_remote_id text, p_size bigint DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsrup$
 BEGIN
@@ -49027,7 +46276,6 @@ END $dsrup$;
 REVOKE ALL ON FUNCTION public.rpc_docs_sync_uploaded(uuid, text, bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_docs_sync_uploaded(uuid, text, bigint) TO authenticated;
 
-DROP FUNCTION IF EXISTS public._docs_gw_uploaded(uuid, text, text);
 CREATE OR REPLACE FUNCTION public._docs_gw_uploaded(p_item uuid, p_remote_id text, p_worker text, p_size bigint DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsgwup$
 BEGIN
@@ -49039,7 +46287,6 @@ REVOKE ALL ON FUNCTION public._docs_gw_uploaded(uuid, text, text, bigint) FROM P
 -- Not sent, as its sender found (the file could not be read, or the upload
 -- was refused there): tried again in a while.
 -- (p_count false: its sender is stopping, which is not one of its tries.)
-DROP FUNCTION IF EXISTS public._docs_failed(uuid, text, uuid, text);
 CREATE OR REPLACE FUNCTION public._docs_failed(p_item uuid, p_error text, p_user uuid, p_worker text, p_count boolean DEFAULT true) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsfailed$
 DECLARE i public._docs_items;
@@ -49062,7 +46309,6 @@ END $dsrfailed$;
 REVOKE ALL ON FUNCTION public.rpc_docs_sync_failed(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_docs_sync_failed(uuid, text) TO authenticated;
 
-DROP FUNCTION IF EXISTS public._docs_gw_failed(uuid, text, text);
 CREATE OR REPLACE FUNCTION public._docs_gw_failed(p_item uuid, p_error text, p_worker text, p_count boolean DEFAULT true) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $dsgwfailed$
 BEGIN
@@ -50837,70 +48083,6 @@ REVOKE ALL ON FUNCTION public._pm_settings_changed() FROM PUBLIC, anon, authenti
 SELECT public._pg_trigger('public.settings', '_pm_settings_changed', $pg1401$CREATE TRIGGER _pm_settings_changed AFTER UPDATE OF password_managers ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public._pm_settings_changed();$pg1401$);
 
--- ═══════════════════════════════════════════════════════════════════════════
--- RETIRED IN 1841. [stated] Arian: "it's fine it's only my own firm now do
--- all the recommended stuff". What Pental's servers used to call, kept until
--- every firm had updated, and what 1840 added to switch between them. Dropped
--- wherever an earlier setup made them; nothing here calls them.
--- ═══════════════════════════════════════════════════════════════════════════
-DROP FUNCTION IF EXISTS public.rpc_read_settings_server(text);
-DROP FUNCTION IF EXISTS public.rpc_read_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_read_stripe_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_read_stripe_webhook_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_stripe_renewal_paid(text, text, numeric, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_subscription_sync(uuid, jsonb, uuid, uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_subscription_sync(uuid, jsonb, uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_subscription_sync(uuid, jsonb, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_schedule_by_subscription(text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_stripe_handback();
-DROP FUNCTION IF EXISTS public.owner_stripe_handback();
-DROP FUNCTION IF EXISTS public._stripe_refuse_pental(text);
-DROP FUNCTION IF EXISTS public._stripe_note_local(text);
-DROP FUNCTION IF EXISTS public._stripe_locked();
-DROP TABLE IF EXISTS public._stripe_state;
--- Pental's ticket legs (its hourly raise, read and close, and a person's
--- raise, test and sync through Pental's route), with the switch that let
--- them run (_tickets_pental_may, _tickets_local_failing): this database
--- makes every tracker call itself (1835).
-DROP FUNCTION IF EXISTS public.rpc_issue_tracker_secrets(uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_ticket_record(uuid, uuid, text, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_ticket_status_apply(uuid, text, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_tickets_due(int, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_tickets_to_close(int, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_tickets_to_raise(int, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_ticket_close_done(uuid, boolean, text, text, jsonb);
-DROP FUNCTION IF EXISTS public._tickets_pental_may(boolean);
-DROP FUNCTION IF EXISTS public._tickets_local_failing();
--- Pental's old scan path: a collector from before 1837 that asked Pental for
--- its work, and a scanner's output posted to Pental's webhook, both written
--- here by Pental's servers with the firm's AI key for the write-up. Scanning
--- is the firm's own side's alone (1837: rpc_collector_*, rpc_scan_push, the
--- gateway's and the kit's scan workers); the old collector is downloaded
--- again rather than moved. [stated] Arian: "Don't worry about the collector".
-DROP FUNCTION IF EXISTS public.rpc_scan_agent_poll(text, text, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_agent_authorise_run(text, uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_update(uuid, jsonb, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_open(uuid, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_provider_secrets(uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_provider_status(uuid, boolean, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_target_auth_get(uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_inbound_match(text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_open_adhoc(uuid, uuid, jsonb, text, uuid, uuid, text, jsonb, text);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_open_adhoc(uuid, uuid, jsonb, text, uuid, uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_run_open_adhoc(uuid, uuid, jsonb, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_read_scan_settings_server(text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_import(uuid, jsonb, text, jsonb, boolean, boolean);
-DROP FUNCTION IF EXISTS public.rpc_scan_import(uuid, jsonb, text, jsonb, boolean);
-DROP FUNCTION IF EXISTS public.rpc_scan_import(uuid, jsonb, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_finish(uuid, text, text, text, text, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_bill_run(uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public.rpc_scan_notify_targets(uuid, text, jsonb);
-DROP FUNCTION IF EXISTS public._scan_pental_run_ok(uuid);
-DROP FUNCTION IF EXISTS public._scan_run_part(uuid);
--- An administrator handing sign-in back to Pental's servers from the portal.
--- The database's owner still can, from the SQL console (owner_signin_handback),
--- and a mailbox that stopped is asked again by the mail clock (_mail_tick).
-DROP FUNCTION IF EXISTS public.rpc_signin_handback();
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 1841: A RULE ASKS WHO YOU ARE ONCE A QUERY, NOT ONCE A ROW.
@@ -50950,20 +48132,7 @@ END $askonce$;
 REVOKE ALL ON FUNCTION public._policies_ask_once() FROM PUBLIC, anon, authenticated;
 DO $askonce_run$ BEGIN PERFORM public._policies_ask_once(); END $askonce_run$;
 
--- 1943: CONTRACTORS STAY ON WHERE A FIRM HAS THEM. A contractor's account
--- answers as nobody while the module is off (current_user_role()), and a firm
--- whose contractors were working with the switch off (it only hid screens until
--- now) would lose them on this update. Once, on the update to 2025102401: a
--- firm with an active contractor has the module on.
-DO $con_keep$ BEGIN
-  IF COALESCE((SELECT version FROM public._pental_schema_version WHERE id = 1), 0) < 2025102401 THEN
-    UPDATE public.settings SET contractors_enabled = true
-     WHERE contractors_enabled IS DISTINCT FROM true
-       AND EXISTS (SELECT 1 FROM public.profiles WHERE role = 'contractor' AND active = true);
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'Pental setup: keeping contractors on failed (%); turn them on in Settings, Feature Modules', SQLERRM;
-END $con_keep$;
+-- 2297: taken out, 1943's contractors kept on (setups before 2025102401); every database is past it.
 
 -- 1970: AN ENGAGEMENT AS SALES AND MARKETING SEE IT. [stated] Arian: "fix this
 -- One security point: the roles guide said Sales and Marketing can't see
@@ -52139,7 +49308,6 @@ END $apiclientupd$;
 -- engagement uses (its id, from Settings, Report Templates); left out, or
 -- 'default', the firm's Default. Adding it changed the signature, so the one
 -- before is dropped first (two would make a call ambiguous).
-DROP FUNCTION IF EXISTS public.api_v1_engagement_create(uuid, text, date, date, text, uuid, numeric, text);
 CREATE OR REPLACE FUNCTION public.api_v1_engagement_create(p_client_id uuid, p_name text, p_start_date date, p_end_date date,
                                                           p_type text DEFAULT NULL, p_lead_id uuid DEFAULT NULL,
                                                           p_test_days numeric DEFAULT NULL, p_scope text DEFAULT NULL,
@@ -52184,7 +49352,6 @@ END $apiengnew$;
 -- An engagement's name, type, dates, lead, days and scope: a parameter left
 -- out (null) is left as it is; p_clear_lead takes the lead off.
 -- 1999: p_report_template, as engagement_create's; left out, unchanged.
-DROP FUNCTION IF EXISTS public.api_v1_engagement_update(uuid, bigint, text, text, date, date, uuid, boolean, numeric, text);
 CREATE OR REPLACE FUNCTION public.api_v1_engagement_update(p_engagement_id uuid, p_row_version bigint DEFAULT NULL, p_name text DEFAULT NULL,
                                                           p_type text DEFAULT NULL, p_start_date date DEFAULT NULL, p_end_date date DEFAULT NULL,
                                                           p_lead_id uuid DEFAULT NULL, p_clear_lead boolean DEFAULT false,
@@ -52843,6 +50010,8 @@ CREATE OR REPLACE FUNCTION public._e2e_columns(p_table text) RETURNS text[]
     WHEN 'qa_comments' THEN ARRAY['comment', 'highlight']
     -- 2069: an engagement's review, kept apart from it (assessment_qa).
     WHEN 'assessment_qa' THEN ARRAY['qa_notes', 'qa_comments', 'qa_ai_review']
+    -- 2306: a section's versions, each its name and its words.
+    WHEN 'section_versions' THEN ARRAY['name', 'body']
     WHEN 'timeline_events' THEN ARRAY['title', 'details', 'event']
     WHEN 'tickets' THEN ARRAY['subject', 'message', 'responses']
     WHEN 'assets' THEN ARRAY['name', 'label', 'notes', 'details', 'owner_name', 'owner_email', 'owner_team', 'tags']   -- 2021: and its owners and tags
@@ -53598,18 +50767,7 @@ END $tli$;
 REVOKE ALL ON FUNCTION public._timeline_internal() FROM PUBLIC, anon, authenticated;
 SELECT public._pg_trigger('public.timeline_events', 'tr_timeline_internal', $pg1537$CREATE TRIGGER tr_timeline_internal BEFORE INSERT OR UPDATE ON public.timeline_events
   FOR EACH ROW EXECUTE FUNCTION public._timeline_internal();$pg1537$);
--- The entries already written whose words can be read: only those that are
--- internal are written to, so a firm's timeline is not rewritten for this.
-DO $tl_fill$
-BEGIN
-  PERFORM set_config('pental.e2e_seal', 'on', true);
-  UPDATE public.timeline_events t SET internal = true
-   WHERE t.internal IS DISTINCT FROM true
-     AND public._timeline_internal_words(concat_ws(' ',
-           CASE WHEN COALESCE(t.title, '') !~ '^pe2[ejst]1\.' THEN t.title END,
-           CASE WHEN COALESCE(t.event, '') !~ '^pe2[ejst]1\.' THEN t.event END));
-  PERFORM set_config('pental.e2e_seal', 'off', true);
-END $tl_fill$;
+-- 2297: taken out, the internal timeline entries marked once (the trigger marks each as written); every database is past it.
 SELECT public._pg_policy('public.timeline_events', 'timeline_read', $pg1538$CREATE POLICY timeline_read ON public.timeline_events FOR SELECT TO authenticated
   USING (public.mfa_is_fresh() AND public.can_access_assessment(assessment_id)
     AND (internal IS NOT TRUE OR public.current_user_role() IS DISTINCT FROM 'client'));$pg1538$, false);
@@ -54115,6 +51273,101 @@ SELECT public._pg_policy('public.assessment_files', 'afiles_team_update', $pg157
 SELECT public._pg_policy('public.assessment_files', 'afiles_team_delete', $pg1573$CREATE POLICY afiles_team_delete ON public.assessment_files AS RESTRICTIVE FOR DELETE TO authenticated
   USING (uploaded_by_client IS TRUE OR (SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id));$pg1573$, false);
 
+-- 2306: VERSIONS OF AN ENGAGEMENT'S WRITTEN SECTIONS, SIDE BY SIDE, ONE IN USE.
+--
+-- [stated] Arian, 14 December 2026: "should be able to make different versions as well of all assessment sections -
+-- add that to the list (allow multiple people to edit more effectively)"; asked, "Side by side, one in use
+-- (Recommended)", of "Every written section (Recommended)", who may edit a version "Anyone on the engagement", and
+-- the words a version puts out of use "Kept as a version (Recommended)".
+--
+-- What a section says In Use is the engagement's own column (or its own section's, summary_sections), as before:
+-- the report prints it. Each version is a row here, written on its own, so people writing different versions never
+-- write over each other, and two writing one version are told (its row_version, 1924). Read and written by the
+-- firm's people who do the work and by a contractor on an engagement of theirs, as the engagement's review is
+-- (assessment_qa), within the firm's rule for who edits an engagement (1958); never by a client's people, Sales or
+-- Marketing. Its name and its words are sealed under the client's key, as the section's are (e2e).
+CREATE TABLE IF NOT EXISTS public.section_versions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  assessment_id uuid NOT NULL REFERENCES public.assessments(id) ON DELETE CASCADE,
+  section text NOT NULL,
+  name text NOT NULL DEFAULT '',
+  body text NOT NULL DEFAULT '',
+  kept boolean NOT NULL DEFAULT false,
+  made_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+DO $pg2306a$BEGIN IF NOT public._pg_has_cols('public.section_versions', ARRAY['row_version']) THEN EXECUTE $pg2306b$ALTER TABLE public.section_versions ADD COLUMN IF NOT EXISTS row_version bigint;$pg2306b$; END IF; END$pg2306a$;
+DO $pg2306c$BEGIN IF NOT public._pg_has_cols('public.section_versions', ARRAY['row_by']) THEN EXECUTE $pg2306d$ALTER TABLE public.section_versions ADD COLUMN IF NOT EXISTS row_by uuid;$pg2306d$; END IF; END$pg2306c$;
+DO $svck$ BEGIN
+  -- Which section: the engagement's own, or one of its sections by key (the firm's own, or a phase's part, which may
+  -- be a phase's name).
+  PERFORM public._pg_constraint('public.section_versions', 'section_versions_section_ck', $ck$ALTER TABLE public.section_versions ADD CONSTRAINT section_versions_section_ck CHECK (section IN ('exec_summary', 'retest_summary', 'scope', 'caveats', 'notes') OR section ~ '^summary_sections:[^[:cntrl:]]{1,200}$')$ck$);
+  -- Sealed words are longer than their words: a name of 120 characters, a body of 3 MB.
+  PERFORM public._pg_constraint('public.section_versions', 'section_versions_size_ck', $ck$ALTER TABLE public.section_versions ADD CONSTRAINT section_versions_size_ck CHECK (octet_length(name) <= 2048 AND octet_length(body) <= 4194304)$ck$);
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'Pental setup: updating the rule % failed, so the earlier one stays (%)', 'section_versions_section_ck/section_versions_size_ck', SQLERRM;
+END $svck$;
+CREATE INDEX IF NOT EXISTS section_versions_by_section ON public.section_versions (assessment_id, section, updated_at DESC);
+SELECT public._pg_trigger('public.section_versions', 'zz_row_version', $pg2306e$CREATE TRIGGER zz_row_version BEFORE INSERT OR UPDATE ON public.section_versions
+  FOR EACH ROW EXECUTE FUNCTION public._tg_row_version();$pg2306e$);
+SELECT public._pg_trigger('public.section_versions', 'zz_row_by', $pg2306f$CREATE TRIGGER zz_row_by BEFORE INSERT OR UPDATE ON public.section_versions
+  FOR EACH ROW EXECUTE FUNCTION public._tg_row_by();$pg2306f$);
+SELECT public._pg_trigger('public.section_versions', 'tg_sv_touch', $pg2306g$CREATE TRIGGER tg_sv_touch BEFORE UPDATE ON public.section_versions
+  FOR EACH ROW EXECUTE FUNCTION public._tg_touch_updated_at_crb();$pg2306g$);
+-- Who made it and when: whoever wrote it, then (an administrator's restore keeps a backup's); they stay as they were,
+-- and a version stays the section it is of; fifty versions a section at most.
+CREATE OR REPLACE FUNCTION public._sv_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog, pg_temp AS $svguard$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF current_user IN ('authenticated', 'anon') THEN
+      -- (an administrator restoring a backup keeps who made each and when; anybody else is who made it, now)
+      IF NEW.made_by IS NULL OR public.current_user_role() IS DISTINCT FROM 'admin' THEN NEW.made_by := public.current_profile_id(); END IF;
+      IF public.current_user_role() IS DISTINCT FROM 'admin' THEN NEW.created_at := now(); END IF;
+    END IF;
+    IF (SELECT count(*) FROM public.section_versions v WHERE v.assessment_id = NEW.assessment_id AND v.section = NEW.section) >= 50 THEN
+      RAISE EXCEPTION 'A section keeps fifty versions at most: delete one first.' USING ERRCODE = 'P0001', DETAIL = 'too_many_versions';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.assessment_id IS DISTINCT FROM OLD.assessment_id OR NEW.section IS DISTINCT FROM OLD.section
+     OR NEW.made_by IS DISTINCT FROM OLD.made_by OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'A version stays the section it is of, made by whoever made it.' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $svguard$;
+REVOKE ALL ON FUNCTION public._sv_guard() FROM PUBLIC, anon, authenticated;
+SELECT public._pg_trigger('public.section_versions', 'tr_sv_guard', $pg2306h$CREATE TRIGGER tr_sv_guard BEFORE INSERT OR UPDATE ON public.section_versions
+  FOR EACH ROW EXECUTE FUNCTION public._sv_guard();$pg2306h$);
+
+DO $pg2306j$BEGIN IF NOT public._pg_rel_is('public.section_versions', 'rls') THEN EXECUTE $pg2306i$ALTER TABLE public.section_versions ENABLE ROW LEVEL SECURITY;$pg2306i$; END IF; END$pg2306j$;
+SELECT public._pg_policy('public.section_versions', 'sv_read', $pg2306k$CREATE POLICY sv_read ON public.section_versions FOR SELECT TO authenticated
+  USING (public.mfa_is_fresh() AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+    AND public.can_access_assessment(assessment_id));$pg2306k$, false);
+SELECT public._pg_policy('public.section_versions', 'sv_insert', $pg2306l$CREATE POLICY sv_insert ON public.section_versions FOR INSERT TO authenticated
+  WITH CHECK (public.mfa_is_fresh() AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+    AND public.can_access_assessment(assessment_id));$pg2306l$, false);
+SELECT public._pg_policy('public.section_versions', 'sv_update', $pg2306m$CREATE POLICY sv_update ON public.section_versions FOR UPDATE TO authenticated
+  USING (public.mfa_is_fresh() AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+    AND public.can_access_assessment(assessment_id))
+  WITH CHECK (public.mfa_is_fresh() AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+    AND public.can_access_assessment(assessment_id));$pg2306m$, false);
+SELECT public._pg_policy('public.section_versions', 'sv_delete', $pg2306n$CREATE POLICY sv_delete ON public.section_versions FOR DELETE TO authenticated
+  USING (public.mfa_is_fresh() AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+    AND public.can_access_assessment(assessment_id));$pg2306n$, false);
+-- And the firm's rule for who edits an engagement (1958), as its own sections have it.
+SELECT public._pg_policy('public.section_versions', 'sv_team_insert', $pg2306o$CREATE POLICY sv_team_insert ON public.section_versions AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id) OR public._team_may_qa(assessment_id));$pg2306o$, false);
+SELECT public._pg_policy('public.section_versions', 'sv_team_update', $pg2306p$CREATE POLICY sv_team_update ON public.section_versions AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id) OR public._team_may_qa(assessment_id))
+  WITH CHECK ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id) OR public._team_may_qa(assessment_id));$pg2306p$, false);
+SELECT public._pg_policy('public.section_versions', 'sv_team_delete', $pg2306q$CREATE POLICY sv_team_delete ON public.section_versions AS RESTRICTIVE FOR DELETE TO authenticated
+  USING ((SELECT public._team_rule('edit')) IS DISTINCT FROM 'assigned' OR public._team_may_edit(assessment_id) OR public._team_may_qa(assessment_id));$pg2306q$, false);
+REVOKE ALL ON public.section_versions FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.section_versions TO authenticated;
+GRANT ALL ON public.section_versions TO service_role;
+
 -- Whether the firm reviews its reports (settings.qa_enabled; on unless off).
 CREATE OR REPLACE FUNCTION public._team_qa_on() RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $teamqaon$
@@ -54452,6 +51705,9 @@ CREATE TABLE IF NOT EXISTS public.soc_settings (
 -- 2249: a client's sensor, the firm's defaults: its form, how it gets onto their network (SOC-DESIGN.md, phase 3).
 DO $pg1890$BEGIN IF NOT public._pg_has_cols('public.soc_settings', ARRAY['sensor']) THEN EXECUTE $pg1891$ALTER TABLE public.soc_settings ADD COLUMN IF NOT EXISTS sensor jsonb NOT NULL DEFAULT '{}'::jsonb$pg1891$; END IF; END$pg1890$;
 SELECT public._pg_constraint('public.soc_settings', 'soc_settings_sensor_shape', $pg1892$ALTER TABLE public.soc_settings ADD CONSTRAINT soc_settings_sensor_shape CHECK (jsonb_typeof(sensor) = 'object')$pg1892$);
+-- 2265: the firm's own apps for its clients' clouds: their IDs alone (Settings, SOC); their secrets are on the hub.
+DO $pg2265a$BEGIN IF NOT public._pg_has_cols('public.soc_settings', ARRAY['apps']) THEN EXECUTE $pg2265b$ALTER TABLE public.soc_settings ADD COLUMN IF NOT EXISTS apps jsonb NOT NULL DEFAULT '{}'::jsonb$pg2265b$; END IF; END$pg2265a$;
+SELECT public._pg_constraint('public.soc_settings', 'soc_settings_apps_shape', $pg2265c$ALTER TABLE public.soc_settings ADD CONSTRAINT soc_settings_apps_shape CHECK (jsonb_typeof(apps) = 'object' AND pg_column_size(apps) <= 4096)$pg2265c$);
 INSERT INTO public.soc_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
 -- A client the firm monitors: whether it is being watched, and who at the
@@ -54624,6 +51880,10 @@ CREATE TABLE IF NOT EXISTS public.soc_actions (
 );
 SELECT public._pg_index($pg1594$CREATE INDEX IF NOT EXISTS soc_actions_open ON public.soc_actions (status, proposed_at) WHERE status IN ('proposed', 'approved', 'running');$pg1594$);
 SELECT public._pg_index($pg1595$CREATE INDEX IF NOT EXISTS soc_actions_incident ON public.soc_actions (incident_id);$pg1595$);
+-- 2284: the provider a response is carried out through (the client's connection to it), and when the hub began it.
+DO $pg2284a$BEGIN IF NOT public._pg_has_cols('public.soc_actions', ARRAY['provider', 'started_at']) THEN EXECUTE $pg2284b$ALTER TABLE public.soc_actions
+  ADD COLUMN IF NOT EXISTS provider text CHECK (provider IS NULL OR provider IN ('microsoft', 'google', 'aws', 'crowdstrike', 'sentinelone')),
+  ADD COLUMN IF NOT EXISTS started_at timestamptz$pg2284b$; END IF; END$pg2284a$;
 
 -- A client's month: drafted, ready, sent.
 CREATE TABLE IF NOT EXISTS public.soc_reports (
@@ -54678,12 +51938,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_te
                                   'auto_actions', '["isolate_host", "end_sessions"]'::jsonb) || COALESCE(s.respond, '{}'::jsonb),
     -- Every incident raised is in the client's portal; high and critical ones emailed too.
     'tell', jsonb_build_object('email_min', 'high') || COALESCE(s.tell, '{}'::jsonb),
-    -- The AI SOC: every alert, low and above, with a suggested response.
-    'triage', jsonb_build_object('min', 'low', 'suggest', true) || COALESCE(s.triage, '{}'::jsonb),
+    -- The AI SOC: every alert, low and above, with a suggested response;
+    -- 2292: a thousand alerts a month at most, and Pental's prompts.
+    'triage', jsonb_build_object('min', 'low', 'suggest', true, 'limit', 1000) || COALESCE(s.triage, '{}'::jsonb),
     -- Drafted on the 1st for the month before; a person sends it.
     'reports', jsonb_build_object('day', 1, 'send', 'review') || COALESCE(s.reports, '{}'::jsonb),
     -- 2249: a client's sensor of its own, as an image the builder makes.
-    'sensor', jsonb_build_object('form', 'sensor', 'delivery', 'image') || COALESCE(s.sensor, '{}'::jsonb))
+    'sensor', jsonb_build_object('form', 'sensor', 'delivery', 'image') || COALESCE(s.sensor, '{}'::jsonb),
+    -- 2265: the firm's own apps' IDs (none until an administrator sets one; their secrets are on the hub).
+    'apps', COALESCE(s.apps, '{}'::jsonb))
   FROM public.soc_settings s WHERE s.id = 1
 $socch$;
 REVOKE ALL ON FUNCTION public._soc_choices() FROM PUBLIC, anon, authenticated;
@@ -54735,6 +51998,14 @@ BEGIN
 END $socref$;
 REVOKE ALL ON FUNCTION public._soc_refusal(boolean) FROM PUBLIC, anon, authenticated;
 
+-- 2270: a Google Cloud service account's address, as Google makes one (its name and its project's, each 6 to 30 letters,
+-- digits and hyphens, beginning with a letter).
+CREATE OR REPLACE FUNCTION public._soc_sa_email_ok(v text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socsaem$
+  SELECT v IS NOT NULL AND v ~ '^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$'
+$socsaem$;
+REVOKE ALL ON FUNCTION public._soc_sa_email_ok(text) FROM PUBLIC, anon, authenticated;
+
 -- ── The firm's settings: an administrator's ──────────────────────────────
 -- { success, choices } or { error }. Each choice is checked; one left out is kept.
 CREATE OR REPLACE FUNCTION public.rpc_soc_save(p_patch jsonb) RETURNS jsonb
@@ -54746,8 +52017,34 @@ BEGIN
   IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'The SOC is not switched on for this firm.'); END IF;
   IF public.current_user_role() IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can change the SOC''s settings.'); END IF;
   IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then save.'); END IF;
-  IF jsonb_typeof(d) <> 'object' OR (d - ARRAY['storage', 'respond', 'tell', 'triage', 'reports', 'sensor']) <> '{}'::jsonb THEN
+  IF jsonb_typeof(d) <> 'object' OR (d - ARRAY['storage', 'respond', 'tell', 'triage', 'reports', 'sensor', 'apps']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  -- 2265: the firm's own app for Microsoft: its application (client) ID, or '' to take it away
+  -- 2270: for Google Workspace, the OAuth client Google's sign-in is asked with, and the service account the hub acts
+  -- with (its address and its unique ID; its key is the hub's alone); for AWS, the firm's account (its ID; the key
+  -- the hub takes their roles with is the hub's alone). Each given changes; each '' is taken away.
+  IF d ? 'apps' THEN
+    v := d -> 'apps';
+    IF jsonb_typeof(v) <> 'object' OR (v - ARRAY['microsoft', 'google', 'aws']) <> '{}'::jsonb
+       OR EXISTS (SELECT 1 FROM jsonb_each(v) e WHERE jsonb_typeof(e.value) <> 'object'
+                     OR EXISTS (SELECT 1 FROM jsonb_each(e.value) f WHERE jsonb_typeof(f.value) <> 'string')) THEN
+      RETURN jsonb_build_object('error', 'Nothing to save.');
+    END IF;
+    IF v ? 'microsoft' AND (((v -> 'microsoft') - 'client_id') <> '{}'::jsonb
+         OR NOT (btrim(COALESCE(v #>> '{microsoft,client_id}', '')) = '' OR lower(btrim(v #>> '{microsoft,client_id}')) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) THEN
+      RETURN jsonb_build_object('error', 'Your firm''s app was not saved: its application (client) ID is the ID Microsoft gives it, like 00001111-aaaa-2222-bbbb-3333cccc4444.');
+    END IF;
+    IF v ? 'google' AND (((v -> 'google') - ARRAY['client_id', 'sa_email', 'sa_client_id']) <> '{}'::jsonb
+         OR NOT (btrim(COALESCE(v #>> '{google,client_id}', '')) = '' OR public._phish_dir_google_ok(lower(btrim(v #>> '{google,client_id}'))))
+         OR NOT (btrim(COALESCE(v #>> '{google,sa_email}', '')) = '' OR public._soc_sa_email_ok(lower(btrim(v #>> '{google,sa_email}'))))
+         OR NOT (btrim(COALESCE(v #>> '{google,sa_client_id}', '')) = '' OR btrim(v #>> '{google,sa_client_id}') ~ '^[0-9]{10,30}$')) THEN
+      RETURN jsonb_build_object('error', 'Your firm''s Google service account was not saved: the OAuth client''s ID ends .apps.googleusercontent.com, the service account''s address ends .iam.gserviceaccount.com, and its unique ID is all digits (each from Google Cloud''s console).');
+    END IF;
+    IF v ? 'aws' AND (((v -> 'aws') - 'account_id') <> '{}'::jsonb
+         OR NOT (btrim(COALESCE(v #>> '{aws,account_id}', '')) = '' OR btrim(v #>> '{aws,account_id}') ~ '^[0-9]{12}$')) THEN
+      RETURN jsonb_build_object('error', 'Your firm''s AWS account was not saved: its ID is the twelve digits AWS shows under the account''s name.');
+    END IF;
   END IF;
   -- 2249: a client's sensor: one of its own or the testing appliance with a sensor; an image or a line (an image alone for the appliance)
   IF d ? 'sensor' THEN
@@ -54786,10 +52083,17 @@ BEGIN
   END IF;
   IF d ? 'triage' THEN
     v := d -> 'triage';
-    IF jsonb_typeof(v) <> 'object' OR (v - ARRAY['min', 'suggest']) <> '{}'::jsonb
+    -- 2292: and its month's limit (alerts, 1 to 100,000), and its three prompts
+    -- (each the firm's words, up to 8,000 characters; empty, Pental's).
+    -- (2293: and a fourth, a monthly report's words)
+    IF jsonb_typeof(v) <> 'object' OR (v - ARRAY['min', 'suggest', 'limit', 'prompts']) <> '{}'::jsonb
        OR (v ? 'min' AND NOT (COALESCE(v ->> 'min', '') = ANY (sev)))
-       OR (v ? 'suggest' AND jsonb_typeof(v -> 'suggest') <> 'boolean') THEN
-      RETURN jsonb_build_object('error', 'The AI''s triage was not saved: the lowest severity it triages, and whether it suggests a response.');
+       OR (v ? 'suggest' AND jsonb_typeof(v -> 'suggest') <> 'boolean')
+       OR (v ? 'limit' AND (jsonb_typeof(v -> 'limit') <> 'number' OR (v ->> 'limit')::numeric <> trunc((v ->> 'limit')::numeric)
+                            OR (v ->> 'limit')::numeric NOT BETWEEN 1 AND 100000))
+       OR (v ? 'prompts' AND (jsonb_typeof(v -> 'prompts') <> 'object' OR ((v -> 'prompts') - ARRAY['triage', 'incident', 'tell', 'report']) <> '{}'::jsonb
+                              OR EXISTS (SELECT 1 FROM jsonb_each(v -> 'prompts') e WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') > 8000))) THEN
+      RETURN jsonb_build_object('error', 'The AI''s triage was not saved: the lowest severity it triages, whether it suggests a response, the most alerts it triages a month (1 to 100,000), and its prompts (8,000 characters each at most).');
     END IF;
   END IF;
   IF d ? 'reports' THEN
@@ -54807,6 +52111,11 @@ BEGIN
     triage = CASE WHEN d ? 'triage' THEN s.triage || (d -> 'triage') ELSE s.triage END,
     reports = CASE WHEN d ? 'reports' THEN s.reports || (d -> 'reports') ELSE s.reports END,
     sensor = CASE WHEN d ? 'sensor' THEN s.sensor || (d -> 'sensor') ELSE s.sensor END,
+    apps = CASE WHEN d ? 'apps' THEN s.apps || COALESCE((SELECT jsonb_object_agg(k, COALESCE((
+                                                             SELECT jsonb_object_agg(f.key, lower(btrim(f.value)))
+                                                               FROM jsonb_each_text(COALESCE(s.apps -> k, '{}'::jsonb) || (d -> 'apps' -> k)) f
+                                                              WHERE btrim(f.value) <> ''), '{}'::jsonb))
+                                                           FROM jsonb_object_keys(d -> 'apps') k), '{}'::jsonb) ELSE s.apps END,
     updated_by = public.current_profile_id(), updated_at = now()
    WHERE s.id = 1;
   RETURN jsonb_build_object('success', true, 'choices', public._soc_choices());
@@ -54981,6 +52290,8 @@ BEGIN
   VALUES (v_client, v_kind, v_via, v_name, COALESCE(v_set, '{}'::jsonb), public.current_profile_id())
   RETURNING id INTO v_id;
   IF v_tok IS NOT NULL THEN PERFORM public._soc_set_token(v_id, v_tok); END IF;
+  -- 2265: a source the hub reads through the client's connection to its provider: that connection, made where there is none
+  PERFORM public._soc_conn_ensure(v_client, public._soc_provider_of(v_kind));
   RETURN jsonb_build_object('success', true, 'id', v_id);
 END $socsrc$;
 REVOKE ALL ON FUNCTION public.rpc_soc_source_save(jsonb) FROM PUBLIC, anon;
@@ -55241,9 +52552,101 @@ GRANT EXECUTE ON FUNCTION public.rpc_soc_incident_save(jsonb) TO authenticated;
 -- Raise an incident to the client, or tell them more: what happened and what
 -- to do, in their portal (and by email, by the firm's choice, phase 5).
 -- { success, raised_at } or { error }.
+-- 2291 (#877, the SOC's part 5.2): TELLING THE CLIENT BY EMAIL. The SOC's
+-- ideal default since 2229 ([stated] Arian, 6 December 2026, the client's
+-- view: "Incidents and a monthly report (Recommended)"): every incident raised
+-- to a client is in their portal, and high and critical ones are emailed to
+-- the people they name too (Settings, SOC: tell.email_min; 'off', their
+-- portal alone). Here, an incident raised to a client, or told more about, is
+-- emailed to the people their monitoring names (soc_clients.contacts), so one
+-- raised by the hub or the AI SOC is told as one raised in the portal is: in
+-- the email kit's words (soc_incident, soc_incident_update: the defaults below
+-- are the kit's, word for word, held so by test_soc_mail_2291), or the firm's
+-- own where it has changed them (Settings, Email Templates). What happened,
+-- what to do and the incident's title are the client's detail: Pental's
+-- servers are only ever given the version without them (_mail_detail_one),
+-- the kit's words with its title's row and its quote left out, as they write
+-- it themselves (EmailKit.forPental). Who was emailed, or why nobody was, goes
+-- on the incident's timeline for the firm. The number of people emailed.
+-- (2292: and who it says did it where no person did, the AI SOC.)
+DROP FUNCTION IF EXISTS public._soc_mail_tell(uuid, boolean);
+CREATE OR REPLACE FUNCTION public._soc_mail_tell(p_incident uuid, p_update boolean, p_actor text DEFAULT NULL) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $socmailtell$
+DECLARE r public.soc_incidents; v_min text; v_sev constant text[] := ARRAY['informational', 'low', 'medium', 'high', 'critical'];
+        v_upd boolean := COALESCE(p_update, false);
+        v_key text := CASE WHEN COALESCE(p_update, false) THEN 'soc_incident_update' ELSE 'soc_incident' END;
+        v_tpls jsonb; v_vars jsonb; v_msg text; v_def text; v_def_subject text; v_full text; v_subject text; v_lean text; v_lean_subject text;
+        v_contacts jsonb; v_to text; v_name text; v_sent text[] := ARRAY[]::text[];
+        v_actor text := COALESCE(NULLIF(btrim(COALESCE(p_actor, '')), ''), NULLIF(public._soc_me_name(), ''), 'Your portal');
+BEGIN
+  SELECT * INTO r FROM public.soc_incidents WHERE id = p_incident;
+  IF NOT FOUND OR r.raised_at IS NULL THEN RETURN 0; END IF;
+  v_min := COALESCE(public._soc_choices() -> 'tell' ->> 'email_min', 'high');
+  IF v_min = 'off' OR COALESCE(array_position(v_sev, r.severity), 0) < COALESCE(array_position(v_sev, v_min), 4) THEN RETURN 0; END IF;
+  SELECT contacts INTO v_contacts FROM public.soc_clients WHERE client_id = r.client_id AND status <> 'ended';
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(v_contacts, '[]'::jsonb)) x WHERE public._mail_addr_ok(btrim(COALESCE(x ->> 'email', '')))) THEN
+    PERFORM public._soc_note(p_incident, NULL, 'change', 'Not emailed: nobody is named under Who is told of an incident (Monitoring).', false, v_actor);
+    RETURN 0;
+  END IF;
+  IF NOT COALESCE((public._mail_conn() ->> 'enabled')::boolean, true) THEN
+    PERFORM public._soc_note(p_incident, NULL, 'change', 'Not emailed: email notifications are switched off for this portal (Settings, Notifications).', false, v_actor);
+    RETURN 0;
+  END IF;
+  IF v_upd THEN
+    v_def := '<h1>An update on a security incident</h1>' || chr(10)
+      || '<p>We have told you more about incident <strong>{{incident_ref}}</strong>, rated <strong>{{severity}}</strong>:</p>' || chr(10)
+      || '<blockquote>{{client_message}}</blockquote>' || chr(10)
+      || '<table class="details"><tr><th>Incident</th><td>{{incident_title}}</td></tr><tr><th>Severity</th><td>{{severity}}</td></tr></table>' || chr(10)
+      || '<p>This replaces what we told you before. You can follow it in your portal, under Security Monitoring, as we work on it.</p>' || chr(10)
+      || '<a class="button" href="{{action_url}}">View incident</a>';
+    v_def_subject := 'Update: {{severity}} security incident {{incident_ref}}';
+  ELSE
+    v_def := '<h1>A security incident needs your attention</h1>' || chr(10)
+      || '<p>We have raised incident <strong>{{incident_ref}}</strong> with you, rated <strong>{{severity}}</strong>, and said what to do:</p>' || chr(10)
+      || '<blockquote>{{client_message}}</blockquote>' || chr(10)
+      || '<table class="details"><tr><th>Incident</th><td>{{incident_title}}</td></tr><tr><th>Severity</th><td>{{severity}}</td></tr></table>' || chr(10)
+      || '<p>You can follow it in your portal, under Security Monitoring, as we work on it.</p>' || chr(10)
+      || '<a class="button" href="{{action_url}}">View incident</a>';
+    v_def_subject := '{{severity}} security incident: {{incident_ref}}';
+  END IF;
+  SELECT email_templates INTO v_tpls FROM public.settings LIMIT 1;
+  v_tpls := CASE WHEN jsonb_typeof(v_tpls) = 'object' THEN v_tpls ELSE '{}'::jsonb END;
+  v_vars := jsonb_build_object('incident_ref', r.ref, 'severity', initcap(r.severity), 'incident_title', r.title);
+  -- What they are told, as written: escaped, its lines kept, and nothing in
+  -- it read as a placeholder.
+  v_msg := replace(replace(replace(replace(replace(replace(btrim(r.client_message), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;'), '{', '&#123;');
+  v_msg := regexp_replace(v_msg, E'\r?\n', '<br>', 'g');
+  v_full := COALESCE(NULLIF(btrim(COALESCE(v_tpls ->> v_key, '')), ''), v_def);
+  v_full := public._email_fill(replace(v_full, '{{client_message}}', v_msg), v_vars, true);
+  v_subject := public._email_fill(COALESCE(NULLIF(btrim(COALESCE(v_tpls -> 'subjects' ->> v_key, '')), ''), v_def_subject), v_vars, false);
+  v_lean := replace(regexp_replace(v_def, '<tr><th>[^<]*</th><td>\{\{incident_title\}\}</td></tr>', '', 'g'),
+                    ':</p>' || chr(10) || '<blockquote>{{client_message}}</blockquote>', '.</p>');
+  v_lean := public._email_fill(v_lean, v_vars - 'incident_title', true);
+  v_lean_subject := public._email_fill(v_def_subject, v_vars - 'incident_title', false);
+  FOR v_to, v_name IN
+    SELECT d.e, d.n FROM (
+      SELECT DISTINCT ON (lower(btrim(x ->> 'email'))) btrim(x ->> 'email') AS e, NULLIF(btrim(COALESCE(x ->> 'name', '')), '') AS n, t.o
+        FROM jsonb_array_elements(v_contacts) WITH ORDINALITY AS t(x, o)
+       WHERE public._mail_addr_ok(btrim(COALESCE(x ->> 'email', '')))
+       ORDER BY lower(btrim(x ->> 'email')), t.o) d
+     ORDER BY d.o
+  LOOP
+    IF public._mail_detail_one(v_to, v_subject, v_full, v_lean_subject, v_lean, v_key, p_incident, v_key,
+                               jsonb_build_object('vars', v_vars - 'incident_title')) THEN
+      v_sent := v_sent || COALESCE(v_name || ' (' || v_to || ')', v_to);
+    END IF;
+  END LOOP;
+  IF COALESCE(array_length(v_sent, 1), 0) > 0 THEN
+    PERFORM public._soc_note(p_incident, NULL, 'change', left(CASE WHEN v_upd THEN 'Emailed the update to ' ELSE 'Emailed to ' END
+      || array_to_string(v_sent, ', ') || '.', 10000), false, v_actor);
+  END IF;
+  RETURN COALESCE(array_length(v_sent, 1), 0);
+END $socmailtell$;
+REVOKE ALL ON FUNCTION public._soc_mail_tell(uuid, boolean, text) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.rpc_soc_incident_raise(p_id uuid, p_message text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socraise$
-DECLARE v_no jsonb := public._soc_refusal(false); r public.soc_incidents; v_msg text := btrim(COALESCE(p_message, ''));
+DECLARE v_no jsonb := public._soc_refusal(false); r public.soc_incidents; v_msg text := btrim(COALESCE(p_message, '')); v_mailed integer := 0;
 BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   IF char_length(v_msg) NOT BETWEEN 1 AND 10000 THEN RETURN jsonb_build_object('error', 'Say what happened and what they should do, in up to 10,000 characters.'); END IF;
@@ -55255,7 +52658,16 @@ BEGIN
   UPDATE public.soc_incidents SET raised_at = COALESCE(raised_at, now()), raised_by = COALESCE(raised_by, public.current_profile_id()),
          client_message = v_msg, updated_at = now() WHERE id = p_id;
   PERFORM public._soc_note(p_id, NULL, CASE WHEN r.raised_at IS NULL THEN 'raised' ELSE 'client' END, v_msg, true);
-  RETURN jsonb_build_object('success', true, 'raised_at', (SELECT raised_at FROM public.soc_incidents WHERE id = p_id));
+  -- 2291: and emailed to the people they name, from the severity the firm
+  -- chose. Never what stops them being told in their portal: a fault is
+  -- said on the timeline.
+  BEGIN
+    v_mailed := public._soc_mail_tell(p_id, r.raised_at IS NOT NULL);
+  EXCEPTION WHEN OTHERS THEN
+    v_mailed := 0;
+    PERFORM public._soc_note(p_id, NULL, 'change', left('Not emailed: ' || SQLERRM, 500), false);
+  END;
+  RETURN jsonb_build_object('success', true, 'raised_at', (SELECT raised_at FROM public.soc_incidents WHERE id = p_id), 'emailed', v_mailed);
 END $socraise$;
 REVOKE ALL ON FUNCTION public.rpc_soc_incident_raise(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_soc_incident_raise(uuid, text) TO authenticated;
@@ -55288,19 +52700,22 @@ REVOKE ALL ON FUNCTION public.rpc_soc_note_add(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_soc_note_add(jsonb) TO authenticated;
 
 -- ── Responses ─────────────────────────────────────────────────────────────
--- Propose a response on an incident: carried out through the client's own EDR
--- or identity provider once a Senior SOC Analyst or an administrator approves
--- (or at once, where the firm chose automatic for the worst: phase 5). With
+-- Propose a response on an incident: carried out by the firm's hub through the
+-- client's own EDR or identity provider once a Senior SOC Analyst or an
+-- administrator approves (or at once, where the firm chose automatic for the
+-- worst: _soc_auto_respond). 2284: through the provider named (or the one of
+-- the source named), which the client's connection to it can carry out. With
 -- "advice only", nothing on a client's systems is proposed. { success, id } or { error }.
 CREATE OR REPLACE FUNCTION public.rpc_soc_action_propose(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socprop$
 DECLARE v_no jsonb := public._soc_refusal(false); v_inc uuid; r public.soc_incidents; v_src uuid; v_id uuid; v_action text; v_target jsonb;
+        v_prov text; v_need text;
 BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   IF (public._soc_choices() -> 'respond' ->> 'mode') = 'advice' THEN
     RETURN jsonb_build_object('error', 'Your firm''s SOC gives advice only: it does not act on a client''s systems. An administrator can change that in Settings, SOC.');
   END IF;
-  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['incident_id', 'source_id', 'action', 'target', 'reason']) <> '{}'::jsonb THEN
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['incident_id', 'source_id', 'provider', 'action', 'target', 'reason']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to propose.');
   END IF;
   BEGIN v_inc := (p ->> 'incident_id')::uuid; v_src := (p ->> 'source_id')::uuid; EXCEPTION WHEN others THEN RETURN jsonb_build_object('error', 'Nothing to propose.'); END;
@@ -55322,11 +52737,27 @@ BEGIN
                                          AND kind IN ('defender', 'crowdstrike', 'sentinelone', 'entra', 'm365', 'google', 'aws', 'azure')) THEN
     RETURN jsonb_build_object('error', 'A response is carried out through one of the client''s own EDR or identity sources.');
   END IF;
+  -- 2284: which provider carries it out, and that the client's connection to it can.
+  v_prov := COALESCE(NULLIF(p ->> 'provider', ''), (SELECT public._soc_provider_of(x.kind) FROM public.soc_sources x WHERE x.id = v_src));
+  IF v_prov IS NULL OR NOT (v_prov = ANY (public._soc_conn_providers())) THEN
+    RETURN jsonb_build_object('error', 'Say which of the client''s providers carries it out.');
+  END IF;
+  IF NOT (v_action = ANY (public._soc_action_caps(v_prov))) THEN
+    RETURN jsonb_build_object('error', 'Your hub does not carry that out through ' || public._soc_provider_word(v_prov) || '.');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.soc_connections c WHERE c.client_id = r.client_id AND c.provider = v_prov AND c.state IN ('approved', 'connected', 'failing')) THEN
+    RETURN jsonb_build_object('error', 'The client has no connection to ' || public._soc_provider_word(v_prov) || ': connect it under Monitoring first.');
+  END IF;
+  v_need := CASE WHEN v_action IN ('isolate_host', 'release_host') THEN 'host' ELSE 'account' END;
+  IF COALESCE(v_target ->> v_need, '') = '' THEN
+    RETURN jsonb_build_object('error', CASE v_need WHEN 'host' THEN 'Say which machine.' ELSE 'Say which account.' END);
+  END IF;
   IF char_length(COALESCE(p ->> 'reason', '')) > 4000 THEN RETURN jsonb_build_object('error', 'The reason is 4,000 characters at most.'); END IF;
-  INSERT INTO public.soc_actions (incident_id, client_id, source_id, action, target, reason, proposed_by)
-  VALUES (v_inc, r.client_id, v_src, v_action, v_target, btrim(COALESCE(p ->> 'reason', '')), public.current_profile_id())
+  INSERT INTO public.soc_actions (incident_id, client_id, source_id, provider, action, target, reason, proposed_by)
+  VALUES (v_inc, r.client_id, v_src, v_prov, v_action, v_target, btrim(COALESCE(p ->> 'reason', '')), public.current_profile_id())
   RETURNING id INTO v_id;
-  PERFORM public._soc_note(v_inc, NULL, 'action', 'Proposed: ' || replace(v_action, '_', ' ') || ' (' || (SELECT string_agg(e.value #>> '{}', ', ') FROM jsonb_each(v_target) e) || ')');
+  PERFORM public._soc_note(v_inc, NULL, 'action', 'Proposed: ' || replace(v_action, '_', ' ') || ' (' || (SELECT string_agg(e.value #>> '{}', ', ') FROM jsonb_each(v_target) e) || ') through '
+    || public._soc_provider_word(v_prov));
   RETURN jsonb_build_object('success', true, 'id', v_id);
 END $socprop$;
 REVOKE ALL ON FUNCTION public.rpc_soc_action_propose(jsonb) FROM PUBLIC, anon;
@@ -55361,9 +52792,15 @@ GRANT EXECUTE ON FUNCTION public.rpc_soc_action_decide(uuid, text, text) TO auth
 -- ── Monthly reports ───────────────────────────────────────────────────────
 -- A client's month, drafted or changed (its words and figures), made ready or
 -- sent (a sent one is the client's to read and is not changed). { success, id } or { error }.
+-- 2293: its figures are this database's, counted afresh at each save and a
+-- last time as it is sent (_soc_report_figures); of what the portal sends, its
+-- words alone are kept. A person who writes them while the AI SOC is writing
+-- them has them. Sent, it is emailed to the people the client names
+-- (_soc_report_send): { success, id, emailed }.
 CREATE OR REPLACE FUNCTION public.rpc_soc_report_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socrep$
 DECLARE v_no jsonb := public._soc_refusal(false); v_id uuid; v_client uuid; v_period date; r public.soc_reports; v_status text;
+        v_sum text; v_mail jsonb;
 BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'client_id', 'period', 'content', 'status']) <> '{}'::jsonb THEN
@@ -55375,17 +52812,25 @@ BEGIN
   IF p ? 'content' AND (jsonb_typeof(p -> 'content') <> 'object' OR pg_column_size(p -> 'content') > 262144) THEN
     RETURN jsonb_build_object('error', 'A report''s content is 256 KB at most.');
   END IF;
+  IF jsonb_typeof(p #> '{content,summary}') = 'string' THEN
+    v_sum := regexp_replace(p #>> '{content,summary}', E'\r\n?', E'\n', 'g');
+    IF char_length(v_sum) > 20000 THEN RETURN jsonb_build_object('error', 'A report''s words are 20,000 characters at most.'); END IF;
+  END IF;
   IF p ? 'id' THEN
     BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
     SELECT * INTO r FROM public.soc_reports WHERE id = v_id FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That report was not found.'); END IF;
     IF r.status = 'sent' THEN RETURN jsonb_build_object('error', 'That report has been sent: it is the client''s now, and is not changed.'); END IF;
-    UPDATE public.soc_reports SET content = COALESCE(p -> 'content', content), status = COALESCE(v_status, status),
-           updated_by = public.current_profile_id(), updated_at = now(),
-           sent_by = CASE WHEN v_status = 'sent' THEN public.current_profile_id() ELSE sent_by END,
-           sent_at = CASE WHEN v_status = 'sent' THEN now() ELSE sent_at END
+    UPDATE public.soc_reports
+       SET content = content || jsonb_build_object('figures', public._soc_report_figures(r.client_id, r.period))
+                     || CASE WHEN v_sum IS NOT NULL THEN jsonb_build_object('summary', v_sum) ELSE '{}'::jsonb END
+                     || CASE WHEN v_sum IS NOT NULL AND v_sum IS DISTINCT FROM COALESCE(content ->> 'summary', '') AND content ->> 'ai' = 'waiting'
+                             THEN jsonb_build_object('ai', 'stopped') ELSE '{}'::jsonb END,
+           status = CASE WHEN v_status IN ('draft', 'ready') THEN v_status ELSE status END,
+           updated_by = public.current_profile_id(), updated_at = now()
      WHERE id = v_id;
-    RETURN jsonb_build_object('success', true, 'id', v_id);
+    IF v_status = 'sent' THEN v_mail := public._soc_report_send(v_id, public.current_profile_id()); END IF;
+    RETURN jsonb_strip_nulls(jsonb_build_object('success', true, 'id', v_id, 'emailed', v_mail));
   END IF;
   BEGIN v_client := (p ->> 'client_id')::uuid; v_period := date_trunc('month', (p ->> 'period')::date)::date;
   EXCEPTION WHEN others THEN RETURN jsonb_build_object('error', 'Choose a client you monitor and a month.'); END;
@@ -55396,11 +52841,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.soc_reports WHERE client_id = v_client AND period = v_period) THEN
     RETURN jsonb_build_object('error', 'That client has a report for that month already.');
   END IF;
-  INSERT INTO public.soc_reports (client_id, period, status, content, created_by, updated_by, sent_by, sent_at)
-  VALUES (v_client, v_period, COALESCE(v_status, 'draft'), COALESCE(p -> 'content', '{}'::jsonb), public.current_profile_id(), public.current_profile_id(),
-          CASE WHEN v_status = 'sent' THEN public.current_profile_id() END, CASE WHEN v_status = 'sent' THEN now() END)
+  INSERT INTO public.soc_reports (client_id, period, status, content, created_by, updated_by)
+  VALUES (v_client, v_period, CASE WHEN v_status = 'ready' THEN 'ready' ELSE 'draft' END,
+          jsonb_build_object('figures', public._soc_report_figures(v_client, v_period), 'summary', COALESCE(v_sum, '')),
+          public.current_profile_id(), public.current_profile_id())
   RETURNING id INTO v_id;
-  RETURN jsonb_build_object('success', true, 'id', v_id);
+  IF v_status = 'sent' THEN v_mail := public._soc_report_send(v_id, public.current_profile_id()); END IF;
+  RETURN jsonb_strip_nulls(jsonb_build_object('success', true, 'id', v_id, 'emailed', v_mail));
 END $socrep$;
 REVOKE ALL ON FUNCTION public.rpc_soc_report_save(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_soc_report_save(jsonb) TO authenticated;
@@ -55422,6 +52869,9 @@ BEGIN
     'incidents', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'ref', i.ref, 'title', i.title, 'severity', i.severity,
         'status', CASE WHEN i.status IN ('resolved', 'closed') THEN 'resolved' WHEN i.status = 'contained' THEN 'contained' ELSE 'open' END,
         'raised_at', i.raised_at, 'message', i.client_message, 'resolved_at', i.resolved_at,
+        -- 2293: what was done on their systems for it, each response carried out.
+        'done', COALESCE((SELECT jsonb_agg(jsonb_build_object('action', a.action, 'target', a.target, 'at', a.finished_at) ORDER BY a.finished_at, a.id)
+                            FROM public.soc_actions a WHERE a.incident_id = i.id AND a.status = 'done'), '[]'::jsonb),
         'notes', COALESCE((SELECT jsonb_agg(jsonb_build_object('at', n.at, 'body', n.body, 'by', n.actor) ORDER BY n.at)
                              FROM public.soc_notes n WHERE n.incident_id = i.id AND n.client_visible), '[]'::jsonb))
         ORDER BY i.raised_at DESC)
@@ -55429,11 +52879,61 @@ BEGIN
     'sources', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'name', s.name, 'status', s.status, 'last_event_at', s.last_event_at)
         ORDER BY s.kind, lower(s.name))
       FROM public.soc_sources s WHERE s.client_id = v_client AND s.removed_at IS NULL), '[]'::jsonb),
-    'reports', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'period', r.period, 'sent_at', r.sent_at, 'content', r.content) ORDER BY r.period DESC)
-      FROM public.soc_reports r WHERE r.client_id = v_client AND r.status = 'sent'), '[]'::jsonb));
+    -- (2293: as the client is given it, _soc_report_client)
+    'reports', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'period', r.period, 'sent_at', r.sent_at, 'content', public._soc_report_client(r.content)) ORDER BY r.period DESC)
+      FROM public.soc_reports r WHERE r.client_id = v_client AND r.status = 'sent'), '[]'::jsonb),
+    -- 2251c: their sensor once it is built (2249's table, read here when the function runs): its
+    -- reference, where it stands, its platforms, and its download where the firm gives it in the
+    -- client portal, until its link runs out. Nothing else of it.
+    -- 2251b: and how it reached them (an image, or a line on a machine of theirs), so it is said as it is.
+    'sensor', (SELECT jsonb_build_object('ref', x.ref, 'status', x.status, 'delivery', x.delivery, 'platforms', to_jsonb(x.platforms),
+        'download', CASE WHEN x.status IN ('waiting', 'connected', 'offline') AND COALESCE(x.sending -> 'methods', '[]'::jsonb) ? 'portal'
+                          AND COALESCE(x.sending ->> 'link', '') <> ''
+                          AND (x.sending ->> 'until' IS NULL OR (x.sending ->> 'until')::timestamptz > now())
+                         THEN jsonb_build_object('link', x.sending ->> 'link', 'until', x.sending ->> 'until') END)
+      FROM public.soc_sensors x WHERE x.client_id = v_client AND x.status IN ('waiting', 'connected', 'offline', 'ending')
+      ORDER BY x.created_at DESC LIMIT 1),
+    -- 2265: their connections to their cloud and EDR (2265's function, read when this one runs): what each needs of
+    -- them (an approval of the firm's app, or their own keys), and what the firm's server found.
+    'connections', public._soc_conns_for_client(v_client));
 END $clisoc$;
 REVOKE ALL ON FUNCTION public.rpc_client_soc() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_client_soc() TO authenticated;
+
+-- 2301 (#877): AN INCIDENT'S OWN REPORT. [stated] Arian, 14 December 2026, asked whether an incident has a report of
+-- its own: "Do all recommended" (the firm's and the client's, from Security Monitoring, once it is resolved). One
+-- report for both, as a month's is (2293): what the client was told and when, the updates shown to them, the alerts
+-- it was made of (what each was, how bad, when and on what) and what was done on their systems; never what is kept
+-- from them (a note not marked for them, what is known as the firm wrote it, the AI's word). The firm's SOC people
+-- are given it of any incident resolved; a client of one raised with them and resolved.
+CREATE OR REPLACE FUNCTION public.rpc_soc_incident_report(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socincrep$
+DECLARE i public.soc_incidents; v_role text := public.current_user_role();
+BEGIN
+  IF NOT public._soc_on() OR NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'That incident was not found.'); END IF;
+  SELECT * INTO i FROM public.soc_incidents WHERE id = p_id;
+  IF NOT FOUND
+     OR (v_role = 'client' AND (i.client_id IS DISTINCT FROM public.current_user_client_id() OR i.raised_at IS NULL))
+     OR (v_role IS DISTINCT FROM 'client' AND NOT public.is_soc_staff()) THEN
+    RETURN jsonb_build_object('error', 'That incident was not found.');
+  END IF;
+  IF i.status NOT IN ('resolved', 'closed') THEN RETURN jsonb_build_object('error', 'Its report is made once it is resolved.'); END IF;
+  RETURN jsonb_build_object('id', i.id, 'ref', i.ref, 'title', i.title, 'severity', i.severity,
+    'client', (SELECT c.name FROM public.clients c WHERE c.id = i.client_id),
+    'opened_at', i.created_at, 'raised_at', i.raised_at, 'resolved_at', COALESCE(i.resolved_at, i.closed_at), 'message', i.client_message,
+    'notes', COALESCE((SELECT jsonb_agg(jsonb_build_object('at', n.at, 'body', n.body, 'by', n.actor) ORDER BY n.at, n.id)
+                         FROM public.soc_notes n WHERE n.incident_id = i.id AND n.client_visible), '[]'::jsonb),
+    'alerts', COALESCE((SELECT jsonb_agg(jsonb_build_object('title', a.title, 'severity', a.severity, 'at', a.detected_at, 'repeats', a.repeats,
+                                                              'hosts', CASE WHEN jsonb_typeof(a.entities -> 'hosts') = 'array' THEN a.entities -> 'hosts' ELSE '[]'::jsonb END,
+                                                              'accounts', CASE WHEN jsonb_typeof(a.entities -> 'accounts') = 'array' THEN a.entities -> 'accounts'
+                                                                               WHEN jsonb_typeof(a.entities -> 'users') = 'array' THEN a.entities -> 'users' ELSE '[]'::jsonb END)
+                                           ORDER BY a.detected_at, a.id)
+                          FROM public.soc_alerts a WHERE a.incident_id = i.id), '[]'::jsonb),
+    'done', COALESCE((SELECT jsonb_agg(jsonb_build_object('action', x.action, 'target', x.target, 'at', x.finished_at) ORDER BY x.finished_at, x.id)
+                        FROM public.soc_actions x WHERE x.incident_id = i.id AND x.status = 'done'), '[]'::jsonb));
+END $socincrep$;
+REVOKE ALL ON FUNCTION public.rpc_soc_incident_report(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_incident_report(uuid) TO authenticated;
 -- 2229: END
 
 -- 2248 (#877): THE SOC'S PART 2, THE HUB AS ITS COLLECTOR (SOC-DESIGN.md).
@@ -55554,7 +53054,18 @@ BEGIN
                              THEN st #> '{cert,names}' END)) END,
     'waiting', CASE WHEN jsonb_typeof(st -> 'waiting') = 'object' THEN (
                  SELECT jsonb_object_agg(k, LEAST(1e15, GREATEST(0, floor((st -> 'waiting' ->> k)::numeric))))
-                   FROM unnest(ARRAY['alerts', 'spool', 'dropped']) k WHERE jsonb_typeof(st -> 'waiting' -> k) = 'number') END));
+                   FROM unnest(ARRAY['alerts', 'spool', 'dropped']) k WHERE jsonb_typeof(st -> 'waiting' -> k) = 'number') END,
+    -- 2265: the firm's own apps on the hub: whether it holds each one's secret, and how its last use went
+    'apps', CASE WHEN jsonb_typeof(st -> 'apps') = 'object' THEN (
+              SELECT jsonb_object_agg(k, jsonb_strip_nulls(jsonb_build_object(
+                       'secret', CASE WHEN jsonb_typeof(st -> 'apps' -> k -> 'secret') = 'boolean' THEN st -> 'apps' -> k -> 'secret' END,
+                       'ok', CASE WHEN jsonb_typeof(st -> 'apps' -> k -> 'ok') = 'boolean' THEN st -> 'apps' -> k -> 'ok' END,
+                       'error', CASE WHEN jsonb_typeof(st -> 'apps' -> k -> 'error') = 'string' THEN left(st -> 'apps' -> k ->> 'error', 300) END,
+                       'at', CASE WHEN public._soc_ts(st -> 'apps' -> k ->> 'at') IS NOT NULL THEN public._soc_ts(st -> 'apps' -> k ->> 'at') END,
+                       -- 2270: whose the service account's key is (Google's), and the last four of the firm's AWS key's ID
+                       'email', CASE WHEN k = 'google' AND public._soc_sa_email_ok(lower(st -> 'apps' -> k ->> 'email')) THEN lower(st -> 'apps' -> k ->> 'email') END,
+                       'key_end', CASE WHEN k = 'aws' AND COALESCE(st -> 'apps' -> k ->> 'key_end', '') ~ '^[A-Z0-9]{4}$' THEN st -> 'apps' -> k ->> 'key_end' END)))
+                FROM unnest(public._soc_conn_providers()) k WHERE jsonb_typeof(st -> 'apps' -> k) = 'object') END));
   IF (s.state - 'at') IS DISTINCT FROM v_said OR COALESCE((s.state ->> 'at')::timestamptz, '-infinity') < now() - interval '5 minutes' THEN
     UPDATE public.soc_settings SET state = v_said || jsonb_build_object('at', now()) WHERE id = 1;
   END IF;
@@ -55578,7 +53089,8 @@ BEGIN
     FOR it IN SELECT value FROM jsonb_array_elements(st -> 'sources') LOOP
       CONTINUE WHEN jsonb_typeof(it) <> 'object' OR COALESCE(it ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
       v_id := (it ->> 'id')::uuid;
-      v_at := LEAST(public._soc_ts(it ->> 'last_event_at'), now());
+      -- (2281: none said, none taken: LEAST passes over a NULL, and gave a source never heard from an event just now)
+      v_at := CASE WHEN public._soc_ts(it ->> 'last_event_at') IS NOT NULL THEN LEAST(public._soc_ts(it ->> 'last_event_at'), now()) END;
       UPDATE public.soc_sources x SET
         last_event_at = CASE WHEN v_at IS NOT NULL AND (x.last_event_at IS NULL OR v_at > x.last_event_at) THEN v_at ELSE x.last_event_at END,
         events_24h = CASE WHEN jsonb_typeof(it -> 'events_24h') = 'number' THEN LEAST(1e15, GREATEST(0, floor((it ->> 'events_24h')::numeric)))::bigint ELSE x.events_24h END,
@@ -55593,14 +53105,46 @@ BEGIN
       PERFORM public._soc_sensor_said((it ->> 'id')::uuid, it);
     END LOOP;
   END IF;
-  -- Each agent's and SIEM's source's health, by when it last sent (2249: and each through a client's sensor).
+  -- 2265: each client's connection to a provider, as the hub found it.
+  IF jsonb_typeof(st -> 'connections') = 'array' AND jsonb_array_length(st -> 'connections') <= 5000 THEN
+    FOR it IN SELECT value FROM jsonb_array_elements(st -> 'connections') LOOP
+      CONTINUE WHEN jsonb_typeof(it) <> 'object' OR COALESCE(it ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+      PERFORM public._soc_conn_said((it ->> 'id')::uuid, it);
+    END LOOP;
+  END IF;
+  -- 2284: each response as the hub carried it out (begun, done, or failed in the provider's words).
+  IF jsonb_typeof(st -> 'actions') = 'array' AND jsonb_array_length(st -> 'actions') <= 2000 THEN
+    FOR it IN SELECT value FROM jsonb_array_elements(st -> 'actions') LOOP
+      CONTINUE WHEN jsonb_typeof(it) <> 'object' OR COALESCE(it ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+      PERFORM public._soc_action_said((it ->> 'id')::uuid, it);
+    END LOOP;
+  END IF;
+  -- A response approved before 2284 named its provider by its source alone; one no connection of the client's can carry
+  -- out (none, ended, or not that provider's to do) fails, said.
+  UPDATE public.soc_actions a SET provider = public._soc_provider_of(x.kind)
+    FROM public.soc_sources x WHERE x.id = a.source_id AND a.provider IS NULL AND a.status = 'approved';
+  FOR v_id IN SELECT a.id FROM public.soc_actions a WHERE a.status = 'approved' AND (a.provider IS NULL OR NOT (a.action = ANY (public._soc_action_caps(a.provider)))
+      OR NOT EXISTS (SELECT 1 FROM public.soc_connections c WHERE c.client_id = a.client_id AND c.provider = a.provider AND c.state IN ('approved', 'connected', 'failing'))) LOOP
+    PERFORM public._soc_action_said(v_id, jsonb_build_object('state', 'failed', 'said', (SELECT CASE WHEN a.provider IS NULL THEN 'It names no provider to carry it out through: propose it again.'
+      WHEN NOT (a.action = ANY (public._soc_action_caps(a.provider))) THEN 'Your hub does not carry that out through ' || public._soc_provider_word(a.provider) || '.'
+      ELSE 'The client has no live connection to ' || public._soc_provider_word(a.provider) || ' to carry it out through.' END FROM public.soc_actions a WHERE a.id = v_id)));
+  END LOOP;
+  -- Each agent's and SIEM's source's health, by when it last sent (2249: and each through a client's sensor;
+  -- 2265: and each the hub reads through a client's connection).
   UPDATE public.soc_sources x SET status = h.st
     FROM (SELECT y.id, CASE WHEN y.status = 'paused' THEN 'paused'
                             WHEN y.last_error IS NOT NULL THEN 'failing'
+                            -- 2281: a source of alerts alone (Defender's, CrowdStrike's, SentinelOne's): an hour with no
+                            -- alert is no news, so it is healthy while its connection is read (connected, said of within
+                            -- half an hour)
+                            WHEN y.via = 'hub' AND y.kind IN ('defender', 'crowdstrike', 'sentinelone') AND EXISTS (
+                                   SELECT 1 FROM public.soc_connections c WHERE c.client_id = y.client_id AND c.provider = public._soc_provider_of(y.kind)
+                                      AND c.state = 'connected' AND c.checked_at > now() - interval '30 minutes') THEN 'healthy'
                             WHEN y.last_event_at IS NULL THEN 'waiting'
                             WHEN y.last_event_at > now() - interval '1 hour' THEN 'healthy'
                             ELSE 'quiet' END AS st
-            FROM public.soc_sources y WHERE y.removed_at IS NULL AND ((y.via IN ('hub', 'webhook') AND public._soc_tokened(y.kind)) OR y.via = 'appliance')) h
+            FROM public.soc_sources y WHERE y.removed_at IS NULL AND ((y.via IN ('hub', 'webhook') AND public._soc_tokened(y.kind)) OR y.via = 'appliance'
+                                                                     OR (y.via = 'hub' AND public._soc_provider_of(y.kind) = ANY (public._soc_conn_providers())))) h
    WHERE x.id = h.id AND x.status IS DISTINCT FROM h.st;
   -- What is older than the firm keeps.
   DELETE FROM public.soc_events WHERE id IN (
@@ -55611,6 +53155,11 @@ BEGIN
        AND COALESCE(a.closed_at, a.last_seen_at) < now() - make_interval(days => GREATEST(30, COALESCE((ch #>> '{storage,alert_days}')::int, 365)))
      LIMIT 2000);
   IF NOT public._soc_on() THEN RETURN jsonb_build_object('success', true, 'on', false); END IF;
+  -- 2293: the month before's reports, drafted on their day (sent, where the firm sends them as they are drafted).
+  BEGIN
+    PERFORM public._soc_reports_due();
+  EXCEPTION WHEN OTHERS THEN RAISE WARNING 'The SOC''s monthly reports: %', SQLERRM;
+  END;
   v_rev := public._soc_rules_rev();
   RETURN jsonb_build_object('success', true, 'on', true,
     'storage', jsonb_build_object('where', ch #>> '{storage,where}', 'raw_days', (ch #>> '{storage,raw_days}')::int),
@@ -55626,6 +53175,17 @@ BEGIN
        WHERE x.removed_at IS NULL AND m.status <> 'ended'
          AND ((x.via IN ('hub', 'webhook', 'appliance') AND public._soc_tokened(x.kind) AND t.token_hash IS NOT NULL)
               OR (x.via = 'appliance' AND x.kind IN ('syslog', 'network_ids')))), '[]'::jsonb),
+    -- 2265: each client's connection to a provider and the sources read through it; the firm's own apps' IDs.
+    'connections', public._soc_conns_for_hub(),
+    -- 2284: each response approved (or begun) to carry out, through the client's connection to its provider (none
+    -- while the firm's SOC gives advice only).
+    'actions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'client_id', a.client_id, 'connection_id', c.id, 'provider', a.provider,
+                 'action', a.action, 'target', a.target, 'automatic', a.automatic, 'status', a.status) ORDER BY a.decided_at NULLS FIRST, a.proposed_at, a.id)
+        FROM public.soc_actions a JOIN public.soc_connections c ON c.client_id = a.client_id AND c.provider = a.provider AND c.state IN ('approved', 'connected', 'failing')
+       WHERE a.status IN ('approved', 'running') AND (ch #>> '{respond,mode}') IS DISTINCT FROM 'advice'), '[]'::jsonb),
+    'apps', COALESCE(s.apps, '{}'::jsonb),
+    -- 2292: the AI SOC: whether it is on, its month, and the alerts waiting to be triaged.
+    'triage', public._soc_ai_work(),
     -- 2249: the firm's own Suricata rules, for its sensors beside ET Open (given again only when they change).
     'ids', CASE WHEN st ->> 'ids_rev' = public._soc_ids_rev() THEN jsonb_build_object('rev', public._soc_ids_rev(), 'same', true)
                 ELSE jsonb_build_object('rev', public._soc_ids_rev(), 'rules', COALESCE((
@@ -55649,7 +53209,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_work(text, jsonb) TO anon, service_
 CREATE OR REPLACE FUNCTION public.rpc_hub_soc_take(p_token text, p_alerts jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hsoct$
 DECLARE it jsonb; v_client uuid; v_source uuid; v_key text; v_n bigint; v_sev text; v_id uuid; v_kept int; v_added int; v_taken int := 0;
-        v_seen timestamptz; v_det timestamptz; v_origin text; v_tactics text[]; v_title text; v_ev jsonb;
+        v_seen timestamptz; v_det timestamptz; v_origin text; v_tactics text[]; v_title text; v_ev jsonb; v_new boolean;
 BEGIN
   IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
   IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'The SOC is not switched on for this firm.'); END IF;
@@ -55670,6 +53230,7 @@ BEGIN
     v_title := left(COALESCE(NULLIF(btrim(it ->> 'title'), ''), 'An alert'), 300);
     v_tactics := CASE WHEN jsonb_typeof(it -> 'tactics') = 'array' THEN
                    ARRAY(SELECT left(t, 80) FROM jsonb_array_elements_text(it -> 'tactics') t WHERE btrim(t) <> '' LIMIT 20) ELSE '{}'::text[] END;
+    v_new := false;
     SELECT a.id, a.events_kept INTO v_id, v_kept FROM public.soc_alerts a
      WHERE a.client_id = v_client AND a.dedupe_key = v_key AND a.status <> 'closed'
      ORDER BY a.received_at DESC LIMIT 1 FOR UPDATE;
@@ -55687,7 +53248,7 @@ BEGIN
               CASE WHEN jsonb_typeof(it -> 'rule_meta') = 'object' AND pg_column_size(it -> 'rule_meta') <= 8192 THEN it -> 'rule_meta' END,
               left(NULLIF(btrim(it ->> 'description'), ''), 4000))
       RETURNING id INTO v_id;
-      v_kept := 0;
+      v_kept := 0; v_new := true;
     END IF;
     -- Its events, while it has room; the first few as its evidence too.
     IF jsonb_typeof(it -> 'events') = 'array' AND v_kept < 1000 THEN
@@ -55707,6 +53268,8 @@ BEGIN
          WHERE a.id = v_id;
       END IF;
     END IF;
+    -- 2284: a new alert of the worst, where the firm chose automatic responses: its incident and what is done at once.
+    IF v_new THEN PERFORM public._soc_auto_respond(v_id); END IF;
     v_taken := v_taken + 1;
   END LOOP;
   RETURN jsonb_build_object('success', true, 'taken', v_taken);
@@ -55981,6 +53544,11 @@ BEGIN
          ended_at = CASE WHEN x.public_key IS NULL THEN now() ELSE ended_at END,
          end_requested_at = now(), end_requested_by = public.current_profile_id(), code_hash = NULL, code_until = NULL, updated_at = now()
    WHERE id = p_id;
+  -- 2252: an engagement using it as its appliance loses it with it
+  UPDATE public.appliances SET status = CASE WHEN first_seen IS NULL THEN 'ended' ELSE 'ending' END,
+         ended_at = CASE WHEN first_seen IS NULL THEN now() ELSE ended_at END,
+         end_requested_at = now(), end_requested_by = public.current_profile_id(), updated_at = now()
+   WHERE sensor_id = p_id AND status NOT IN ('ending', 'ended');
   RETURN jsonb_build_object('success', true);
 END $socsend$;
 REVOKE ALL ON FUNCTION public.rpc_soc_sensor_end(uuid) FROM PUBLIC, anon;
@@ -56030,7 +53598,11 @@ BEGIN
     'branding', public._hub_branding(), 'rebuild', x.public_key IS NOT NULL,
     'ports', jsonb_build_object('syslog_udp', 514, 'syslog_tcp', 514, 'syslog_tls', 6514, 'relay', 8443))
     -- the testing appliance with a sensor: its tools and the firm's additions, as the firm's appliances have them
-    || CASE WHEN x.form = 'appliance' THEN jsonb_build_object('toolset', hc -> 'defaults' ->> 'toolset', 'additions', hc -> 'build') ELSE '{}'::jsonb END;
+    || CASE WHEN x.form = 'appliance' THEN jsonb_build_object('toolset', hc -> 'defaults' ->> 'toolset', 'additions', hc -> 'build',
+         -- 2252: and as the firm's appliances, Nessus or not (it is given a code only while an engagement uses it), the hub's SSH
+         -- signing key's public half, and what of its evidence the firm keeps (its way in comes from the hub, never the image)
+         'nessus', COALESCE((hc -> 'defaults' ->> 'nessus')::boolean, true), 'ssh_ca', NULLIF(h.state ->> 'ssh_ca', ''), 'evidence', hc -> 'evidence')
+       ELSE '{}'::jsonb END;
 END $socsbld$;
 REVOKE ALL ON FUNCTION public.rpc_soc_sensor_build(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rpc_soc_sensor_build(text) TO anon, service_role;
@@ -56169,7 +53741,12 @@ BEGIN
     SELECT jsonb_agg(jsonb_build_object('id', x.id, 'client_id', x.client_id, 'ref', x.ref, 'form', x.form, 'delivery', x.delivery, 'status', x.status,
              'tunnel_ip', host(x.tunnel_ip), 'platforms', to_jsonb(x.platforms), 'network', x.network, 'sending', x.sending, 'package', x.package,
              'state', x.state, 'built', x.public_key IS NOT NULL, 'code_until', CASE WHEN x.code_until > now() THEN x.code_until END,
-             'first_seen', x.first_seen, 'last_seen', x.last_seen, 'created_at', x.created_at, 'ended_at', x.ended_at) ORDER BY x.created_at DESC)
+             'first_seen', x.first_seen, 'last_seen', x.last_seen, 'created_at', x.created_at, 'ended_at', x.ended_at,
+             -- 2252: the engagement using the testing appliance with a sensor now, if one is
+             'lent', (SELECT jsonb_build_object('appliance_id', l.id, 'assessment_id', l.assessment_id, 'status', l.status,
+                              'engagement', COALESCE(NULLIF(b.job_code, ''), b.name))
+                        FROM public.appliances l JOIN public.assessments b ON b.id = l.assessment_id
+                       WHERE l.sensor_id = x.id AND l.status <> 'ended' LIMIT 1)) ORDER BY x.created_at DESC)
       FROM public.soc_sensors x WHERE x.status <> 'ended' OR x.ended_at > now() - interval '30 days'), '[]'::jsonb));
 END $socsl$;
 REVOKE ALL ON FUNCTION public.rpc_soc_sensors() FROM PUBLIC, anon;
@@ -56210,10 +53787,1475 @@ BEGIN
                         THEN sending || jsonb_build_object('link', v_link, 'until', v_until) ELSE sending END,
          updated_at = CASE WHEN v_new IS DISTINCT FROM x.status THEN now() ELSE updated_at END
    WHERE id = x.id;
+  -- 2252: ended, so is the engagement's use of it (the machine wiped itself whole)
+  IF v_new = 'ended' THEN
+    UPDATE public.appliances SET status = 'ended', ended_at = now(), updated_at = now()
+     WHERE sensor_id = x.id AND status <> 'ended';
+  END IF;
 END $socssaid$;
 REVOKE ALL ON FUNCTION public._soc_sensor_said(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 
 -- 2249: END
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- 2265 (#877): THE SOC'S PART 4, ITS FIRST PACKAGE: A CLIENT'S CONNECTIONS TO
+-- THEIR CLOUD AND EDR, AND MICROSOFT (SOC-DESIGN.md, "Phase 4: how it works").
+-- [stated] Arian, 13 December 2026, each asked: how a client connects,
+-- "Both, your firm's app the default"; what comes in, "Alerts plus the logs
+-- Sigma covers (Recommended)"; what a client grants at first, "Read and
+-- actions together"; who enters a client's keys and opens the approvals,
+-- "Both, the client's way the default".
+-- A client's connection to a provider (Microsoft here; Google, AWS,
+-- CrowdStrike and SentinelOne in the parts after): one at a time for each,
+-- by the firm's own app (the client's administrator approves it, signed in to
+-- Microsoft first, so the organisation is the one Microsoft names) or by the
+-- client's own keys (given straight to the hub, never here). Its sources
+-- (Entra ID, Microsoft 365, Defender, Azure) are read by the hub through it.
+-- Nothing secret is kept here: the firm's app's ID, a client's organisation's
+-- ID and what the hub found it may read.
+-- 2270 (its second package): Google Workspace (its alerts, its admin and
+-- login activity) by the firm's own service account, which their super
+-- administrator adds for domain-wide delegation, acting as the administrator
+-- who signed in with Google to approve it (the organisation the one Google
+-- names); and AWS (GuardDuty's findings, CloudTrail's management events) by a
+-- role their administrator makes from the firm's template, trusting the
+-- firm's account with this connection's own external ID alone. Or, for
+-- either, their own keys, given straight to the hub.
+-- 2281 (its third package): CrowdStrike Falcon (its alerts) and SentinelOne
+-- (its threats), by the client's own keys alone: an API client of theirs, or a
+-- service user's API token ([stated] Arian, 13 December 2026, asked whether
+-- the firm's own MSSP console should connect them too: "1", their own keys
+-- only). There is no app of the firm's to approve for an EDR.
+-- ═════════════════════════════════════════════════════════════════════════════
+-- (The firm's own apps' IDs: soc_settings.apps, beside the table, for _soc_choices.)
+
+CREATE TABLE IF NOT EXISTS public.soc_connections (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  provider text NOT NULL CHECK (provider IN ('microsoft', 'google', 'aws', 'crowdstrike', 'sentinelone')),
+  -- The firm's own app, approved by the client's administrator; or the client's own keys, on the hub.
+  way text NOT NULL DEFAULT 'firm_app' CHECK (way IN ('firm_app', 'own_keys')),
+  -- waiting (nothing yet), approved (approved, not yet read by the hub), connected, failing (the hub's words in error), ended
+  state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'approved', 'connected', 'failing', 'ended')),
+  -- Microsoft: the organisation's ID, as Microsoft named it to the administrator who approved (or as their keys say);
+  -- 2270: Google's, the domain Google named (hd); AWS's, the account's twelve digits
+  tenant text CHECK (tenant IS NULL OR char_length(tenant) BETWEEN 1 AND 200),
+  -- What the hub found: what it may read and do, Azure's subscriptions, each stream's last word (nothing secret)
+  details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object' AND pg_column_size(details) <= 32768),
+  error text CHECK (error IS NULL OR char_length(error) <= 500),
+  -- How it was approved, or its keys given: on the client's portal, by a link, or by the firm
+  via text CHECK (via IS NULL OR via IN ('portal', 'link', 'firm')),
+  approved_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  approved_at timestamptz,
+  checked_at timestamptz,
+  connected_at timestamptz,
+  created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+SELECT public._pg_index($pg2265d$CREATE UNIQUE INDEX IF NOT EXISTS soc_connections_live ON public.soc_connections (client_id, provider) WHERE state <> 'ended';$pg2265d$);
+-- 2281: an EDR's connection is by the client's own keys alone.
+SELECT public._pg_constraint('public.soc_connections', 'soc_connections_edr_way', $pg2281a$ALTER TABLE public.soc_connections
+  ADD CONSTRAINT soc_connections_edr_way CHECK (way = 'own_keys' OR provider NOT IN ('crowdstrike', 'sentinelone'));$pg2281a$);
+-- 2270 (the second package: Google Workspace and AWS). Google: the administrator of theirs the firm's service account
+-- acts as, the one who signed in with Google approving it. AWS: the role their administrator made from the firm's
+-- template (its ARN), and this connection's own external ID, the one that role trusts the firm's account with (made
+-- here, never chosen by them: AWS's answer to the confused deputy).
+DO $pg2270a$BEGIN IF NOT public._pg_has_cols('public.soc_connections', ARRAY['subject', 'external_id']) THEN EXECUTE $pg2270b$ALTER TABLE public.soc_connections
+  ADD COLUMN IF NOT EXISTS subject text CHECK (subject IS NULL OR char_length(subject) BETWEEN 3 AND 600),
+  ADD COLUMN IF NOT EXISTS external_id text CHECK (external_id IS NULL OR external_id ~ '^pental-[0-9a-f]{32}$');$pg2270b$; END IF; END$pg2270a$;
+
+-- An approval under way (an hour): its state as its hash, whose and how, Microsoft's sign-in's nonce, the organisation it named.
+CREATE TABLE IF NOT EXISTS public.soc_conn_states (
+  state_hash text PRIMARY KEY CHECK (state_hash ~ '^[0-9a-f]{64}$'),
+  connection_id uuid NOT NULL REFERENCES public.soc_connections(id) ON DELETE CASCADE,
+  provider text NOT NULL,
+  via text NOT NULL CHECK (via IN ('portal', 'link', 'firm')),
+  link_id uuid,
+  made_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  origin text NOT NULL CHECK (char_length(origin) <= 300),
+  app_id text NOT NULL CHECK (char_length(app_id) <= 200),
+  redirect text NOT NULL CHECK (char_length(redirect) <= 400),
+  nonce text NOT NULL CHECK (nonce ~ '^[0-9a-f]{48}$'),
+  tenant text CHECK (tenant IS NULL OR char_length(tenant) <= 200),
+  made_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+SELECT public._pg_index($pg2265e$CREATE INDEX IF NOT EXISTS soc_conn_states_conn ON public.soc_conn_states (connection_id, made_at);$pg2265e$);
+
+-- A link for the client's administrator, who need not have a portal of their own (seven days, once).
+CREATE TABLE IF NOT EXISTS public.soc_conn_links (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  connection_id uuid NOT NULL REFERENCES public.soc_connections(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  made_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  made_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+SELECT public._pg_index($pg2265f$CREATE INDEX IF NOT EXISTS soc_conn_links_conn ON public.soc_conn_links (connection_id);$pg2265f$);
+
+DO $pg2265g$BEGIN IF NOT public._pg_rel_is('public.soc_connections', 'rls') THEN EXECUTE $pg2265h$ALTER TABLE public.soc_connections ENABLE ROW LEVEL SECURITY;$pg2265h$; END IF; END$pg2265g$;
+DO $pg2265i$BEGIN IF NOT public._pg_rel_is('public.soc_conn_states', 'rls') THEN EXECUTE $pg2265j$ALTER TABLE public.soc_conn_states ENABLE ROW LEVEL SECURITY;$pg2265j$; END IF; END$pg2265i$;
+DO $pg2265k$BEGIN IF NOT public._pg_rel_is('public.soc_conn_links', 'rls') THEN EXECUTE $pg2265l$ALTER TABLE public.soc_conn_links ENABLE ROW LEVEL SECURITY;$pg2265l$; END IF; END$pg2265k$;
+SELECT public._pg_policy('public.soc_connections', 'soc_connections_read', $pg2265m$CREATE POLICY soc_connections_read ON public.soc_connections FOR SELECT TO authenticated
+  USING ((SELECT public.mfa_is_fresh()) AND (SELECT public.is_soc_staff()));$pg2265m$, false);
+REVOKE ALL ON public.soc_connections, public.soc_conn_states, public.soc_conn_links FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.soc_connections TO authenticated;
+GRANT ALL ON public.soc_connections, public.soc_conn_states, public.soc_conn_links TO service_role;
+
+-- Whose a kind of source is: the provider the hub reads it from.
+CREATE OR REPLACE FUNCTION public._soc_provider_of(p_kind text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socprov$
+  SELECT CASE WHEN p_kind IN ('m365', 'entra', 'defender', 'azure') THEN 'microsoft'
+              WHEN p_kind IN ('google', 'aws', 'crowdstrike', 'sentinelone') THEN p_kind END
+$socprov$;
+GRANT EXECUTE ON FUNCTION public._soc_provider_of(text) TO authenticated, service_role;
+
+-- 2284 (the SOC's part 5, its first package): the responses the firm's hub carries out through each provider (what
+-- the client's approval, role or keys allow: an account disabled or enabled again and its sessions ended through
+-- Microsoft, Google Workspace and AWS; a machine isolated and released through CrowdStrike Falcon and SentinelOne).
+CREATE OR REPLACE FUNCTION public._soc_action_caps(p_provider text) RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socacaps$
+  SELECT CASE WHEN p_provider IN ('microsoft', 'google', 'aws') THEN ARRAY['disable_account', 'enable_account', 'end_sessions']
+              WHEN p_provider IN ('crowdstrike', 'sentinelone') THEN ARRAY['isolate_host', 'release_host']
+              ELSE ARRAY[]::text[] END
+$socacaps$;
+GRANT EXECUTE ON FUNCTION public._soc_action_caps(text) TO authenticated, service_role;
+CREATE OR REPLACE FUNCTION public._soc_provider_word(p_provider text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socprovw$
+  SELECT CASE p_provider WHEN 'microsoft' THEN 'Microsoft' WHEN 'google' THEN 'Google Workspace' WHEN 'aws' THEN 'AWS'
+                         WHEN 'crowdstrike' THEN 'CrowdStrike Falcon' WHEN 'sentinelone' THEN 'SentinelOne' ELSE COALESCE(p_provider, '') END
+$socprovw$;
+GRANT EXECUTE ON FUNCTION public._soc_provider_word(text) TO authenticated, service_role;
+
+-- 2284: a response as the hub carried it out: begun; or done, or failed in the provider's own words, kept as its
+-- result and said on its incident's timeline.
+CREATE OR REPLACE FUNCTION public._soc_action_said(p_id uuid, p jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socactsaid$
+DECLARE a public.soc_actions; v_st text := p ->> 'state'; v_said text := left(NULLIF(btrim(COALESCE(p ->> 'said', '')), ''), 1000);
+BEGIN
+  SELECT * INTO a FROM public.soc_actions WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND OR a.status NOT IN ('approved', 'running') OR v_st IS NULL OR v_st NOT IN ('running', 'done', 'failed') THEN RETURN; END IF;
+  IF v_st = 'running' THEN
+    IF a.status = 'approved' THEN UPDATE public.soc_actions SET status = 'running', started_at = now() WHERE id = p_id; END IF;
+    RETURN;
+  END IF;
+  UPDATE public.soc_actions SET status = v_st, started_at = COALESCE(started_at, now()), finished_at = now(),
+         result = jsonb_strip_nulls(jsonb_build_object('message', v_said,
+                    'detail', CASE WHEN jsonb_typeof(p -> 'detail') = 'object' AND pg_column_size(p -> 'detail') <= 8192 THEN p -> 'detail' END))
+   WHERE id = p_id;
+  PERFORM public._soc_note(a.incident_id, NULL, 'action', (CASE v_st WHEN 'done' THEN 'Done: ' ELSE 'Failed: ' END) || replace(a.action, '_', ' ')
+    || ' (' || COALESCE((SELECT string_agg(e.value #>> '{}', ', ') FROM jsonb_each(a.target) e), '') || ')' || COALESCE(': ' || v_said, ''), false, 'Your hub');
+END $socactsaid$;
+REVOKE ALL ON FUNCTION public._soc_action_said(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- 2284: automatic for the worst. A new alert of a severity the firm chose, where it chose automatic responses: an
+-- incident opened for it, and each response chosen run at once where it applies (a machine the alert names, through
+-- its own EDR or the client's EDR connected; an account it names, through the provider whose alert it is alone,
+-- whose account it is), approved as the firm's Settings approve it; a person reviews after.
+CREATE OR REPLACE FUNCTION public._soc_auto_respond(p_alert uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socauto$
+DECLARE ch jsonb := public._soc_choices(); a public.soc_alerts; v_src text; v_inc uuid; v_n bigint; v_act text; v_prov text; v_target jsonb; v_key text;
+BEGIN
+  IF (ch #>> '{respond,mode}') IS DISTINCT FROM 'auto' THEN RETURN; END IF;
+  SELECT * INTO a FROM public.soc_alerts WHERE id = p_alert;
+  IF NOT FOUND OR a.incident_id IS NOT NULL OR jsonb_typeof(ch #> '{respond,auto_severities}') <> 'array' OR NOT ((ch #> '{respond,auto_severities}') ? a.severity) THEN RETURN; END IF;
+  v_src := (SELECT public._soc_provider_of(x.kind) FROM public.soc_sources x WHERE x.id = a.source_id);
+  FOR v_act IN SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(ch #> '{respond,auto_actions}') = 'array' THEN ch #> '{respond,auto_actions}' ELSE '[]'::jsonb END) LOOP
+    v_key := CASE WHEN v_act IN ('isolate_host', 'release_host') THEN 'hosts' ELSE 'accounts' END;
+    CONTINUE WHEN jsonb_typeof(a.entities -> v_key) <> 'array' OR jsonb_array_length(a.entities -> v_key) = 0 OR COALESCE(a.entities -> v_key ->> 0, '') = '';
+    SELECT u.p INTO v_prov FROM unnest(CASE WHEN v_key = 'hosts' THEN (CASE WHEN v_src IN ('crowdstrike', 'sentinelone') THEN ARRAY[v_src] ELSE ARRAY['crowdstrike', 'sentinelone'] END)
+                                            ELSE ARRAY[v_src] END) WITH ORDINALITY AS u(p, i)
+     WHERE u.p IS NOT NULL AND v_act = ANY (public._soc_action_caps(u.p))
+       AND EXISTS (SELECT 1 FROM public.soc_connections c WHERE c.client_id = a.client_id AND c.provider = u.p AND c.state IN ('approved', 'connected', 'failing'))
+     ORDER BY u.i LIMIT 1;
+    CONTINUE WHEN NOT FOUND OR v_prov IS NULL;
+    v_target := jsonb_build_object(CASE WHEN v_key = 'hosts' THEN 'host' ELSE 'account' END, left(a.entities -> v_key ->> 0, 400));
+    IF v_inc IS NULL THEN
+      UPDATE public.soc_settings SET next_incident = next_incident + 1 WHERE id = 1 RETURNING next_incident - 1 INTO v_n;
+      INSERT INTO public.soc_incidents (client_id, ref, title, severity, status, summary)
+      VALUES (a.client_id, 'INC-' || lpad(v_n::text, 4, '0'), a.title, a.severity, 'open',
+              'Opened by your hub for a ' || a.severity || ' detection, with the responses your firm runs at once. Review what was done.')
+      RETURNING id INTO v_inc;
+      UPDATE public.soc_alerts SET incident_id = v_inc, status = 'in_incident', updated_at = now() WHERE id = a.id;
+      PERFORM public._soc_note(v_inc, NULL, 'change', 'Opened automatically: ' || a.title, false, 'Your hub');
+    END IF;
+    INSERT INTO public.soc_actions (incident_id, client_id, source_id, provider, action, target, reason, status, automatic, decided_at)
+    VALUES (v_inc, a.client_id, CASE WHEN v_prov = v_src THEN a.source_id END, v_prov, v_act, v_target,
+            left('Automatic for a ' || a.severity || ' detection: ' || a.title, 4000), 'approved', true, now());
+    PERFORM public._soc_note(v_inc, NULL, 'action', 'Automatic: ' || replace(v_act, '_', ' ') || ' (' || (v_target ->> (CASE WHEN v_key = 'hosts' THEN 'host' ELSE 'account' END))
+      || ') through ' || public._soc_provider_word(v_prov), false, 'Your hub');
+  END LOOP;
+END $socauto$;
+REVOKE ALL ON FUNCTION public._soc_auto_respond(uuid) FROM PUBLIC, anon, authenticated;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2292 (#877, the SOC's part 5.3): THE AI SOC. [stated] Arian, 13 December
+-- 2026, asked: how far it goes on its own, "Up to telling the client
+-- (Recommended)": it triages, closes false alarms with its reason, opens or
+-- joins an incident, writes what the client is told and raises it; responses
+-- follow Settings, SOC, Responding. A false alarm: "Closed, with its reason
+-- (Recommended)", opened again in one click. Its use of the firm's AI: "A
+-- monthly limit the firm sets (Recommended)": triage stops for the month at
+-- the number of alerts set in Settings, SOC, and says so; people carry on.
+-- 6 December, every AI module: an automated process, its prompts each the
+-- firm's to change, Pental's the default; a person can step in at any point.
+-- Done by the firm's hub (hub-soc-ai.mjs), asking the firm's own AI through
+-- this database (the 'soc' use, no person's allowance: the AI SOC's own
+-- limit), never by Pental's servers and never with a key the hub holds.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Each alert's asks of the firm's AI, so the hub reads back only its own answers.
+CREATE TABLE IF NOT EXISTS public.soc_ai_asks (
+  id uuid PRIMARY KEY,
+  alert_id uuid NOT NULL REFERENCES public.soc_alerts(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+SELECT public._pg_index($pg2292a$CREATE INDEX IF NOT EXISTS soc_ai_asks_alert ON public.soc_ai_asks (alert_id);$pg2292a$);
+DO $pg2292b$BEGIN IF NOT public._pg_rel_is('public.soc_ai_asks', 'rls') THEN EXECUTE $pg2292c$ALTER TABLE public.soc_ai_asks ENABLE ROW LEVEL SECURITY;$pg2292c$; END IF; END$pg2292b$;
+REVOKE ALL ON public.soc_ai_asks FROM PUBLIC, anon, authenticated;
+
+-- Pental's own words for each of the AI SOC's three prompts, the firm's until
+-- it changes one (Settings, SOC). The frame they sit in (the answer's shape,
+-- what the AI may and may not do) is the hub's own, and not the firm's to change.
+CREATE OR REPLACE FUNCTION public._soc_ai_default(p_step text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socaidef$
+  SELECT CASE p_step
+    WHEN 'triage' THEN
+      'You are a senior analyst in a security operations centre, triaging one alert for a client the firm monitors. '
+      || 'Read the alert, the rule that raised it and the events kept with it. Decide whether it is real (something an '
+      || 'attacker, malware or a misuse may be doing), benign (true, but expected and harmless here, such as an '
+      || 'administrator''s own work or a known tool) or a false positive (the rule matched something it was not meant '
+      || 'to). Say how sure you are, and how bad it is for this client. Judge from what is in front of you: where the '
+      || 'events do not show something, do not assume it. When in doubt between real and not, call it real: a person '
+      || 'will look at an incident, and nobody looks at an alert you close.'
+    WHEN 'incident' THEN
+      'When the alert is real, it belongs to an incident: one of the client''s open incidents where it is part of the '
+      || 'same activity (the same machine, account, address or attack, close in time), or a new one. A new incident''s '
+      || 'title says what is happening in a few words, and its summary says what is known so far, what was seen and '
+      || 'where, for the firm''s own analysts.'
+    WHEN 'tell' THEN
+      'Tell the client when they need to know or to act: anything high or critical, anything still happening, and '
+      || 'anything that needs their people to do something. Write to their IT contact in plain British English: what '
+      || 'happened, on which machine or account, what has been done so far, and exactly what they should do now, in '
+      || 'order. Do not guess at what you do not know, do not blame anyone, and do not name tools or rules they will '
+      || 'not know. Keep it short.'
+    -- 2293: the words at the top of a client's monthly report.
+    WHEN 'report' THEN
+      'Write the summary at the top of a client''s monthly security monitoring report, for their managers and their IT '
+      || 'contact, in plain British English and four short paragraphs at most: how the month went overall; the incidents '
+      || 'raised with them and where each stands; anything still needing their action, in order; and what would most '
+      || 'improve their security next month, from what the month showed. Use the figures and incidents given and '
+      || 'nothing else: do not invent numbers, events or advice the month does not support, and do not name tools, rules '
+      || 'or people. Where it was a quiet month, say so plainly.'
+  END
+$socaidef$;
+REVOKE ALL ON FUNCTION public._soc_ai_default(text) FROM PUBLIC, anon, authenticated;
+
+-- Whether the AI SOC is working just now, and how much of its month is used.
+CREATE OR REPLACE FUNCTION public._soc_ai_used() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socaiused$
+  SELECT count(*)::integer FROM public.soc_alerts
+   WHERE ai_triaged_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+$socaiused$;
+REVOKE ALL ON FUNCTION public._soc_ai_used() FROM PUBLIC, anon, authenticated;
+
+-- The firm's AI as the hub shapes a request for it (as _phish_ai_kit): the
+-- provider, the model for the AI SOC (the firm's choice for it, else its own),
+-- the format, a custom endpoint's most tokens, whether this database can send
+-- it. The key stays here.
+CREATE OR REPLACE FUNCTION public._soc_ai_kit() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $socaikit$
+DECLARE v_s record; v_sender text; v_ep jsonb;
+BEGIN
+  SELECT * INTO v_s FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
+  v_sender := public._ai_sender();
+  BEGIN
+    v_ep := CASE WHEN v_sender IS NULL THEN jsonb_build_object('code', 'unavailable') ELSE public._ai_endpoint('chat', NULL, v_sender) END;
+  EXCEPTION WHEN OTHERS THEN v_ep := jsonb_build_object('code', 'error');
+  END;
+  RETURN jsonb_strip_nulls(jsonb_build_object(
+    'provider', lower(COALESCE(NULLIF(btrim(v_s.ai_provider), ''), '')),
+    'model', COALESCE(public._ai_use_model('soc'), NULLIF(btrim(COALESCE(v_s.ai_custom_model, '')), '')),
+    'format', COALESCE(v_ep ->> 'format', CASE WHEN v_s.ai_custom_format = 'anthropic' OR lower(COALESCE(v_s.ai_provider, '')) = 'anthropic' THEN 'anthropic' ELSE 'openai' END),
+    'max_tokens', v_s.ai_custom_max_tokens,
+    'ready', NOT (v_ep ? 'code'),
+    'why', v_ep ->> 'code'));
+END $socaikit$;
+REVOKE ALL ON FUNCTION public._soc_ai_kit() FROM PUBLIC, anon, authenticated;
+
+-- What the hub is given of the AI SOC with its work: whether it is on, its
+-- month (its limit and what is used), and the alerts waiting to be triaged:
+-- new, never triaged, of the severity it triages or above, of a client still
+-- monitored, from the last week (switched on, it does not go back through a
+-- backlog), the worst and oldest first, twenty at a time and never past the
+-- month's limit.
+CREATE OR REPLACE FUNCTION public._soc_ai_work() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socaiwork$
+DECLARE ch jsonb := public._soc_choices(); v_limit integer; v_used integer; v_min integer;
+BEGIN
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('on', false); END IF;
+  v_limit := COALESCE((ch #>> '{triage,limit}')::integer, 1000);
+  v_used := public._soc_ai_used();
+  v_min := GREATEST(public._soc_rank(COALESCE(ch #>> '{triage,min}', 'low')), 0);
+  RETURN jsonb_build_object('on', true, 'limit', v_limit, 'used', v_used,
+    -- 2293: the monthly reports waiting for its words (not counted in its month's alerts), five at a time.
+    'reports', COALESCE((SELECT jsonb_agg(r.id ORDER BY r.created_at, r.id) FROM (
+        SELECT x.id, x.created_at FROM public.soc_reports x WHERE x.status <> 'sent' AND x.content ->> 'ai' = 'waiting'
+         ORDER BY x.created_at, x.id LIMIT 5) r), '[]'::jsonb),
+    'ids', COALESCE((
+      SELECT jsonb_agg(x.id ORDER BY x.r DESC, x.received_at, x.id) FROM (
+        SELECT a.id, public._soc_rank(a.severity) AS r, a.received_at
+          FROM public.soc_alerts a JOIN public.soc_clients m ON m.client_id = a.client_id AND m.status <> 'ended'
+         WHERE a.status = 'new' AND a.ai_triaged_at IS NULL AND a.ai_triage IS NULL
+           AND public._soc_rank(a.severity) >= v_min AND a.received_at > now() - interval '7 days'
+         ORDER BY public._soc_rank(a.severity) DESC, a.received_at, a.id
+         LIMIT GREATEST(0, LEAST(20, v_limit - v_used))) x), '[]'::jsonb));
+END $socaiwork$;
+REVOKE ALL ON FUNCTION public._soc_ai_work() FROM PUBLIC, anon, authenticated;
+
+-- One alert as the hub triages it: the alert (its rule, what it is about, its
+-- first events), the client's name, the client's open incidents, its other
+-- alerts of the last day, the three prompts (the firm's, else Pental's), what
+-- a response may be (the firm's Responding, and what each of the client's
+-- live connections carries out), and the firm's AI. { idle } where it is not
+-- one to triage now; { error } where the token is not the firm's.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_triage_get(p_token text, p_alert uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hsoctg$
+DECLARE a public.soc_alerts; ch jsonb := public._soc_choices(); w jsonb; p jsonb;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  w := public._soc_ai_work();
+  IF NOT COALESCE((w ->> 'on')::boolean, false) OR NOT ((w -> 'ids') ? p_alert::text) THEN RETURN jsonb_build_object('idle', true); END IF;
+  SELECT * INTO a FROM public.soc_alerts WHERE id = p_alert;
+  p := CASE WHEN jsonb_typeof(ch #> '{triage,prompts}') = 'object' THEN ch #> '{triage,prompts}' ELSE '{}'::jsonb END;
+  RETURN jsonb_strip_nulls(jsonb_build_object('success', true,
+    'alert', jsonb_build_object('id', a.id, 'title', a.title, 'severity', a.severity, 'origin', a.origin, 'rule', a.rule_ref,
+      'tactics', to_jsonb(a.tactics), 'entities', a.entities, 'repeats', a.repeats, 'detected_at', a.detected_at, 'last_seen_at', a.last_seen_at,
+      'source', (SELECT jsonb_build_object('kind', s.kind, 'name', s.name) FROM public.soc_sources s WHERE s.id = a.source_id),
+      'events', COALESCE((SELECT jsonb_agg(e) FROM (SELECT e FROM jsonb_array_elements(a.evidence) e LIMIT 8) q), '[]'::jsonb)),
+    'client', (SELECT c.name FROM public.clients c WHERE c.id = a.client_id),
+    'incidents', COALESCE((SELECT jsonb_agg(jsonb_build_object('ref', i.ref, 'title', i.title, 'severity', i.severity, 'status', i.status,
+        'raised', i.raised_at IS NOT NULL, 'summary', left(i.summary, 1500), 'opened', i.created_at) ORDER BY i.created_at DESC)
+      FROM (SELECT * FROM public.soc_incidents WHERE client_id = a.client_id AND status IN ('open', 'investigating', 'contained') ORDER BY created_at DESC LIMIT 15) i), '[]'::jsonb),
+    'recent', COALESCE((SELECT jsonb_agg(jsonb_build_object('title', x.title, 'severity', x.severity, 'status', x.status, 'at', x.received_at,
+        'incident', (SELECT i.ref FROM public.soc_incidents i WHERE i.id = x.incident_id), 'entities', x.entities) ORDER BY x.received_at DESC)
+      FROM (SELECT * FROM public.soc_alerts WHERE client_id = a.client_id AND id <> a.id AND received_at > now() - interval '1 day' ORDER BY received_at DESC LIMIT 25) x), '[]'::jsonb),
+    'prompts', jsonb_build_object(
+      'triage', COALESCE(NULLIF(btrim(COALESCE(p ->> 'triage', '')), ''), public._soc_ai_default('triage')),
+      'incident', COALESCE(NULLIF(btrim(COALESCE(p ->> 'incident', '')), ''), public._soc_ai_default('incident')),
+      'tell', COALESCE(NULLIF(btrim(COALESCE(p ->> 'tell', '')), ''), public._soc_ai_default('tell'))),
+    'respond', jsonb_build_object('mode', ch #>> '{respond,mode}', 'suggest', COALESCE((ch #>> '{triage,suggest}')::boolean, true),
+      'caps', CASE WHEN ch #>> '{respond,mode}' = 'approve' AND COALESCE((ch #>> '{triage,suggest}')::boolean, true) THEN COALESCE((
+        SELECT jsonb_object_agg(c.provider, to_jsonb(public._soc_action_caps(c.provider)))
+          FROM public.soc_connections c WHERE c.client_id = a.client_id AND c.state IN ('approved', 'connected', 'failing')), '{}'::jsonb) ELSE '{}'::jsonb END),
+    'ai', public._soc_ai_kit()));
+END $hsoctg$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_triage_get(text, uuid) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_triage_get(text, uuid) TO anon, service_role;
+
+-- One request of the firm's AI for an alert being triaged: the AI SOC's use
+-- (its model), no person's allowance (the AI SOC's month is its limit), four
+-- an alert at most. _ai_submit_core's answer.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_ai_ask(p_token text, p_alert uuid, p_body jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $hsocaia$
+DECLARE w jsonb; v_res jsonb;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('ok', false, 'code', 'token'); END IF;
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('ok', false, 'code', 'off'); END IF;
+  PERFORM 1 FROM public.soc_alerts WHERE id = p_alert FOR UPDATE;
+  w := public._soc_ai_work();
+  IF NOT ((w -> 'ids') ? p_alert::text) THEN RETURN jsonb_build_object('ok', false, 'code', 'not_now'); END IF;
+  IF (SELECT count(*) FROM public.soc_ai_asks WHERE alert_id = p_alert) >= 4 THEN RETURN jsonb_build_object('ok', false, 'code', 'alert_limit'); END IF;
+  v_res := public._ai_submit_core('chat', p_body, NULL, NULL, NULL, 'soc');
+  IF COALESCE((v_res ->> 'ok')::boolean, false) THEN
+    INSERT INTO public.soc_ai_asks (id, alert_id) VALUES ((v_res ->> 'id')::uuid, p_alert);
+  END IF;
+  RETURN v_res;
+END $hsocaia$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_ai_ask(text, uuid, jsonb) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_ai_ask(text, uuid, jsonb) TO anon, service_role;
+-- Its answer, once: the hub's own asks alone (_ai_result_core's states).
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_ai_answer(p_token text, p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $hsocaians$
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('state', 'gone'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.soc_ai_asks a WHERE a.id = p_id) THEN RETURN jsonb_build_object('state', 'gone'); END IF;
+  RETURN public._ai_result_core(p_id);
+END $hsocaians$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_ai_answer(text, uuid) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_ai_answer(text, uuid) TO anon, service_role;
+
+-- An alert triaged, p: { ok: true, triage } or { ok: false, error } (it could
+-- not be: said on the alert, and counted in the month, for people to work).
+-- The triage, held to its shape here whatever the hub said: verdict (real,
+-- benign or false_positive), confidence 0 to 100, severity, what happened,
+-- reasoning; for a real one, the incident it joins (one of the client's open
+-- ones, by its number) or opens (its title and summary), whether the client is
+-- told and what, and a response where the firm's people approve them and it
+-- suggests them. Benign or a false positive: the alert closed with its reason.
+-- Real: in its incident, the incident raised to the client where they are to
+-- be told (emailed as one raised by a person is, _soc_mail_tell), or a note
+-- for them where it was raised already; a response proposed for a Senior SOC
+-- Analyst or an administrator to approve. { success, closed, incident, raised,
+-- proposed } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_triaged(p_token text, p_alert uuid, p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $hsoctd$
+DECLARE a public.soc_alerts; t jsonb; ch jsonb := public._soc_choices(); w jsonb; v_verdict text; v_conf integer; v_sev text; v_what text; v_why text;
+        v_inc uuid; i public.soc_incidents; v_n bigint; v_title text; v_msg text; v_raised boolean := false; v_proposed boolean := false;
+        v_act text; v_prov text; v_target text; v_key text; v_keep jsonb; v_err text;
+        v_ai constant text := 'Your AI SOC';
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('error', 'The AI SOC is not switched on for this firm.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR jsonb_typeof(p -> 'ok') IS DISTINCT FROM 'boolean' THEN RETURN jsonb_build_object('error', 'Say how it went.'); END IF;
+  SELECT * INTO a FROM public.soc_alerts WHERE id = p_alert FOR UPDATE;
+  IF NOT FOUND OR a.status <> 'new' OR a.ai_triaged_at IS NOT NULL OR a.ai_triage IS NOT NULL THEN RETURN jsonb_build_object('error', 'That alert is not waiting to be triaged.'); END IF;
+  IF NOT (p ->> 'ok')::boolean THEN
+    v_err := left(COALESCE(NULLIF(btrim(COALESCE(p ->> 'error', '')), ''), 'it could not be triaged'), 600);
+    UPDATE public.soc_alerts SET ai_triage = jsonb_build_object('failed', v_err), ai_triaged_at = now(), updated_at = now() WHERE id = a.id;
+    PERFORM public._soc_note(NULL, a.id, 'ai', 'The AI SOC could not triage this: ' || v_err, false, v_ai);
+    RETURN jsonb_build_object('success', true, 'failed', true);
+  END IF;
+  t := p -> 'triage';
+  IF jsonb_typeof(t) <> 'object' THEN RETURN jsonb_build_object('error', 'No triage was given.'); END IF;
+  v_verdict := t ->> 'verdict';
+  IF v_verdict IS NULL OR v_verdict NOT IN ('real', 'benign', 'false_positive') THEN RETURN jsonb_build_object('error', 'A triage says real, benign or false_positive.'); END IF;
+  v_conf := CASE WHEN jsonb_typeof(t -> 'confidence') = 'number' THEN LEAST(100, GREATEST(0, round((t ->> 'confidence')::numeric)))::integer END;
+  IF v_conf IS NULL THEN RETURN jsonb_build_object('error', 'A triage says how sure it is, 0 to 100.'); END IF;
+  v_sev := CASE WHEN public._soc_rank(COALESCE(t ->> 'severity', '')) >= 0 THEN t ->> 'severity' ELSE a.severity END;
+  v_what := left(btrim(COALESCE(t ->> 'what_happened', '')), 4000);
+  v_why := left(btrim(COALESCE(t ->> 'reasoning', '')), 4000);
+  IF v_what = '' OR v_why = '' THEN RETURN jsonb_build_object('error', 'A triage says what happened and why it thinks so.'); END IF;
+  v_keep := jsonb_build_object('verdict', v_verdict, 'confidence', v_conf, 'severity', v_sev, 'what_happened', v_what, 'reasoning', v_why);
+  IF v_verdict <> 'real' THEN
+    UPDATE public.soc_alerts SET ai_triage = v_keep, ai_triaged_at = now(), status = 'closed', close_reason = v_verdict,
+           closed_by = NULL, closed_at = now(), updated_at = now() WHERE id = a.id;
+    PERFORM public._soc_note(NULL, a.id, 'ai', 'Closed by the AI SOC as ' || CASE v_verdict WHEN 'benign' THEN 'benign' ELSE 'a false positive' END
+      || ' (' || v_conf || '% sure): ' || v_why, false, v_ai);
+    RETURN jsonb_build_object('success', true, 'closed', true);
+  END IF;
+  -- Real: the incident it joins, by its number, one of the client's open ones; or a new one.
+  IF jsonb_typeof(t -> 'incident') = 'object' AND COALESCE(t #>> '{incident,join}', '') <> '' THEN
+    SELECT * INTO i FROM public.soc_incidents WHERE ref = t #>> '{incident,join}' AND client_id = a.client_id AND status IN ('open', 'investigating', 'contained') FOR UPDATE;
+    IF FOUND THEN
+      v_inc := i.id;
+      IF public._soc_rank(v_sev) > public._soc_rank(i.severity) THEN
+        UPDATE public.soc_incidents SET severity = v_sev, updated_at = now() WHERE id = i.id;
+        PERFORM public._soc_note(i.id, NULL, 'change', 'Severity ' || i.severity || ' to ' || v_sev || ', by the AI SOC for: ' || a.title, false, v_ai);
+      END IF;
+    END IF;
+  END IF;
+  IF v_inc IS NULL THEN
+    v_title := left(btrim(COALESCE(NULLIF(btrim(COALESCE(t #>> '{incident,open,title}', '')), ''), a.title)), 300);
+    UPDATE public.soc_settings SET next_incident = next_incident + 1 WHERE id = 1 RETURNING next_incident - 1 INTO v_n;
+    INSERT INTO public.soc_incidents (client_id, ref, title, severity, status, summary)
+    VALUES (a.client_id, 'INC-' || lpad(v_n::text, 4, '0'), v_title, v_sev, 'open', left(COALESCE(t #>> '{incident,open,summary}', v_what), 20000))
+    RETURNING * INTO i;
+    v_inc := i.id;
+    PERFORM public._soc_note(v_inc, NULL, 'change', 'Opened by the AI SOC: ' || v_title, false, v_ai);
+  END IF;
+  v_keep := v_keep || jsonb_build_object('incident', i.ref);
+  UPDATE public.soc_alerts SET ai_triage = v_keep, ai_triaged_at = now(), status = 'in_incident', incident_id = v_inc, updated_at = now() WHERE id = a.id;
+  PERFORM public._soc_note(v_inc, NULL, 'ai', a.title || ': ' || v_what || ' ' || v_why || ' (' || v_conf || '% sure)', false, v_ai);
+  UPDATE public.soc_incidents SET updated_at = now() WHERE id = v_inc;
+  -- The client told, where they are to be: raised (and emailed, from the
+  -- severity the firm chose), or a note for them where it was raised already.
+  v_msg := left(btrim(COALESCE(t ->> 'client_message', '')), 10000);
+  IF COALESCE((t ->> 'tell_client')::boolean, false) AND v_msg <> '' THEN
+    IF i.raised_at IS NULL THEN
+      UPDATE public.soc_incidents SET raised_at = now(), raised_by = NULL, client_message = v_msg, updated_at = now() WHERE id = v_inc AND raised_at IS NULL;
+      PERFORM public._soc_note(v_inc, NULL, 'raised', v_msg, true, v_ai);
+      BEGIN
+        PERFORM public._soc_mail_tell(v_inc, false, v_ai);
+      EXCEPTION WHEN OTHERS THEN
+        PERFORM public._soc_note(v_inc, NULL, 'change', left('Not emailed: ' || SQLERRM, 500), false, v_ai);
+      END;
+    ELSE
+      PERFORM public._soc_note(v_inc, NULL, 'client', v_msg, true, v_ai);
+    END IF;
+    v_raised := true;
+  END IF;
+  -- A response, for a person to approve: only where the firm's people approve
+  -- them and the AI SOC suggests them, through a provider the client is
+  -- connected to that carries it out, on something named.
+  IF ch #>> '{respond,mode}' = 'approve' AND COALESCE((ch #>> '{triage,suggest}')::boolean, true) AND jsonb_typeof(t -> 'response') = 'object' THEN
+    v_act := t #>> '{response,action}'; v_prov := t #>> '{response,provider}'; v_target := left(btrim(COALESCE(t #>> '{response,target}', '')), 400);
+    v_key := CASE WHEN v_act IN ('isolate_host', 'release_host') THEN 'host' ELSE 'account' END;
+    IF v_act IS NOT NULL AND v_prov IS NOT NULL AND v_target <> '' AND v_prov = ANY (public._soc_conn_providers())
+       AND v_act = ANY (public._soc_action_caps(v_prov))
+       AND EXISTS (SELECT 1 FROM public.soc_connections c WHERE c.client_id = a.client_id AND c.provider = v_prov AND c.state IN ('approved', 'connected', 'failing'))
+       AND NOT EXISTS (SELECT 1 FROM public.soc_actions x WHERE x.incident_id = v_inc AND x.action = v_act AND x.target ->> v_key = v_target AND x.status IN ('proposed', 'approved', 'running')) THEN
+      INSERT INTO public.soc_actions (incident_id, client_id, provider, action, target, reason)
+      VALUES (v_inc, a.client_id, v_prov, v_act, jsonb_build_object(v_key, v_target),
+              left('Proposed by the AI SOC: ' || COALESCE(NULLIF(btrim(COALESCE(t #>> '{response,reason}', '')), ''), v_what), 4000));
+      PERFORM public._soc_note(v_inc, NULL, 'action', 'Proposed by the AI SOC: ' || replace(v_act, '_', ' ') || ' (' || v_target || ') through '
+        || public._soc_provider_word(v_prov) || ', for a Senior SOC Analyst or an administrator to approve', false, v_ai);
+      v_proposed := true;
+    END IF;
+  END IF;
+  RETURN jsonb_build_object('success', true, 'incident', i.ref, 'raised', v_raised, 'proposed', v_proposed);
+END $hsoctd$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_triaged(text, uuid, jsonb) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_triaged(text, uuid, jsonb) TO anon, service_role;
+
+-- A person asking the AI SOC to triage an alert again (one it could not, or
+-- one of its own they want looked at afresh): open again and never triaged,
+-- counted again in the month. { success } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_soc_ai_again(p_alert uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socaiagain$
+DECLARE v_no jsonb := public._soc_refusal(false); a public.soc_alerts;
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('error', 'The AI SOC is not switched on for this firm.'); END IF;
+  SELECT * INTO a FROM public.soc_alerts WHERE id = p_alert FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That alert was not found.'); END IF;
+  IF a.status = 'in_incident' THEN RETURN jsonb_build_object('error', 'That alert is in an incident already: work it there.'); END IF;
+  UPDATE public.soc_alerts SET ai_triage = NULL, ai_triaged_at = NULL, status = 'new', close_reason = NULL, closed_by = NULL, closed_at = NULL, updated_at = now() WHERE id = a.id;
+  DELETE FROM public.soc_ai_asks WHERE alert_id = a.id;
+  PERFORM public._soc_note(NULL, a.id, 'change', 'Asked of the AI SOC again');
+  RETURN jsonb_build_object('success', true);
+END $socaiagain$;
+REVOKE ALL ON FUNCTION public.rpc_soc_ai_again(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_ai_again(uuid) TO authenticated;
+
+-- The AI SOC's month, for the portal: on, its limit and what is used.
+CREATE OR REPLACE FUNCTION public.rpc_soc_ai_month() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socaimonth$
+DECLARE v_no jsonb := public._soc_refusal(false); ch jsonb := public._soc_choices();
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  RETURN jsonb_build_object('on', public._ai_soc_on(), 'limit', COALESCE((ch #>> '{triage,limit}')::integer, 1000), 'used', public._soc_ai_used(),
+    'defaults', jsonb_build_object('triage', public._soc_ai_default('triage'), 'incident', public._soc_ai_default('incident'), 'tell', public._soc_ai_default('tell'),
+                                   'report', public._soc_ai_default('report')));
+END $socaimonth$;
+REVOKE ALL ON FUNCTION public.rpc_soc_ai_month() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_ai_month() TO authenticated;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2293 (#877, the SOC's part 6): A CLIENT'S MONTHLY REPORT, AND THEIR VIEW
+-- COMPLETE. [stated] Arian, 13 December 2026, what a client's monthly report
+-- is: "Both": a page in their portal (Security Monitoring) and the Word report
+-- to download from it. 6 December, what the client sees: "Incidents and a
+-- monthly report (Recommended)": the incidents raised to them, with what to
+-- do and what was done; their sources' health; a report each month. The
+-- defaults (phase 1): drafted on the 1st for the month before, sent by a
+-- person (Settings, SOC). From here the month is counted by this database,
+-- the whole of it (no longer from what a browser had read); each client
+-- watched in it has its draft on the day, its words written by the AI SOC
+-- where it is on (its fourth prompt, the firm's to change); and a report sent
+-- is emailed to the people the client names.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- The AI SOC's asks of the firm's AI for a report's words, beside its alerts'.
+DO $pg2293a$BEGIN IF NOT public._pg_has_cols('public.soc_ai_asks', ARRAY['report_id']) THEN EXECUTE $pg2293b$ALTER TABLE public.soc_ai_asks
+  ADD COLUMN IF NOT EXISTS report_id uuid REFERENCES public.soc_reports(id) ON DELETE CASCADE;$pg2293b$; END IF; END$pg2293a$;
+DO $pg2293c$BEGIN IF public._pg_not_null('public.soc_ai_asks', 'alert_id') THEN EXECUTE $pg2293d$ALTER TABLE public.soc_ai_asks ALTER COLUMN alert_id DROP NOT NULL;$pg2293d$; END IF; END$pg2293c$;
+SELECT public._pg_constraint('public.soc_ai_asks', 'soc_ai_asks_one', $pg2293e$ALTER TABLE public.soc_ai_asks ADD CONSTRAINT soc_ai_asks_one CHECK ((alert_id IS NULL) <> (report_id IS NULL))$pg2293e$);
+SELECT public._pg_index($pg2293f$CREATE INDEX IF NOT EXISTS soc_ai_asks_report ON public.soc_ai_asks (report_id) WHERE report_id IS NOT NULL;$pg2293f$);
+
+-- A client's month, as this database counts it (UTC): how long they were
+-- watched in it; the alerts, by severity, those closed as benign or false,
+-- those the AI SOC triaged (the firm's alone); the incidents with anything in
+-- the month (opened, raised or resolved), whether each was raised to them; the
+-- responses carried out, each kind's count and each one; the detections seen
+-- most; the typical minutes from an incident's opening to its being raised to
+-- them, and hours from its opening to its resolution, of those raised; their
+-- sources as they are.
+CREATE OR REPLACE FUNCTION public._soc_report_figures(p_client uuid, p_period date) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socrepfig$
+DECLARE v_from timestamptz := (date_trunc('month', p_period)::date)::timestamp AT TIME ZONE 'UTC';
+        v_to timestamptz := ((date_trunc('month', p_period)::date + interval '1 month')::timestamp) AT TIME ZONE 'UTC';
+        v_sev constant text[] := ARRAY['informational', 'low', 'medium', 'high', 'critical'];
+        m public.soc_clients;
+BEGIN
+  SELECT * INTO m FROM public.soc_clients WHERE client_id = p_client;
+  RETURN jsonb_build_object('v', 2, 'from', v_from, 'to', v_to,
+    'watched', jsonb_build_object('from', GREATEST(v_from, COALESCE(m.started_at, v_from)), 'to', LEAST(v_to, COALESCE(m.ended_at, v_to))),
+    'alerts', (SELECT count(*) FROM public.soc_alerts a WHERE a.client_id = p_client AND a.received_at >= v_from AND a.received_at < v_to),
+    'by_severity', (SELECT jsonb_object_agg(s.s, COALESCE(c.n, 0)) FROM unnest(v_sev) AS s(s)
+                      LEFT JOIN (SELECT a.severity, count(*) AS n FROM public.soc_alerts a
+                                  WHERE a.client_id = p_client AND a.received_at >= v_from AND a.received_at < v_to GROUP BY a.severity) c ON c.severity = s.s),
+    'false_positives', (SELECT count(*) FROM public.soc_alerts a WHERE a.client_id = p_client AND a.received_at >= v_from AND a.received_at < v_to
+                          AND a.close_reason IN ('benign', 'false_positive')),
+    'ai_triaged', (SELECT count(*) FROM public.soc_alerts a WHERE a.client_id = p_client AND a.received_at >= v_from AND a.received_at < v_to
+                     AND a.ai_triaged_at IS NOT NULL),
+    'top', COALESCE((SELECT jsonb_agg(jsonb_build_object('title', t.title, 'n', t.n, 'severity', t.sev) ORDER BY t.n DESC, t.title)
+                       FROM (SELECT a.title, count(*) AS n, (array_agg(a.severity ORDER BY public._soc_rank(a.severity) DESC))[1] AS sev
+                               FROM public.soc_alerts a WHERE a.client_id = p_client AND a.received_at >= v_from AND a.received_at < v_to
+                              GROUP BY a.title ORDER BY count(*) DESC, a.title LIMIT 5) t), '[]'::jsonb),
+    'incidents', COALESCE((SELECT jsonb_agg(jsonb_build_object('ref', i.ref, 'title', i.title, 'severity', i.severity, 'status', i.status,
+                             'raised', i.raised_at IS NOT NULL, 'opened_at', i.created_at, 'raised_at', i.raised_at, 'resolved_at', i.resolved_at)
+                             ORDER BY i.created_at, i.ref)
+                             FROM public.soc_incidents i WHERE i.client_id = p_client
+                              AND ((i.created_at >= v_from AND i.created_at < v_to) OR (i.raised_at >= v_from AND i.raised_at < v_to)
+                                   OR (i.resolved_at >= v_from AND i.resolved_at < v_to))), '[]'::jsonb),
+    'responses', (SELECT count(*) FROM public.soc_actions a WHERE a.client_id = p_client AND a.status = 'done' AND a.finished_at >= v_from AND a.finished_at < v_to),
+    'done', COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('action', a.action, 'target', a.target, 'at', a.finished_at,
+                        'incident', CASE WHEN i.raised_at IS NOT NULL THEN i.ref END)) ORDER BY a.finished_at, a.id)
+                        FROM (SELECT * FROM public.soc_actions x WHERE x.client_id = p_client AND x.status = 'done' AND x.finished_at >= v_from AND x.finished_at < v_to
+                               ORDER BY x.finished_at, x.id LIMIT 100) a LEFT JOIN public.soc_incidents i ON i.id = a.incident_id), '[]'::jsonb),
+    'tell_minutes', (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM i.raised_at - i.created_at)) / 60)::numeric)
+                       FROM public.soc_incidents i WHERE i.client_id = p_client AND i.raised_at >= v_from AND i.raised_at < v_to AND i.raised_at >= i.created_at),
+    'resolve_hours', (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM i.resolved_at - i.created_at)) / 3600)::numeric, 1)
+                        FROM public.soc_incidents i WHERE i.client_id = p_client AND i.raised_at IS NOT NULL
+                         AND i.resolved_at >= v_from AND i.resolved_at < v_to AND i.resolved_at >= i.created_at),
+    'sources', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'name', s.name, 'status', s.status, 'last_event_at', s.last_event_at)
+                           ORDER BY s.kind, lower(s.name))
+                           FROM public.soc_sources s WHERE s.client_id = p_client AND s.removed_at IS NULL), '[]'::jsonb));
+END $socrepfig$;
+REVOKE ALL ON FUNCTION public._soc_report_figures(uuid, date) FROM PUBLIC, anon, authenticated;
+
+-- A report as its client is given it: its words, and its figures without what
+-- the firm keeps to itself (an incident never raised to them, and what its AI
+-- did), the incidents counted again from those raised.
+CREATE OR REPLACE FUNCTION public._soc_report_client(p jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socrepcli$
+  SELECT jsonb_build_object('summary', COALESCE(p ->> 'summary', ''),
+    'figures', CASE WHEN jsonb_typeof(p -> 'figures') = 'object' THEN
+      ((p -> 'figures') - ARRAY['ai_triaged', 'incidents'])
+      || jsonb_build_object('incidents', COALESCE((
+           SELECT jsonb_agg(i - 'raised') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p #> '{figures,incidents}') = 'array'
+                                                                    THEN p #> '{figures,incidents}' ELSE '[]'::jsonb END) AS i
+            WHERE jsonb_typeof(i) = 'object' AND COALESCE(i ->> 'raised', '') = 'true'), '[]'::jsonb)) END)
+$socrepcli$;
+REVOKE ALL ON FUNCTION public._soc_report_client(jsonb) FROM PUBLIC, anon, authenticated;
+
+-- A report sent, emailed to the people the client names (Who is told of an
+-- incident, in Monitoring), in the email kit's words (soc_report: the defaults
+-- below are the kit's, word for word, held so by check_soc_report_kit_2293),
+-- or the firm's own (Settings, Email Templates). It says the month alone, so
+-- it is written whole wherever it is sent (_scan_mail_one). { to, at }, or
+-- { none } with why nobody was emailed.
+CREATE OR REPLACE FUNCTION public._soc_report_mail(p_report uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $socrepmail$
+DECLARE r public.soc_reports; v_contacts jsonb; v_tpls jsonb; v_vars jsonb; v_def text; v_def_subject text; v_body text; v_subject text;
+        v_to text; v_name text; v_sent text[] := ARRAY[]::text[];
+BEGIN
+  SELECT * INTO r FROM public.soc_reports WHERE id = p_report;
+  IF NOT FOUND OR r.status <> 'sent' THEN RETURN NULL; END IF;
+  SELECT contacts INTO v_contacts FROM public.soc_clients WHERE client_id = r.client_id;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(v_contacts, '[]'::jsonb)) x WHERE public._mail_addr_ok(btrim(COALESCE(x ->> 'email', '')))) THEN
+    RETURN jsonb_build_object('none', 'nobody', 'at', now());
+  END IF;
+  IF NOT COALESCE((public._mail_conn() ->> 'enabled')::boolean, true) THEN RETURN jsonb_build_object('none', 'off', 'at', now()); END IF;
+  v_def := '<h1>Your security report is ready</h1>' || chr(10)
+    || '<p>Our report on monitoring your systems in <strong>{{month}}</strong> is in your portal, under Security Monitoring.</p>' || chr(10)
+    || '<p>It sets out what we watched, what we found and what we did, with a copy to download.</p>' || chr(10)
+    || '<a class="button" href="{{action_url}}">Read the report</a>';
+  v_def_subject := 'Your security report for {{month}}';
+  SELECT email_templates INTO v_tpls FROM public.settings ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
+  v_tpls := CASE WHEN jsonb_typeof(v_tpls) = 'object' THEN v_tpls ELSE '{}'::jsonb END;
+  v_vars := jsonb_build_object('month', to_char(r.period, 'FMMonth YYYY'));
+  v_body := public._email_fill(COALESCE(NULLIF(btrim(COALESCE(v_tpls ->> 'soc_report', '')), ''), v_def), v_vars, true);
+  v_subject := public._email_fill(COALESCE(NULLIF(btrim(COALESCE(v_tpls -> 'subjects' ->> 'soc_report', '')), ''), v_def_subject), v_vars, false);
+  FOR v_to, v_name IN
+    SELECT d.e, d.n FROM (
+      SELECT DISTINCT ON (lower(btrim(x ->> 'email'))) btrim(x ->> 'email') AS e, NULLIF(btrim(COALESCE(x ->> 'name', '')), '') AS n, t.o
+        FROM jsonb_array_elements(v_contacts) WITH ORDINALITY AS t(x, o)
+       WHERE public._mail_addr_ok(btrim(COALESCE(x ->> 'email', '')))
+       ORDER BY lower(btrim(x ->> 'email')), t.o) d
+     ORDER BY d.o
+  LOOP
+    IF public._scan_mail_one(v_to, v_subject, v_body, 'soc_report', r.id, 'soc_report', jsonb_build_object('vars', v_vars)) THEN
+      v_sent := v_sent || COALESCE(v_name || ' (' || v_to || ')', v_to);
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('to', to_jsonb(v_sent), 'at', now());
+END $socrepmail$;
+REVOKE ALL ON FUNCTION public._soc_report_mail(uuid) FROM PUBLIC, anon, authenticated;
+
+-- A report sent: its figures counted a last time, then it is the client's and
+-- not changed; emailed to them (whom, or why nobody, kept with it). By a
+-- person (p_by), or by nobody where the firm sends them as they are drafted.
+CREATE OR REPLACE FUNCTION public._soc_report_send(p_report uuid, p_by uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socrepsend$
+DECLARE r public.soc_reports; v_mail jsonb;
+BEGIN
+  SELECT * INTO r FROM public.soc_reports WHERE id = p_report FOR UPDATE;
+  IF NOT FOUND OR r.status = 'sent' THEN RETURN NULL; END IF;
+  UPDATE public.soc_reports
+     SET status = 'sent', sent_at = now(), sent_by = p_by, updated_at = now(), updated_by = COALESCE(p_by, updated_by),
+         content = (content - ARRAY['auto_send', 'ai_since']) || jsonb_build_object('figures', public._soc_report_figures(r.client_id, r.period))
+                   || CASE WHEN content ->> 'ai' = 'waiting' THEN jsonb_build_object('ai', 'stopped') ELSE '{}'::jsonb END
+   WHERE id = p_report;
+  BEGIN
+    v_mail := public._soc_report_mail(p_report);
+  EXCEPTION WHEN OTHERS THEN v_mail := jsonb_build_object('none', 'error', 'why', left(SQLERRM, 300), 'at', now());
+  END;
+  IF v_mail IS NOT NULL THEN
+    UPDATE public.soc_reports SET content = content || jsonb_build_object('emailed', v_mail) WHERE id = p_report;
+  END IF;
+  RETURN COALESCE(v_mail, '{}'::jsonb);
+END $socrepsend$;
+REVOKE ALL ON FUNCTION public._soc_report_send(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- The month before's reports, from the day the firm drafts them (Settings,
+-- SOC): one for each client watched in it that has none, its words waiting
+-- for the AI SOC where it is on. Where the firm sends them as they are
+-- drafted, sent at once, or (the AI SOC writing them) once it has, or a day
+-- on without. Asked each time the hub asks for its work. How many it drafted
+-- or sent.
+CREATE OR REPLACE FUNCTION public._soc_reports_due() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socrepdue$
+DECLARE ch jsonb; v_day integer; v_now timestamp := now() AT TIME ZONE 'UTC'; v_period date; v_from timestamptz; v_to timestamptz;
+        v_auto boolean; v_ai boolean; v_client uuid; v_id uuid; v_n integer := 0;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN 0; END IF;
+  ch := public._soc_choices();
+  v_day := LEAST(28, GREATEST(1, COALESCE((ch #>> '{reports,day}')::integer, 1)));
+  v_auto := COALESCE(ch #>> '{reports,send}', 'review') = 'auto';
+  v_ai := public._ai_soc_on();
+  IF extract(day FROM v_now) >= v_day THEN
+    v_period := (date_trunc('month', v_now) - interval '1 month')::date;
+    v_from := v_period::timestamp AT TIME ZONE 'UTC';
+    v_to := (v_period + interval '1 month')::timestamp AT TIME ZONE 'UTC';
+    FOR v_client IN
+      SELECT c.client_id FROM public.soc_clients c
+       WHERE c.started_at < v_to AND (c.ended_at IS NULL OR c.ended_at >= v_from)
+         AND NOT EXISTS (SELECT 1 FROM public.soc_reports r WHERE r.client_id = c.client_id AND r.period = v_period)
+       ORDER BY c.created_at, c.id LIMIT 50
+    LOOP
+      INSERT INTO public.soc_reports (client_id, period, status, content)
+      VALUES (v_client, v_period, 'draft', jsonb_strip_nulls(jsonb_build_object(
+                'figures', public._soc_report_figures(v_client, v_period), 'summary', '', 'drafted', 'auto',
+                'ai', CASE WHEN v_ai THEN 'waiting' END, 'ai_since', CASE WHEN v_ai THEN now() END,
+                'auto_send', CASE WHEN v_auto THEN true END)))
+      ON CONFLICT (client_id, period) DO NOTHING
+      RETURNING id INTO v_id;
+      IF v_id IS NOT NULL THEN
+        v_n := v_n + 1;
+        IF v_auto AND NOT v_ai THEN PERFORM public._soc_report_send(v_id, NULL); END IF;
+      END IF;
+    END LOOP;
+  END IF;
+  IF v_auto THEN
+    FOR v_id IN
+      SELECT r.id FROM public.soc_reports r
+       WHERE r.status <> 'sent' AND r.content ->> 'auto_send' = 'true'
+         AND (COALESCE(r.content ->> 'ai', '') <> 'waiting' OR r.created_at < now() - interval '1 day' OR NOT v_ai)
+       ORDER BY r.created_at, r.id LIMIT 50
+    LOOP
+      PERFORM public._soc_report_send(v_id, NULL);
+      v_n := v_n + 1;
+    END LOOP;
+  END IF;
+  RETURN v_n;
+END $socrepdue$;
+REVOKE ALL ON FUNCTION public._soc_reports_due() FROM PUBLIC, anon, authenticated;
+
+-- One report whose words the AI SOC writes: the client's month as they will
+-- read it, what they were told of each incident raised to them and what was
+-- done, the words of the report before it, the firm's prompt (else Pental's),
+-- and the firm's AI. { idle } where it is not one waiting now.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_report_get(p_token text, p_report uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hsocrg$
+DECLARE w jsonb; r public.soc_reports; ch jsonb := public._soc_choices(); p jsonb; v_c jsonb;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  w := public._soc_ai_work();
+  IF NOT COALESCE((w ->> 'on')::boolean, false) OR NOT (COALESCE(w -> 'reports', '[]'::jsonb) ? p_report::text) THEN RETURN jsonb_build_object('idle', true); END IF;
+  SELECT * INTO r FROM public.soc_reports WHERE id = p_report;
+  v_c := public._soc_report_client(r.content);
+  p := CASE WHEN jsonb_typeof(ch #> '{triage,prompts}') = 'object' THEN ch #> '{triage,prompts}' ELSE '{}'::jsonb END;
+  RETURN jsonb_build_object('success', true,
+    'report', jsonb_build_object('id', r.id, 'month', to_char(r.period, 'FMMonth YYYY'), 'figures', v_c -> 'figures'),
+    'client', (SELECT c.name FROM public.clients c WHERE c.id = r.client_id),
+    'told', COALESCE((SELECT jsonb_agg(jsonb_build_object('ref', i.ref, 'title', i.title, 'severity', i.severity, 'status', i.status,
+        'raised_at', i.raised_at, 'resolved_at', i.resolved_at,
+        'told', COALESCE((SELECT jsonb_agg(left(n.body, 2000) ORDER BY n.at) FROM public.soc_notes n WHERE n.incident_id = i.id AND n.client_visible), '[]'::jsonb),
+        'done', COALESCE((SELECT jsonb_agg(jsonb_build_object('action', a.action, 'target', a.target, 'at', a.finished_at) ORDER BY a.finished_at)
+                            FROM public.soc_actions a WHERE a.incident_id = i.id AND a.status = 'done'), '[]'::jsonb)) ORDER BY i.raised_at)
+      FROM public.soc_incidents i WHERE i.client_id = r.client_id AND i.raised_at IS NOT NULL
+       AND i.ref IN (SELECT x ->> 'ref' FROM jsonb_array_elements(COALESCE(v_c #> '{figures,incidents}', '[]'::jsonb)) x)), '[]'::jsonb),
+    'before', (SELECT left(b.content ->> 'summary', 4000) FROM public.soc_reports b
+                WHERE b.client_id = r.client_id AND b.period < r.period AND b.status = 'sent' ORDER BY b.period DESC LIMIT 1),
+    'prompt', COALESCE(NULLIF(btrim(COALESCE(p ->> 'report', '')), ''), public._soc_ai_default('report')),
+    'ai', public._soc_ai_kit());
+END $hsocrg$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_report_get(text, uuid) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_report_get(text, uuid) TO anon, service_role;
+
+-- One request of the firm's AI for a report's words: the AI SOC's use, no
+-- person's allowance, three since its words were last asked for.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_report_ask(p_token text, p_report uuid, p_body jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $hsocra$
+DECLARE w jsonb; v_res jsonb; v_since timestamptz;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('ok', false, 'code', 'token'); END IF;
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('ok', false, 'code', 'off'); END IF;
+  SELECT CASE WHEN (content ->> 'ai_since') ~ '^\d{4}-' THEN (content ->> 'ai_since')::timestamptz END INTO v_since
+    FROM public.soc_reports WHERE id = p_report FOR UPDATE;
+  w := public._soc_ai_work();
+  IF NOT (COALESCE(w -> 'reports', '[]'::jsonb) ? p_report::text) THEN RETURN jsonb_build_object('ok', false, 'code', 'not_now'); END IF;
+  IF (SELECT count(*) FROM public.soc_ai_asks WHERE report_id = p_report AND created_at >= COALESCE(v_since, '-infinity'::timestamptz)) >= 3 THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'report_limit');
+  END IF;
+  v_res := public._ai_submit_core('chat', p_body, NULL, NULL, NULL, 'soc');
+  IF COALESCE((v_res ->> 'ok')::boolean, false) THEN
+    INSERT INTO public.soc_ai_asks (id, report_id) VALUES ((v_res ->> 'id')::uuid, p_report);
+  END IF;
+  RETURN v_res;
+END $hsocra$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_report_ask(text, uuid, jsonb) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_report_ask(text, uuid, jsonb) TO anon, service_role;
+
+-- A report's words from the AI SOC, p: { ok: true, words } (they are its
+-- words now, for a person to read before it is sent, or sent as they come
+-- where the firm sends reports as they are drafted), or { ok: false, error }
+-- (said with it: a person writes them, or asks again). Only while it waits
+-- for them: a person who writes them first has them. { success } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_report_words(p_token text, p_report uuid, p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hsocrw$
+DECLARE r public.soc_reports; v_words text;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  SELECT * INTO r FROM public.soc_reports WHERE id = p_report FOR UPDATE;
+  IF NOT FOUND OR r.status = 'sent' OR COALESCE(r.content ->> 'ai', '') <> 'waiting' THEN
+    RETURN jsonb_build_object('error', 'That report is not waiting for its words.');
+  END IF;
+  IF COALESCE(jsonb_typeof(p), '') <> 'object' OR COALESCE(jsonb_typeof(p -> 'ok'), '') <> 'boolean' THEN RETURN jsonb_build_object('error', 'Say whether its words were written.'); END IF;
+  IF (p ->> 'ok')::boolean THEN
+    v_words := btrim(regexp_replace(COALESCE(CASE WHEN jsonb_typeof(p -> 'words') = 'string' THEN p ->> 'words' END, ''), E'\r\n?', E'\n', 'g'));
+    IF v_words = '' OR char_length(v_words) > 20000 THEN RETURN jsonb_build_object('error', 'A report''s words are 1 to 20,000 characters.'); END IF;
+    UPDATE public.soc_reports SET content = (content - ARRAY['ai_why']) || jsonb_build_object('summary', v_words, 'ai', 'done', 'ai_at', now()), updated_at = now()
+     WHERE id = p_report;
+  ELSE
+    UPDATE public.soc_reports SET content = content || jsonb_build_object('ai', 'failed', 'ai_at', now(),
+             'ai_why', left(COALESCE(NULLIF(btrim(COALESCE(p ->> 'error', '')), ''), 'It could not write them.'), 600)), updated_at = now()
+     WHERE id = p_report;
+  END IF;
+  RETURN jsonb_build_object('success', true);
+END $hsocrw$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_report_words(text, uuid, jsonb) FROM PUBLIC, authenticated;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_report_words(text, uuid, jsonb) TO anon, service_role;
+
+-- A person asks the AI SOC to write a draft's words (again): they replace
+-- what is there when they come. Not one sent. { success } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_soc_report_ai(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socrepai$
+DECLARE v_no jsonb := public._soc_refusal(false); r public.soc_reports;
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF NOT public._ai_soc_on() THEN RETURN jsonb_build_object('error', 'The AI SOC is not switched on (Settings, Feature Modules).'); END IF;
+  SELECT * INTO r FROM public.soc_reports WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That report was not found.'); END IF;
+  IF r.status = 'sent' THEN RETURN jsonb_build_object('error', 'That report has been sent: it is the client''s now, and is not changed.'); END IF;
+  UPDATE public.soc_reports SET content = (content - ARRAY['ai_why', 'ai_at']) || jsonb_build_object('ai', 'waiting', 'ai_since', now()),
+         updated_by = public.current_profile_id(), updated_at = now()
+   WHERE id = p_id;
+  RETURN jsonb_build_object('success', true);
+END $socrepai$;
+REVOKE ALL ON FUNCTION public.rpc_soc_report_ai(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_report_ai(uuid) TO authenticated;
+
+-- The providers this database connects (2265: Microsoft; 2270: Google Workspace and AWS; 2281: CrowdStrike and
+-- SentinelOne).
+CREATE OR REPLACE FUNCTION public._soc_conn_providers() RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socconnp$
+  SELECT ARRAY['microsoft', 'google', 'aws', 'crowdstrike', 'sentinelone']
+$socconnp$;
+-- 2281: the providers connected by the client's own keys alone (an EDR: no app of the firm's to approve).
+CREATE OR REPLACE FUNCTION public._soc_conn_keys_only(p_provider text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socconnko$
+  SELECT COALESCE(p_provider IN ('crowdstrike', 'sentinelone'), false)
+$socconnko$;
+GRANT EXECUTE ON FUNCTION public._soc_conn_keys_only(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public._soc_conn_providers() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public._soc_conn_name(p_provider text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $socconnn$
+  SELECT CASE p_provider WHEN 'microsoft' THEN 'Microsoft 365' WHEN 'google' THEN 'Google Workspace' WHEN 'aws' THEN 'AWS'
+                         WHEN 'crowdstrike' THEN 'CrowdStrike' WHEN 'sentinelone' THEN 'SentinelOne' ELSE 'It' END
+$socconnn$;
+
+-- The firm's own app's ID for a provider, where an administrator set all it needs (NULL until then): Microsoft's
+-- app's ID; 2270: the OAuth client's ID Google's sign-in is asked with (its service account's address and unique ID
+-- set too); the firm's AWS account's ID.
+CREATE OR REPLACE FUNCTION public._soc_app_id(p_provider text) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socappid$
+  SELECT CASE p_provider
+           WHEN 'google' THEN CASE WHEN NULLIF(s.apps #>> '{google,sa_email}', '') IS NOT NULL AND NULLIF(s.apps #>> '{google,sa_client_id}', '') IS NOT NULL
+                                   THEN NULLIF(s.apps #>> '{google,client_id}', '') END
+           WHEN 'aws' THEN NULLIF(s.apps #>> '{aws,account_id}', '')
+           ELSE NULLIF(s.apps #>> ARRAY[p_provider, 'client_id'], '') END
+    FROM public.soc_settings s WHERE s.id = 1
+$socappid$;
+REVOKE ALL ON FUNCTION public._soc_app_id(text) FROM PUBLIC, anon, authenticated;
+-- 2270: what a client's administrator is shown of it, once it is all set: Microsoft's app's ID (for Azure's roles);
+-- the service account's unique ID, which their super administrator adds for domain-wide delegation; the firm's AWS
+-- account, which the role made from the template trusts.
+CREATE OR REPLACE FUNCTION public._soc_app_shown(p_provider text) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socappsh$
+  SELECT CASE WHEN public._soc_app_id(p_provider) IS NULL THEN NULL WHEN p_provider = 'google' THEN s.apps #>> '{google,sa_client_id}'
+              ELSE public._soc_app_id(p_provider) END
+    FROM public.soc_settings s WHERE s.id = 1
+$socappsh$;
+REVOKE ALL ON FUNCTION public._soc_app_shown(text) FROM PUBLIC, anon, authenticated;
+
+-- A client's live connection to a provider, made (waiting, by the firm's app; 2281: an EDR's by their own keys) where
+-- there is none.
+CREATE OR REPLACE FUNCTION public._soc_conn_ensure(p_client uuid, p_provider text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnens$
+DECLARE v_id uuid;
+BEGIN
+  IF p_provider IS NULL OR NOT (p_provider = ANY (public._soc_conn_providers())) THEN RETURN NULL; END IF;
+  SELECT id INTO v_id FROM public.soc_connections WHERE client_id = p_client AND provider = p_provider AND state <> 'ended';
+  IF v_id IS NOT NULL THEN RETURN v_id; END IF;
+  -- (2270: AWS's external ID, this connection's own, made with it)
+  INSERT INTO public.soc_connections (client_id, provider, way, created_by, external_id)
+  VALUES (p_client, p_provider, CASE WHEN public._soc_conn_keys_only(p_provider) THEN 'own_keys' ELSE 'firm_app' END, public.current_profile_id(),
+          CASE WHEN p_provider = 'aws' THEN 'pental-' || encode(extensions.gen_random_bytes(16), 'hex') END)
+  ON CONFLICT (client_id, provider) WHERE state <> 'ended' DO NOTHING
+  RETURNING id INTO v_id;
+  IF v_id IS NULL THEN SELECT id INTO v_id FROM public.soc_connections WHERE client_id = p_client AND provider = p_provider AND state <> 'ended'; END IF;
+  RETURN v_id;
+END $socconnens$;
+REVOKE ALL ON FUNCTION public._soc_conn_ensure(uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- ── The firm's: a connection made, its way changed, ended ─────────────────
+-- p: { client_id, provider, way } or { id, way }. A way changed begins it again (the hub lets go of what it held).
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_save(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnsave$
+DECLARE v_no jsonb := public._soc_refusal(true); x public.soc_connections; v_client uuid; v_id uuid; v_way text;
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'client_id', 'provider', 'way']) <> '{}'::jsonb
+     OR EXISTS (SELECT 1 FROM jsonb_each(p) e WHERE jsonb_typeof(e.value) <> 'string') THEN
+    RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  v_way := p ->> 'way';
+  IF v_way IS NOT NULL AND v_way NOT IN ('firm_app', 'own_keys') THEN RETURN jsonb_build_object('error', 'A client connects by your firm''s app or by their own keys.'); END IF;
+  IF p ? 'id' THEN
+    BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+    SELECT * INTO x FROM public.soc_connections WHERE id = v_id AND state <> 'ended' FOR UPDATE;
+    IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+    IF v_way IS NULL OR v_way = x.way THEN RETURN jsonb_build_object('success', true, 'id', x.id); END IF;
+    -- (2281: an EDR has no app of the firm's: its connection is by their own keys alone)
+    IF v_way = 'firm_app' AND public._soc_conn_keys_only(x.provider) THEN
+      RETURN jsonb_build_object('error', public._soc_conn_name(x.provider) || ' is connected by their own keys alone: there is no app of yours to approve.');
+    END IF;
+    -- (2270: whom Google's is acted as, and AWS's role, go with it; AWS's external ID is the connection's, and stays)
+    UPDATE public.soc_connections SET way = v_way, state = 'waiting', tenant = NULL, subject = NULL, details = '{}'::jsonb, error = NULL, via = NULL,
+           approved_by = NULL, approved_at = NULL, connected_at = NULL, checked_at = NULL, updated_at = now()
+     WHERE id = x.id;
+    DELETE FROM public.soc_conn_states WHERE connection_id = x.id;
+    UPDATE public.soc_conn_links SET used_at = now() WHERE connection_id = x.id AND used_at IS NULL;
+    RETURN jsonb_build_object('success', true, 'id', x.id);
+  END IF;
+  BEGIN v_client := (p ->> 'client_id')::uuid; EXCEPTION WHEN others THEN v_client := NULL; END;
+  IF v_client IS NULL OR NOT EXISTS (SELECT 1 FROM public.soc_clients WHERE client_id = v_client AND status <> 'ended') THEN
+    RETURN jsonb_build_object('error', 'Connect a client you monitor.');
+  END IF;
+  IF NOT (COALESCE(p ->> 'provider', '') = ANY (public._soc_conn_providers())) THEN
+    RETURN jsonb_build_object('error', 'That is not a provider Pental connects yet.');
+  END IF;
+  IF v_way = 'firm_app' AND public._soc_conn_keys_only(p ->> 'provider') THEN
+    RETURN jsonb_build_object('error', public._soc_conn_name(p ->> 'provider') || ' is connected by their own keys alone: there is no app of yours to approve.');
+  END IF;
+  v_id := public._soc_conn_ensure(v_client, p ->> 'provider');
+  IF v_way IS NOT NULL THEN RETURN public.rpc_soc_conn_save(jsonb_build_object('id', v_id, 'way', v_way)); END IF;
+  RETURN jsonb_build_object('success', true, 'id', v_id);
+END $socconnsave$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_save(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_save(jsonb) TO authenticated;
+
+-- Ended: the hub stops reading through it and lets go of what it held; its sources stay, waiting.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_end(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnend$
+DECLARE v_no jsonb := public._soc_refusal(true);
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  UPDATE public.soc_connections SET state = 'ended', ended_at = now(), updated_at = now() WHERE id = p_id AND state <> 'ended';
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+  DELETE FROM public.soc_conn_states WHERE connection_id = p_id;
+  UPDATE public.soc_conn_links SET used_at = now() WHERE connection_id = p_id AND used_at IS NULL;
+  RETURN jsonb_build_object('success', true);
+END $socconnend$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_end(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_end(uuid) TO authenticated;
+
+-- A link for the client's administrator (made in the browser and shown once; kept as its hash): seven days, once.
+-- A link made again takes the place of the one before.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_link(p_id uuid, p_token text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnlink$
+DECLARE v_no jsonb := public._soc_refusal(true); x public.soc_connections; v_until timestamptz := now() + interval '7 days';
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF COALESCE(p_token, '') !~ '^[0-9a-f]{64}$' THEN RETURN jsonb_build_object('error', 'That is not a link''s code: reload the page and make it again.'); END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = p_id AND state <> 'ended' FOR UPDATE;
+  IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+  IF x.way = 'firm_app' AND public._soc_app_id(x.provider) IS NULL THEN
+    RETURN jsonb_build_object('error', 'Set up your firm''s app for ' || public._soc_conn_name(x.provider) || ' first (Settings, SOC), or let the client give their own keys.');
+  END IF;
+  UPDATE public.soc_conn_links SET used_at = now() WHERE connection_id = x.id AND used_at IS NULL;
+  INSERT INTO public.soc_conn_links (connection_id, token_hash, made_by, expires_at)
+  VALUES (x.id, encode(extensions.digest(p_token, 'sha256'), 'hex'), public.current_profile_id(), v_until);
+  RETURN jsonb_build_object('success', true, 'expires_at', v_until);
+END $socconnlink$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_link(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_link(uuid, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public._soc_conn_link_of(p_token text) RETURNS public.soc_conn_links
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnlof$
+  SELECT l.* FROM public.soc_conn_links l JOIN public.soc_connections x ON x.id = l.connection_id AND x.state <> 'ended'
+   WHERE p_token ~ '^[0-9a-f]{64}$' AND l.token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+     AND l.used_at IS NULL AND l.expires_at > now()
+$socconnlof$;
+REVOKE ALL ON FUNCTION public._soc_conn_link_of(text) FROM PUBLIC, anon, authenticated;
+
+-- What a link's page says, to whoever has the link (it is the link that lets them): whose, which provider, which way.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_link_info(p_token text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnli$
+DECLARE l public.soc_conn_links; x public.soc_connections;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'This is no longer in use.'); END IF;
+  l := public._soc_conn_link_of(p_token);
+  IF l.id IS NULL THEN RETURN jsonb_build_object('error', 'This link has been used, or is more than seven days old: ask for another.'); END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = l.connection_id;
+  RETURN jsonb_strip_nulls(jsonb_build_object('success', true, 'id', x.id, 'provider', x.provider, 'way', x.way, 'state', x.state,
+    'ready', CASE WHEN x.way = 'firm_app' THEN public._soc_app_id(x.provider) IS NOT NULL END,
+    'app_id', CASE WHEN x.way = 'firm_app' THEN public._soc_app_shown(x.provider) END,
+    -- (2270: AWS's external ID, for the role made from the template; whom Google's is acted as, and AWS's role, once given)
+    'external_id', CASE WHEN x.way = 'firm_app' AND x.provider = 'aws' THEN x.external_id END,
+    'subject', CASE WHEN x.way = 'firm_app' THEN x.subject END,
+    'hub', CASE WHEN x.way = 'own_keys' THEN public._soc_hub_base() END,
+    'client', (SELECT c.name FROM public.clients c WHERE c.id = x.client_id),
+    'firm', (SELECT NULLIF(s.company_name, '') FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1),
+    'expires_at', l.expires_at));
+END $socconnli$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_link_info(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_link_info(text) TO anon, authenticated;
+
+-- Who may act for a connection now: a client's own person (signed in, their second factor fresh) for their client,
+-- or the firm's SOC managers; else { error }. The client's way first: the firm's people only where the client sends it.
+CREATE OR REPLACE FUNCTION public._soc_conn_actor(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnact$
+DECLARE x public.soc_connections;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'The SOC is not switched on for this firm.'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then try again.'); END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = p_id AND state <> 'ended';
+  IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+  IF public.current_user_role() = 'client' THEN
+    IF public.current_user_client_id() IS DISTINCT FROM x.client_id THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+    RETURN jsonb_build_object('via', 'portal', 'client_id', x.client_id);
+  END IF;
+  IF public.is_soc_manager() THEN RETURN jsonb_build_object('via', 'firm', 'client_id', x.client_id); END IF;
+  RETURN jsonb_build_object('error', 'Only the client, or your firm''s administrators and Senior SOC Analysts, connect it.');
+END $socconnact$;
+REVOKE ALL ON FUNCTION public._soc_conn_actor(uuid) FROM PUBLIC, anon, authenticated;
+
+-- The state the provider carries there and back: the portal's address, the database's state, the provider, "soc".
+-- Unsigned: what comes back is checked here (its state's hash, its hour), never on its way.
+CREATE OR REPLACE FUNCTION public._soc_conn_relay(p_state text, p_origin text, p_provider text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = public, pg_catalog, pg_temp AS $socconnrel$
+  SELECT 'pd2.' || public._signin_b64u(convert_to(jsonb_build_object('s', p_state, 'o', p_origin, 'p', p_provider, 'k', 'soc', 'w', 1)::text, 'UTF8'))
+$socconnrel$;
+REVOKE ALL ON FUNCTION public._soc_conn_relay(text, text, text) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public._soc_conn_state_of(p_state text) RETURNS public.soc_conn_states
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnso$
+  SELECT s.* FROM public.soc_conn_states s
+   WHERE p_state ~ '^[0-9a-f]{48}$' AND s.state_hash = encode(extensions.digest(p_state, 'sha256'), 'hex')
+     AND s.used_at IS NULL AND s.expires_at > now()
+$socconnso$;
+REVOKE ALL ON FUNCTION public._soc_conn_state_of(text) FROM PUBLIC, anon, authenticated;
+
+-- The provider's published keys, fetched where none is here from the last six hours and none is on its way (as
+-- sign-in fetched them, _sso_jwks).
+CREATE OR REPLACE FUNCTION public._soc_conn_keys(p_provider text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnky$
+BEGIN
+  IF p_provider IN ('microsoft', 'google')
+     AND NOT EXISTS (SELECT 1 FROM public._sso_jwks WHERE provider = p_provider AND fetched_at > now() - interval '6 hours')
+     AND NOT EXISTS (SELECT 1 FROM public._net_jobs WHERE kind = 'jwks' AND subject ->> 'provider' = p_provider AND state IN ('planned', 'queued', 'sending')) THEN
+    PERFORM public._net_plan('jwks', jsonb_build_object('provider', p_provider));
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  RETURN;
+END $socconnky$;
+REVOKE ALL ON FUNCTION public._soc_conn_keys(text) FROM PUBLIC, anon, authenticated;
+
+-- ── An approval begun ─────────────────────────────────────────────────────
+-- p: { id, origin } signed in (the client, or the firm), or { link, origin }. Microsoft, by the firm's app: first a
+-- sign-in (an ID token, posted back to the portal's /api/sso), so that the organisation approving is the one
+-- Microsoft names; then its administrator approves the app in that organisation alone (rpc_soc_conn_back).
+-- 2270: Google, a sign-in alone: the organisation is the one Google names, and whom the service account acts as
+-- the administrator who signed in.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_begin(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnbeg$
+DECLARE x public.soc_connections; l public.soc_conn_links; v_who jsonb; v_via text; v_origin text; v_app text; v_state text; v_id uuid;
+        st public.soc_conn_states;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'This is no longer in use.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'link', 'origin']) <> '{}'::jsonb
+     OR EXISTS (SELECT 1 FROM jsonb_each(p) e WHERE jsonb_typeof(e.value) <> 'string') OR ((p ? 'id') = (p ? 'link')) THEN
+    RETURN jsonb_build_object('error', 'Nothing to approve.');
+  END IF;
+  v_origin := lower(COALESCE(p ->> 'origin', ''));
+  IF v_origin !~ '^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$' THEN RETURN jsonb_build_object('error', 'This page''s address could not be read.'); END IF;
+  IF p ? 'link' THEN
+    l := public._soc_conn_link_of(p ->> 'link');
+    IF l.id IS NULL THEN RETURN jsonb_build_object('error', 'This link has been used, or is more than seven days old: ask for another.'); END IF;
+    v_id := l.connection_id; v_via := 'link';
+  ELSE
+    BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+    v_who := public._soc_conn_actor(v_id);
+    IF v_who ? 'error' THEN RETURN v_who; END IF;
+    v_via := v_who ->> 'via';
+  END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = v_id AND state <> 'ended';
+  IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+  IF x.way <> 'firm_app' THEN RETURN jsonb_build_object('error', 'This one is connected with their own keys, given to the firm''s server.'); END IF;
+  -- (2270: AWS's is the role their administrator makes from the firm's template, given by its ARN: rpc_soc_conn_role)
+  IF x.provider = 'aws' THEN RETURN jsonb_build_object('error', 'AWS is connected by the role their administrator makes from your security provider''s template: give its ARN.'); END IF;
+  IF x.provider NOT IN ('microsoft', 'google') THEN RETURN jsonb_build_object('error', public._soc_conn_name(x.provider) || ' is not approved this way yet.'); END IF;
+  v_app := public._soc_app_id(x.provider);
+  IF v_app IS NULL THEN RETURN jsonb_build_object('error', 'Your security provider has not set up its app for ' || public._soc_conn_name(x.provider) || ' yet.'); END IF;
+  IF (SELECT count(*) FROM public.soc_conn_states s WHERE s.connection_id = x.id AND s.made_at > now() - interval '1 hour') >= 30 THEN
+    RETURN jsonb_build_object('error', 'Too many approvals begun in the last hour: try again later.');
+  END IF;
+  v_state := encode(extensions.gen_random_bytes(24), 'hex');
+  INSERT INTO public.soc_conn_states (state_hash, connection_id, provider, via, link_id, made_by, origin, app_id, redirect, nonce, expires_at)
+  VALUES (encode(extensions.digest(v_state, 'sha256'), 'hex'), x.id, x.provider, v_via, l.id,
+          CASE WHEN v_via <> 'link' THEN public.current_profile_id() END, v_origin, v_app, v_origin || '/api/sso',
+          encode(extensions.gen_random_bytes(24), 'hex'), now() + interval '1 hour')
+  RETURNING * INTO st;
+  PERFORM public._soc_conn_keys(x.provider);
+  -- 2270: Google's sign-in the same way (an ID token posted back), its address in it, for an account of an organisation
+  -- (hd *: Google's own word for any); approved by it (rpc_soc_conn_back), their super administrator adding the
+  -- service account for domain-wide delegation in their Admin console.
+  RETURN jsonb_build_object('success', true, 'provider', x.provider, 'authorize_url', CASE x.provider
+    WHEN 'google' THEN public._net_endpoint('google_auth') || '?' || public._xero_form(jsonb_build_object(
+      'client_id', st.app_id, 'response_type', 'id_token', 'response_mode', 'form_post', 'scope', 'openid email', 'hd', '*',
+      'redirect_uri', st.redirect, 'nonce', st.nonce, 'prompt', 'select_account', 'state', public._soc_conn_relay(v_state, st.origin, st.provider)))
+    ELSE public._net_endpoint('microsoft') || '/organizations/oauth2/v2.0/authorize?' || public._xero_form(jsonb_build_object(
+      'client_id', st.app_id, 'response_type', 'id_token', 'response_mode', 'form_post', 'scope', 'openid',
+      'redirect_uri', st.redirect, 'nonce', st.nonce, 'prompt', 'select_account', 'state', public._soc_conn_relay(v_state, st.origin, st.provider))) END);
+END $socconnbeg$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_begin(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_begin(jsonb) TO anon, authenticated;
+
+-- The provider's ID token, checked against its own keys, for this approval's app and nonce: { tenant } (Microsoft's
+-- organisation), { tenant, subject } (2270: Google's, by its own word, hd, and the address it verified), or { error },
+-- or { wait } (its keys being fetched). As a directory's approval checks Microsoft's (_phish_dir_ms_tid).
+DROP FUNCTION IF EXISTS public._soc_conn_ms_tid(text, public.soc_conn_states);
+CREATE OR REPLACE FUNCTION public._soc_conn_who(p_token text, st public.soc_conn_states) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnwho$
+DECLARE v_parts text[] := string_to_array(COALESCE(p_token, ''), '.'); v_hdr jsonb; c jsonb; v_jwk jsonb; v_why text; v_tid text;
+        v_who text := CASE st.provider WHEN 'google' THEN 'Google' ELSE 'Microsoft' END; v_hd text; v_email text;
+BEGIN
+  IF st.provider NOT IN ('microsoft', 'google') THEN RETURN jsonb_build_object('error', 'That provider is not approved this way.'); END IF;
+  IF cardinality(v_parts) IS DISTINCT FROM 3 OR length(p_token) > 20000 THEN RETURN jsonb_build_object('error', v_who || '''s answer could not be read.'); END IF;
+  BEGIN
+    v_hdr := convert_from(public._wa_b64u(v_parts[1]), 'UTF8')::jsonb;
+    c := convert_from(public._wa_b64u(v_parts[2]), 'UTF8')::jsonb;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('error', v_who || '''s answer could not be read.');
+  END;
+  IF jsonb_typeof(v_hdr) IS DISTINCT FROM 'object' OR v_hdr ->> 'alg' IS DISTINCT FROM 'RS256' THEN
+    RETURN jsonb_build_object('error', v_who || '''s answer is not signed as ' || v_who || ' signs.');
+  END IF;
+  SELECT k INTO v_jwk FROM public._sso_jwks w, jsonb_array_elements(w.keys) AS x(k)
+   WHERE w.provider = st.provider AND k ->> 'kid' = v_hdr ->> 'kid' LIMIT 1;
+  IF v_jwk IS NULL THEN
+    IF EXISTS (SELECT 1 FROM public._net_jobs WHERE kind = 'jwks' AND subject ->> 'provider' = st.provider AND state IN ('planned', 'queued', 'sending')) THEN
+      RETURN jsonb_build_object('wait', true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public._net_jobs WHERE kind = 'jwks' AND subject ->> 'provider' = st.provider AND created_at > now() - interval '5 minutes') THEN
+      PERFORM public._net_plan('jwks', jsonb_build_object('provider', st.provider));
+      RETURN jsonb_build_object('wait', true);
+    END IF;
+    RETURN jsonb_build_object('error', v_who || '''s answer was signed with a key ' || v_who || ' does not publish, or ' || v_who || '''s keys could not be fetched from your security provider''s database.');
+  END IF;
+  IF NOT public._sso_rs256_ok(v_parts[1] || '.' || v_parts[2], v_parts[3], v_jwk ->> 'n', v_jwk ->> 'e') THEN
+    RETURN jsonb_build_object('error', v_who || '''s answer is not signed by ' || v_who || '.');
+  END IF;
+  v_why := public._sso_claims_ok(st.provider, c, st.app_id, st.nonce);
+  IF v_why IS NOT NULL THEN RETURN jsonb_build_object('error', v_why); END IF;
+  IF st.provider = 'google' THEN
+    -- (an organisation's account, by Google's own claim: an address's domain does not say whose it is; the address
+    -- Google verified, which the service account acts as)
+    v_hd := lower(btrim(COALESCE(c ->> 'hd', '')));
+    v_email := lower(btrim(COALESCE(c ->> 'email', '')));
+    IF v_hd !~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' OR char_length(v_hd) > 200 THEN
+      RETURN jsonb_build_object('error', 'Sign in with an administrator''s account of the Google Workspace being connected, not a personal Google account.');
+    END IF;
+    IF COALESCE(c ->> 'email_verified', '') <> 'true' OR v_email !~ '^[a-z0-9._%+''-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' OR char_length(v_email) > 254 THEN
+      RETURN jsonb_build_object('error', 'Google did not say which address you signed in with: sign in again, as an administrator of the Google Workspace being connected.');
+    END IF;
+    RETURN jsonb_build_object('tenant', v_hd, 'subject', v_email);
+  END IF;
+  v_tid := lower(c ->> 'tid');
+  IF v_tid IS NULL OR v_tid !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' OR v_tid = '9188040d-6c67-4c5b-b112-36a304b66dad' THEN
+    RETURN jsonb_build_object('error', 'Sign in with a work or school account of the organisation being connected.');
+  END IF;
+  RETURN jsonb_build_object('tenant', v_tid);
+END $socconnwho$;
+REVOKE ALL ON FUNCTION public._soc_conn_who(text, public.soc_conn_states) FROM PUBLIC, anon, authenticated;
+
+-- What came back: { state, id_token } (Microsoft's sign-in: on to approving the app in the organisation it named;
+-- 2270: Google's, approved by it), { state, consent: '1' } (Microsoft's approval: the hub reads through it next), or
+-- { state, error }.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_back(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnback$
+DECLARE st public.soc_conn_states; x public.soc_connections; v_t jsonb; v_said jsonb; v_other uuid;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'This is no longer in use.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['state', 'id_token', 'consent', 'error']) <> '{}'::jsonb
+     OR EXISTS (SELECT 1 FROM jsonb_each(p) e WHERE jsonb_typeof(e.value) <> 'string')
+     OR (SELECT count(*) FROM jsonb_object_keys(p) k WHERE k <> 'state') <> 1 THEN
+    RETURN jsonb_build_object('error', 'Nothing came back.');
+  END IF;
+  SELECT * INTO st FROM public._soc_conn_state_of(p ->> 'state') s;
+  IF st.state_hash IS NULL THEN RETURN jsonb_build_object('error', 'This approval was finished already, or began more than an hour ago: begin it again.'); END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = st.connection_id AND state <> 'ended' FOR UPDATE;
+  IF x.id IS NULL OR x.way <> 'firm_app' THEN
+    UPDATE public.soc_conn_states SET used_at = now() WHERE state_hash = st.state_hash;
+    RETURN jsonb_build_object('error', 'That connection was ended or changed while it was being approved.');
+  END IF;
+  v_said := jsonb_strip_nulls(jsonb_build_object('provider', st.provider, 'via', st.via,
+    'client', (SELECT c.name FROM public.clients c WHERE c.id = x.client_id),
+    'firm', (SELECT NULLIF(s.company_name, '') FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1)));
+  IF p ? 'error' THEN
+    UPDATE public.soc_conn_states SET used_at = now() WHERE state_hash = st.state_hash;
+    RETURN jsonb_build_object('error', 'It was not approved: ' || left(p ->> 'error', 200)) || v_said;
+  END IF;
+  IF p ? 'id_token' THEN
+    v_t := public._soc_conn_who(p ->> 'id_token', st);
+    IF v_t ? 'wait' THEN RETURN jsonb_build_object('wait', true); END IF;
+    IF v_t ? 'error' THEN RETURN v_t || v_said; END IF;
+    -- (one organisation for one client: the same one connected for another client of the firm's is refused)
+    SELECT y.client_id INTO v_other FROM public.soc_connections y
+     WHERE y.provider = st.provider AND y.state <> 'ended' AND y.tenant = v_t ->> 'tenant' AND y.client_id <> x.client_id LIMIT 1;
+    IF v_other IS NOT NULL THEN
+      RETURN jsonb_build_object('error', 'That ' || CASE st.provider WHEN 'google' THEN 'Google Workspace' ELSE 'Microsoft organisation' END
+        || ' is connected for another of your security provider''s clients already.') || v_said;
+    END IF;
+    -- 2270: Google's sign-in approves it: the organisation Google named, acted as the administrator who signed in
+    -- (the service account reads nothing until their super administrator adds it for domain-wide delegation)
+    IF st.provider = 'google' THEN
+      UPDATE public.soc_conn_states SET used_at = now(), tenant = v_t ->> 'tenant' WHERE state_hash = st.state_hash;
+      UPDATE public.soc_connections SET state = 'approved', tenant = v_t ->> 'tenant', subject = v_t ->> 'subject', via = st.via, approved_by = st.made_by,
+             approved_at = now(), error = NULL,
+             details = CASE WHEN tenant IS DISTINCT FROM v_t ->> 'tenant' OR subject IS DISTINCT FROM v_t ->> 'subject' THEN '{}'::jsonb ELSE details END,
+             updated_at = now()
+       WHERE id = x.id;
+      IF st.link_id IS NOT NULL THEN UPDATE public.soc_conn_links SET used_at = now() WHERE id = st.link_id AND used_at IS NULL; END IF;
+      RETURN jsonb_build_object('success', true, 'approved', true, 'subject', v_t ->> 'subject', 'tenant', v_t ->> 'tenant',
+        'app_id', public._soc_app_shown('google')) || v_said;
+    END IF;
+    UPDATE public.soc_conn_states SET tenant = v_t ->> 'tenant' WHERE state_hash = st.state_hash;
+    RETURN jsonb_build_object('success', true, 'consent_url',
+      public._net_endpoint('microsoft') || '/' || (v_t ->> 'tenant') || '/v2.0/adminconsent?' || public._xero_form(jsonb_build_object(
+        'client_id', st.app_id, 'scope', 'https://graph.microsoft.com/.default', 'redirect_uri', st.redirect,
+        'state', public._soc_conn_relay(p ->> 'state', st.origin, st.provider)))) || v_said;
+  END IF;
+  IF p ->> 'consent' = '1' AND st.tenant IS NOT NULL AND st.provider = 'microsoft' THEN
+    UPDATE public.soc_conn_states SET used_at = now() WHERE state_hash = st.state_hash;
+    UPDATE public.soc_connections SET state = 'approved', tenant = st.tenant, via = st.via, approved_by = st.made_by, approved_at = now(),
+           error = NULL, details = CASE WHEN tenant IS DISTINCT FROM st.tenant THEN '{}'::jsonb ELSE details END, updated_at = now()
+     WHERE id = x.id;
+    IF st.link_id IS NOT NULL THEN UPDATE public.soc_conn_links SET used_at = now() WHERE id = st.link_id AND used_at IS NULL; END IF;
+    RETURN jsonb_build_object('success', true, 'approved', true) || v_said;
+  END IF;
+  RETURN jsonb_build_object('error', CASE st.provider WHEN 'google' THEN 'Sign in with Google first.' ELSE 'Sign in to Microsoft first, then approve the app.' END) || v_said;
+END $socconnback$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_back(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_back(jsonb) TO anon, authenticated;
+
+-- ── 2270: AWS, by the firm's template ──────────────────────────────────────
+-- p: { id, arn } signed in (the client, or the firm), or { link, arn }: the role their administrator made from the
+-- firm's template (a CloudFormation stack: the firm's account trusted with this connection's external ID alone), by
+-- its ARN, the stack's RoleArn. Approved: the hub takes it next, with the external ID. One AWS account for one
+-- client, as an organisation is.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_role(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnrole$
+DECLARE x public.soc_connections; l public.soc_conn_links; v_who jsonb; v_via text; v_id uuid; v_arn text; v_acct text; v_other uuid;
+BEGIN
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'This is no longer in use.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'link', 'arn']) <> '{}'::jsonb OR NOT (p ? 'arn')
+     OR EXISTS (SELECT 1 FROM jsonb_each(p) e WHERE jsonb_typeof(e.value) <> 'string') OR ((p ? 'id') = (p ? 'link')) THEN
+    RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  IF p ? 'link' THEN
+    l := public._soc_conn_link_of(p ->> 'link');
+    IF l.id IS NULL THEN RETURN jsonb_build_object('error', 'This link has been used, or is more than seven days old: ask for another.'); END IF;
+    v_id := l.connection_id; v_via := 'link';
+  ELSE
+    BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+    v_who := public._soc_conn_actor(v_id);
+    IF v_who ? 'error' THEN RETURN v_who; END IF;
+    v_via := v_who ->> 'via';
+  END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = v_id AND state <> 'ended' FOR UPDATE;
+  IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'That connection was not found.'); END IF;
+  IF x.provider <> 'aws' THEN RETURN jsonb_build_object('error', 'Only AWS is connected by a role.'); END IF;
+  IF x.way <> 'firm_app' THEN RETURN jsonb_build_object('error', 'This one is connected with their own keys, given to the firm''s server.'); END IF;
+  IF public._soc_app_id('aws') IS NULL OR x.external_id IS NULL THEN
+    RETURN jsonb_build_object('error', 'Your security provider has not set up its AWS account yet.');
+  END IF;
+  v_arn := btrim(p ->> 'arn');
+  v_acct := CASE WHEN char_length(v_arn) <= 600 THEN substring(v_arn FROM '^arn:aws:iam::([0-9]{12}):role/[A-Za-z0-9+=,.@_/-]+$') END;   -- (PostgreSQL counts no more than 255: the length is held above)
+  IF v_acct IS NULL THEN
+    RETURN jsonb_build_object('error', 'That is not a role''s ARN: it is like arn:aws:iam::111122223333:role/pental-soc, the stack''s RoleArn output.');
+  END IF;
+  SELECT y.client_id INTO v_other FROM public.soc_connections y
+   WHERE y.provider = 'aws' AND y.state <> 'ended' AND y.tenant = v_acct AND y.client_id <> x.client_id LIMIT 1;
+  IF v_other IS NOT NULL THEN RETURN jsonb_build_object('error', 'That AWS account is connected for another of your security provider''s clients already.'); END IF;
+  UPDATE public.soc_connections SET state = 'approved', tenant = v_acct, subject = v_arn, via = v_via,
+         approved_by = CASE WHEN v_via <> 'link' THEN public.current_profile_id() END, approved_at = now(), error = NULL,
+         details = CASE WHEN subject IS DISTINCT FROM v_arn THEN '{}'::jsonb ELSE details END, updated_at = now()
+   WHERE id = x.id;
+  IF l.id IS NOT NULL THEN UPDATE public.soc_conn_links SET used_at = now() WHERE id = l.id AND used_at IS NULL; END IF;
+  RETURN jsonb_build_object('success', true, 'approved', true, 'tenant', v_acct);
+END $socconnrole$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_role(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_role(jsonb) TO anon, authenticated;
+
+-- ── The client's own keys, given to the hub ────────────────────────────────
+-- Asked by the hub as the person giving them (their own sign-in): whether they may, and for which connection.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_keys_may(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnkm$
+DECLARE v_who jsonb := public._soc_conn_actor(p_id); x public.soc_connections;
+BEGIN
+  IF v_who ? 'error' THEN RETURN v_who; END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = p_id;
+  IF x.way <> 'own_keys' THEN RETURN jsonb_build_object('error', 'This one is connected by your security provider''s app, approved by its administrator: there are no keys to give.'); END IF;
+  RETURN jsonb_build_object('ok', true, 'id', x.id, 'client_id', x.client_id, 'provider', x.provider, 'via', v_who ->> 'via');
+END $socconnkm$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_keys_may(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_keys_may(uuid) TO authenticated;
+
+-- Asked by the hub (its token) for keys given by a link's page: the link's connection, and with p_use, the link used.
+CREATE OR REPLACE FUNCTION public.rpc_hub_soc_link_keys(p_token text, p_link text, p_use boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hubsoclk$
+DECLARE l public.soc_conn_links; x public.soc_connections;
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'This is no longer in use.'); END IF;
+  l := public._soc_conn_link_of(p_link);
+  IF l.id IS NULL THEN RETURN jsonb_build_object('error', 'This link has been used, or is more than seven days old: ask for another.'); END IF;
+  SELECT * INTO x FROM public.soc_connections WHERE id = l.connection_id;
+  IF x.way <> 'own_keys' THEN RETURN jsonb_build_object('error', 'This one is connected by your security provider''s app, approved by its administrator: there are no keys to give.'); END IF;
+  IF p_use THEN
+    UPDATE public.soc_conn_links SET used_at = now() WHERE id = l.id AND used_at IS NULL;
+    UPDATE public.soc_connections SET via = 'link', approved_at = now(), approved_by = NULL, updated_at = now() WHERE id = x.id;
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'id', x.id, 'client_id', x.client_id, 'provider', x.provider, 'via', 'link');
+END $hubsoclk$;
+REVOKE ALL ON FUNCTION public.rpc_hub_soc_link_keys(text, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_soc_link_keys(text, text, boolean) TO anon, service_role;
+
+-- Keys given on a portal (the client's, or the firm's people's): said here by the hub, as the person who gave them.
+CREATE OR REPLACE FUNCTION public.rpc_soc_conn_keys_given(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnkg$
+DECLARE v_who jsonb := public._soc_conn_actor(p_id);
+BEGIN
+  IF v_who ? 'error' THEN RETURN v_who; END IF;
+  UPDATE public.soc_connections SET via = v_who ->> 'via', approved_by = public.current_profile_id(), approved_at = now(), updated_at = now()
+   WHERE id = p_id AND way = 'own_keys' AND state <> 'ended';
+  RETURN jsonb_build_object('success', true);
+END $socconnkg$;
+REVOKE ALL ON FUNCTION public.rpc_soc_conn_keys_given(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_soc_conn_keys_given(uuid) TO authenticated;
+
+-- ── What the hub found of a connection, kept ─────────────────────────────
+-- it: { id, ok, error, tenant (its keys' organisation), keys (it holds the client's own), details }.
+CREATE OR REPLACE FUNCTION public._soc_conn_said(p_id uuid, it jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnsaid$
+DECLARE x public.soc_connections; v_ok boolean; v_err text; v_det jsonb; v_tenant text;
+BEGIN
+  SELECT * INTO x FROM public.soc_connections WHERE id = p_id AND state <> 'ended' FOR UPDATE;
+  IF x.id IS NULL OR jsonb_typeof(it -> 'ok') IS DISTINCT FROM 'boolean' THEN RETURN; END IF;
+  v_ok := (it ->> 'ok')::boolean;
+  v_err := CASE WHEN v_ok THEN NULL ELSE left(COALESCE(NULLIF(btrim(it ->> 'error'), ''), 'Your hub could not read through it.'), 500) END;
+  v_det := CASE WHEN jsonb_typeof(it -> 'details') = 'object' AND pg_column_size(it -> 'details') <= 32768 THEN it -> 'details' ELSE x.details END;
+  -- (their own keys' organisation, as the hub read it from them; the firm's app's is the one Microsoft named on approval;
+  -- 2270: Google's, the domain of whom their own service account acts as; AWS's, the account their own key is of)
+  v_tenant := CASE WHEN x.way <> 'own_keys' THEN x.tenant
+                   WHEN x.provider = 'microsoft' AND COALESCE(it ->> 'tenant', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN lower(it ->> 'tenant')
+                   WHEN x.provider = 'google' AND char_length(COALESCE(it ->> 'tenant', '')) <= 200
+                        AND lower(COALESCE(it ->> 'tenant', '')) ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' THEN lower(it ->> 'tenant')
+                   WHEN x.provider = 'aws' AND COALESCE(it ->> 'tenant', '') ~ '^[0-9]{12}$' THEN it ->> 'tenant'
+                   ELSE x.tenant END;
+  -- (keys not held, or nothing approved: still waiting, whatever the hub's word)
+  IF (x.way = 'own_keys' AND NOT (CASE WHEN jsonb_typeof(it -> 'keys') = 'boolean' THEN (it ->> 'keys')::boolean ELSE false END)) OR (x.way = 'firm_app' AND x.state = 'waiting') THEN
+    UPDATE public.soc_connections SET checked_at = now(), error = CASE WHEN x.way = 'own_keys' AND x.state <> 'waiting' THEN NULL ELSE error END,
+           state = CASE WHEN x.way = 'own_keys' THEN 'waiting' ELSE state END, updated_at = now()
+     WHERE id = x.id AND (state IS DISTINCT FROM (CASE WHEN x.way = 'own_keys' THEN 'waiting' ELSE state END) OR checked_at IS NULL OR checked_at < now() - interval '10 minutes');
+    RETURN;
+  END IF;
+  UPDATE public.soc_connections SET state = CASE WHEN v_ok THEN 'connected' ELSE 'failing' END, error = v_err, details = v_det, tenant = v_tenant,
+         connected_at = CASE WHEN v_ok AND x.state <> 'connected' THEN now() ELSE connected_at END, checked_at = now(), updated_at = now()
+   WHERE id = x.id AND (state IS DISTINCT FROM (CASE WHEN v_ok THEN 'connected' ELSE 'failing' END) OR error IS DISTINCT FROM v_err
+                        OR details IS DISTINCT FROM v_det OR tenant IS DISTINCT FROM v_tenant OR checked_at IS NULL OR checked_at < now() - interval '10 minutes');
+END $socconnsaid$;
+REVOKE ALL ON FUNCTION public._soc_conn_said(uuid, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- What the hub is given of the connections: each live one of a client watched, with its sources (the kinds it reads).
+-- (2270: whom Google's is acted as, or AWS's role, and AWS's external ID)
+CREATE OR REPLACE FUNCTION public._soc_conns_for_hub() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconnhub$
+  SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.id, 'client_id', x.client_id, 'provider', x.provider, 'way', x.way,
+           'state', x.state, 'tenant', x.tenant, 'subject', x.subject, 'external_id', x.external_id, 'paused', m.status <> 'active',
+           'sources', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'kind', s.kind, 'paused', s.status = 'paused') ORDER BY s.id)
+                                  FROM public.soc_sources s WHERE s.client_id = x.client_id AND s.removed_at IS NULL AND s.via = 'hub'
+                                   AND public._soc_provider_of(s.kind) = x.provider), '[]'::jsonb))) ORDER BY x.id), '[]'::jsonb)
+    FROM public.soc_connections x JOIN public.soc_clients m ON m.client_id = x.client_id
+   WHERE x.state <> 'ended' AND m.status <> 'ended' AND x.provider = ANY (public._soc_conn_providers())
+$socconnhub$;
+REVOKE ALL ON FUNCTION public._soc_conns_for_hub() FROM PUBLIC, anon, authenticated;
+
+-- Where a browser gives the hub a client's own keys: the hub's address and its port (its HTTPS), as the firm set them.
+CREATE OR REPLACE FUNCTION public._soc_hub_base() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $sochubbase$
+BEGIN
+  RETURN (SELECT CASE WHEN NULLIF(btrim(h.address), '') IS NOT NULL THEN jsonb_build_object('address', h.address, 'port', COALESCE(h.relay_port, 443)) END
+            FROM public.hub_settings h WHERE h.id = 1);
+END $sochubbase$;
+REVOKE ALL ON FUNCTION public._soc_hub_base() FROM PUBLIC, anon, authenticated;
+
+-- A client's own view of their connections: what each needs of them, and what the hub last found (nothing secret).
+CREATE OR REPLACE FUNCTION public._soc_conns_for_client(p_client uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $socconncli$
+  SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.id, 'provider', x.provider, 'way', x.way, 'state', x.state,
+           'error', x.error, 'tenant', x.tenant, 'approved_at', x.approved_at, 'connected_at', x.connected_at,
+           'app_id', CASE WHEN x.way = 'firm_app' THEN public._soc_app_shown(x.provider) END,
+           'ready', CASE WHEN x.way = 'firm_app' THEN public._soc_app_id(x.provider) IS NOT NULL END,
+           -- (2270: whom Google's is acted as, or AWS's role; AWS's external ID, for the role made from the template)
+           'subject', COALESCE(x.subject, x.details ->> 'acts_as'), 'external_id', CASE WHEN x.way = 'firm_app' THEN x.external_id END,
+           'regions', x.details -> 'regions',
+           'subscriptions', x.details -> 'subscriptions', 'reads', x.details -> 'reads',
+           -- (2281: their Falcon cloud, their SentinelOne console's address, as their own keys named them)
+           'cloud', CASE WHEN x.provider = 'crowdstrike' AND COALESCE(x.details ->> 'cloud', '') ~ '^[a-z0-9-]{2,20}$' THEN x.details ->> 'cloud' END,
+           'console', CASE WHEN x.provider = 'sentinelone' AND COALESCE(x.details ->> 'console', '') ~ '^https://[a-z0-9-]{1,63}\.sentinelone\.net$' THEN x.details ->> 'console' END,
+           'hub', CASE WHEN x.way = 'own_keys' THEN public._soc_hub_base() END,
+           'kinds', COALESCE((SELECT jsonb_agg(DISTINCT s.kind) FROM public.soc_sources s WHERE s.client_id = x.client_id AND s.removed_at IS NULL
+                                AND public._soc_provider_of(s.kind) = x.provider), '[]'::jsonb))) ORDER BY x.provider), '[]'::jsonb)
+    FROM public.soc_connections x
+   WHERE x.client_id = p_client AND x.state <> 'ended' AND x.provider = ANY (public._soc_conn_providers())
+$socconncli$;
+REVOKE ALL ON FUNCTION public._soc_conns_for_client(uuid) FROM PUBLIC, anon, authenticated;
+
+-- 2270: a source added before its provider was connected here (a Google Workspace or AWS one, put in by its
+-- database's own calls; 2281: a CrowdStrike or SentinelOne one): its client's connection, made, waiting. (Never one
+-- ended: that stays ended until a source is added, or its way changed.)
+DO $pg2270c$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT DISTINCT s.client_id, public._soc_provider_of(s.kind) AS provider
+             FROM public.soc_sources s JOIN public.soc_clients m ON m.client_id = s.client_id AND m.status <> 'ended'
+            WHERE s.removed_at IS NULL AND s.via = 'hub' AND public._soc_provider_of(s.kind) = ANY (public._soc_conn_providers())
+              AND NOT EXISTS (SELECT 1 FROM public.soc_connections x WHERE x.client_id = s.client_id AND x.provider = public._soc_provider_of(s.kind)) LOOP
+    PERFORM public._soc_conn_ensure(r.client_id, r.provider);
+  END LOOP;
+END $pg2270c$;
+-- 2265: END
 
 
 -- ── Who may open a key ─────────────────────────────────────────────────────
@@ -56222,7 +55264,8 @@ REVOKE ALL ON FUNCTION public._soc_sensor_said(uuid, jsonb) FROM PUBLIC, anon, a
 -- (while contractors are on) the keys of the clients whose engagements they
 -- lead or their team works on; a client's own people their client's key; the
 -- GRC's people (while GRC is on) the firm's and those of the clients with a
--- programme (2232).
+-- programme (2232); the SOC's people (while the SOC is on) those of the
+-- clients it watches (2299).
 CREATE OR REPLACE FUNCTION public._e2e_entitled(p_profile uuid, p_key uuid) RETURNS boolean
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeent$
 DECLARE v_p record; v_k record; v_cons boolean;
@@ -56241,6 +55284,12 @@ BEGIN
     RETURN EXISTS (SELECT 1 FROM public.grc_programmes g WHERE g.client_id = v_k.client_id);
   END IF;
   IF v_k.scope <> 'client' THEN RETURN false; END IF;
+  -- 2299 (#877): [stated] Arian, 14 December 2026, asked whether the SOC's people hold the keys of the clients they
+  -- watch: "Do all recommended" (yes). While the SOC is on, the key of each client it watches (not ended), and no
+  -- other: never the firm's. A key opens only what their rules let them read: the exercises their SOC defends.
+  IF v_p.role IN ('soc_analyst', 'soc_senior') THEN
+    RETURN public._soc_on() AND EXISTS (SELECT 1 FROM public.soc_clients m WHERE m.client_id = v_k.client_id AND m.status <> 'ended');
+  END IF;
   IF v_p.role = 'client' THEN RETURN v_p.client_id IS NOT DISTINCT FROM v_k.client_id AND v_p.client_id IS NOT NULL; END IF;
   IF v_p.role = 'contractor' THEN
     SELECT COALESCE((SELECT s.contractors_enabled FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1), false) INTO v_cons;
@@ -56281,7 +55330,6 @@ REVOKE ALL ON FUNCTION public._e2e_event(text, uuid, uuid, jsonb) FROM PUBLIC, a
 -- (a sign-in that opens a password, passkey or kit, or a page from before),
 -- everything given to the caller's live keys, as before. A key named that is
 -- not the caller's, or is taken away, is sent nothing.
-DROP FUNCTION IF EXISTS public.rpc_e2e_status();
 CREATE OR REPLACE FUNCTION public.rpc_e2e_status(p_principal uuid DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eestat$
 DECLARE v_me uuid := public.current_profile_id(); v_role text := public.current_user_role(); v_st record;
@@ -56306,7 +55354,9 @@ BEGIN
                               OR (k.scope = 'client' AND v_role = 'client' AND k.client_id = public.current_user_client_id())
                               OR (k.scope = 'client' AND v_role = 'contractor' AND public._e2e_entitled(v_me, k.id))
                               -- 2232: the GRC's people those they may open (their role is 'none' while GRC is off)
-                              OR (v_role IN ('grc_analyst', 'grc_senior') AND public._e2e_entitled(v_me, k.id)))), '[]'::jsonb),
+                              OR (v_role IN ('grc_analyst', 'grc_senior') AND public._e2e_entitled(v_me, k.id))
+                              -- 2299: the SOC's people those of the clients it watches (theirs is 'none' while it is off)
+                              OR (v_role IN ('soc_analyst', 'soc_senior') AND public._e2e_entitled(v_me, k.id)))), '[]'::jsonb),
     'principals', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'pub', p.pub, 'label', p.label,
                                                                 'created_at', p.created_at, 'revoked', p.revoked_at IS NOT NULL)
                                              ORDER BY p.created_at)
@@ -56473,7 +55523,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_e2e_key_create(jsonb, jsonb) TO authenticat
 -- (rpc_e2e_put_grants): automatic, and every one kept in e2e_events.
 CREATE OR REPLACE FUNCTION public.rpc_e2e_needed(p_limit int DEFAULT 200) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeneed$
-DECLARE v_me uuid := public.current_profile_id(); v_cons boolean; v_grc boolean := public._grc_on();
+DECLARE v_me uuid := public.current_profile_id(); v_cons boolean; v_grc boolean := public._grc_on(); v_soc boolean := public._soc_on();
 BEGIN
   IF v_me IS NULL OR NOT public._e2e_active() THEN RETURN '[]'::jsonb; END IF;
   SELECT COALESCE((SELECT s.contractors_enabled FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1), false) INTO v_cons;
@@ -56498,7 +55548,12 @@ BEGIN
       -- 2232: the GRC's people (while GRC is on), the firm's key and each client's with a programme.
       SELECT pr.id, k.id FROM public.profiles pr
         JOIN keys k ON k.scope = 'firm' OR EXISTS (SELECT 1 FROM public.grc_programmes g WHERE g.client_id = k.client_id)
-       WHERE v_grc AND pr.active IS TRUE AND pr.role IN ('grc_analyst', 'grc_senior'))
+       WHERE v_grc AND pr.active IS TRUE AND pr.role IN ('grc_analyst', 'grc_senior')
+      UNION
+      -- 2299: the SOC's people (while the SOC is on), the key of each client it watches.
+      SELECT pr.id, k.id FROM public.profiles pr
+        JOIN keys k ON k.scope = 'client' AND EXISTS (SELECT 1 FROM public.soc_clients m WHERE m.client_id = k.client_id AND m.status <> 'ended')
+       WHERE v_soc AND pr.active IS TRUE AND pr.role IN ('soc_analyst', 'soc_senior'))
     SELECT jsonb_agg(jsonb_build_object('key_id', x.key_id, 'principal_id', x.pid, 'pub', x.pub, 'profile_id', x.profile_id, 'kind', x.kind))
       FROM (SELECT e.key_id, p.id AS pid, p.pub, p.profile_id, p.kind
               FROM ent e JOIN public.e2e_principals p ON p.profile_id = e.profile_id AND p.revoked_at IS NULL
@@ -56697,7 +55752,8 @@ CREATE OR REPLACE FUNCTION public._e2e_invite_wanted() RETURNS SETOF uuid
   who AS (
     -- The caller's own, by a browser of theirs that holds a key.
     SELECT (SELECT id FROM me) AS id
-     WHERE (SELECT role FROM me) IN ('admin', 'senior', 'standard', 'contractor', 'client', 'grc_analyst', 'grc_senior')
+     WHERE (SELECT role FROM me) IN ('admin', 'senior', 'standard', 'contractor', 'client', 'grc_analyst', 'grc_senior',
+                                     'soc_analyst', 'soc_senior')
        AND EXISTS (SELECT 1 FROM held)
     UNION
     -- The firm's own people, by one of them.
@@ -56728,7 +55784,16 @@ CREATE OR REPLACE FUNCTION public._e2e_invite_wanted() RETURNS SETOF uuid
        AND pr.active IS TRUE AND pr.role IN ('grc_analyst', 'grc_senior')
        -- (GRC's switch read here as _grc_on() reads it: this function is made before that one)
        AND COALESCE((SELECT s.grc_enabled FROM public.settings s ORDER BY s.created_at ASC NULLS LAST, s.id LIMIT 1), false)
-       AND EXISTS (SELECT 1 FROM held h WHERE h.scope = 'firm'))
+       AND EXISTS (SELECT 1 FROM held h WHERE h.scope = 'firm')
+    UNION
+    -- 2299: the SOC's people (while the SOC is on), by one of the firm's people who holds the key of a client it
+    -- watches (what is kept for them is only what they may open: rpc_e2e_put_grants asks _e2e_entitled).
+    SELECT pr.id FROM public.profiles pr
+     WHERE (SELECT role FROM me) IN ('admin', 'senior', 'standard')
+       AND pr.active IS TRUE AND pr.role IN ('soc_analyst', 'soc_senior')
+       AND public._soc_on()
+       AND EXISTS (SELECT 1 FROM held h JOIN public.soc_clients m ON m.client_id = h.client_id AND m.status <> 'ended'
+                    WHERE h.scope = 'client'))
   SELECT w.id FROM who w
    WHERE w.id IS NOT NULL
      -- Nobody who has one kept here already.
@@ -57043,6 +56108,24 @@ END $eegone$;
 SELECT public._pg_trigger('public.profiles', 'zz_e2e_profile_gone', $pg1619$CREATE TRIGGER zz_e2e_profile_gone AFTER UPDATE OF active, role, client_id ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public._e2e_profile_gone();$pg1619$);
 
+-- 2299: a client the SOC no longer watches: the SOC's people keep nothing of
+-- theirs, their browsers' grants of its key going (whoever still may open it,
+-- by another right, keeps theirs).
+CREATE OR REPLACE FUNCTION public._e2e_soc_watch_ended() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eesocend$
+BEGIN
+  IF TG_OP = 'DELETE' OR (NEW.status = 'ended' AND OLD.status IS DISTINCT FROM 'ended') THEN
+    DELETE FROM public.e2e_grants g USING public.e2e_principals p, public.profiles pr, public.e2e_keys k
+     WHERE g.principal_id = p.id AND pr.id = p.profile_id AND k.id = g.key_id
+       AND pr.role IN ('soc_analyst', 'soc_senior') AND k.scope = 'client' AND k.client_id = OLD.client_id
+       AND NOT public._e2e_entitled(pr.id, g.key_id);
+  END IF;
+  RETURN NULL;
+END $eesocend$;
+REVOKE ALL ON FUNCTION public._e2e_soc_watch_ended() FROM PUBLIC, anon, authenticated;
+SELECT public._pg_trigger('public.soc_clients', 'zz_e2e_soc_watch_ended', $pg2299a$CREATE TRIGGER zz_e2e_soc_watch_ended AFTER UPDATE OF status OR DELETE ON public.soc_clients
+  FOR EACH ROW EXECUTE FUNCTION public._e2e_soc_watch_ended();$pg2299a$);
+
 CREATE OR REPLACE FUNCTION public.rpc_e2e_events(p_limit int DEFAULT 100) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeevs$
 DECLARE v_me uuid := public.current_profile_id(); v_admin boolean := public.current_user_role() = 'admin';
@@ -57102,7 +56185,7 @@ DO $eeguards$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['findings', 'assessments', 'assessment_comments', 'qa_comments', 'timeline_events',
-                           'tickets', 'assets', 'scan_results', 'scan_runs', 'co_live', 'assessment_qa'] LOOP   -- 2069: and the review
+                           'tickets', 'assets', 'scan_results', 'scan_runs', 'co_live', 'assessment_qa', 'section_versions'] LOOP   -- 2069: and the review; 2306: and a section's versions
     PERFORM public._pg_trigger('public.' || t, 'zz_e2e_guard', format('CREATE TRIGGER zz_e2e_guard BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public._e2e_guard()', t));
   END LOOP;
 END $eeguards$;
@@ -57173,6 +56256,11 @@ BEGIN
     WHEN 'assessment_qa' THEN (SELECT jsonb_object_agg(a.id, a.client_id) FROM public.assessments a
                                 WHERE a.id = ANY (p_ids) AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
                                   AND public.can_access_assessment(a.id))
+    -- 2306: a section's version is its engagement's, and its client's people are given none.
+    WHEN 'section_versions' THEN (SELECT jsonb_object_agg(v.id, a.client_id) FROM public.section_versions v
+                                   JOIN public.assessments a ON a.id = v.assessment_id
+                                  WHERE v.id = ANY (p_ids) AND public.current_user_role() IN ('admin', 'senior', 'standard', 'contractor')
+                                    AND public.can_access_assessment(a.id))
   END, '{}'::jsonb);
 END $eecotwo$;
 REVOKE ALL ON FUNCTION public.rpc_e2e_clients_of(text, uuid[]) FROM PUBLIC, anon;
@@ -57272,6 +56360,29 @@ SELECT public._pg_index($pg1626$CREATE INDEX IF NOT EXISTS _e2e_scan_queue_run O
 DO $pg1628$BEGIN IF NOT public._pg_rel_is('public._e2e_scan_queue', 'rls') THEN EXECUTE $pg1627$ALTER TABLE public._e2e_scan_queue ENABLE ROW LEVEL SECURITY;$pg1627$; END IF; END$pg1628$;
 REVOKE ALL ON public._e2e_scan_queue FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON SEQUENCE public._e2e_scan_queue_id_seq FROM PUBLIC, anon, authenticated;
+-- 2263: A SCAN'S FINDINGS AS IT FINDS THEM. [stated] Arian, 12 December 2026,
+-- of an encrypted firm's Burp scan saying "Found so far 61" over an empty
+-- list: "its supposed to be live realtime updates", then "do a modern
+-- efficient solution for this". Results so far wait here again (`partial`),
+-- each sent once (the collector's code 2199), a little at a time, for the
+-- firm's open page to read in as they come (rpc_collector_results); and the
+-- run says how many sends wait to be read (`live_waiting`), which reaches
+-- every open page the moment it changes (the live channel carries scan_runs),
+-- so a page reads them at once rather than on a timer.
+DO $e2e2263a$BEGIN IF NOT public._pg_has_cols('public._e2e_scan_queue', ARRAY['partial']) THEN
+  EXECUTE 'ALTER TABLE public._e2e_scan_queue ADD COLUMN IF NOT EXISTS partial boolean NOT NULL DEFAULT false';
+END IF; END$e2e2263a$;
+DO $e2e2263b$BEGIN IF NOT public._pg_has_cols('public.scan_runs', ARRAY['live_waiting']) THEN
+  EXECUTE 'ALTER TABLE public.scan_runs ADD COLUMN IF NOT EXISTS live_waiting integer NOT NULL DEFAULT 0';
+END IF; END$e2e2263b$;
+-- How many sends of a run wait to be read, put on the run.
+CREATE OR REPLACE FUNCTION public._e2e_scan_live_waiting(p_run_id uuid) RETURNS void
+  LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $e2e2263c$
+  UPDATE public.scan_runs r SET live_waiting = w.n, updated_at = now()
+    FROM (SELECT count(*)::integer AS n FROM public._e2e_scan_queue q WHERE q.run_id = p_run_id) w
+   WHERE r.id = p_run_id AND r.live_waiting IS DISTINCT FROM w.n;
+$e2e2263c$;
+REVOKE ALL ON FUNCTION public._e2e_scan_live_waiting(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public._e2e_finding_sealed(f public.findings) RETURNS boolean
   LANGUAGE sql STABLE SET search_path = public, pg_catalog, pg_temp AS $eefsd$
@@ -57434,6 +56545,7 @@ BEGIN
   UPDATE public.scan_runs SET lease_until = GREATEST(COALESCE(lease_until, now()), now() + interval '7 days'),
          stage = 'Waiting for your team''s portal to read it (encrypted)', updated_at = now()
    WHERE id = p_run.id;
+  PERFORM public._e2e_scan_live_waiting(p_run.id);   -- 2263
   IF p_kind <> 'results' THEN RETURN jsonb_build_object('ok', true, 'deferred', true); END IF;
   SELECT jsonb_build_object(
            'critical', count(*) FILTER (WHERE lower(x->>'severity') = 'critical'), 'high', count(*) FILTER (WHERE lower(x->>'severity') = 'high'),
@@ -57516,6 +56628,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id) THEN
     DELETE FROM public._e2e_scan_claims WHERE run_id = p_run_id;
+    PERFORM public._e2e_scan_live_waiting(p_run_id);   -- 2263: a count left behind is put right
     RETURN jsonb_build_object('ok', false, 'none', true);
   END IF;
   PERFORM public._e2e_scan_may(p_run_id, NULL);   -- the firm's team, for a client of theirs
@@ -57546,15 +56659,15 @@ GRANT EXECUTE ON FUNCTION public.rpc_e2e_scan_claim(uuid, text, text) TO authent
 -- stays read.
 -- 2220: p_e2e, from a page that opens only what a call will touch
 -- (_e2e_scan_need, below).
-DROP FUNCTION IF EXISTS public.rpc_e2e_scan_drain(uuid);
-DROP FUNCTION IF EXISTS public.rpc_e2e_scan_drain(uuid, text);
 CREATE OR REPLACE FUNCTION public.rpc_e2e_scan_drain(p_run_id uuid, p_holder text DEFAULT NULL, p_e2e jsonb DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_catalog, pg_temp AS $eesdrain$
 DECLARE v_client uuid; q record; v_out jsonb; v_n int := 0; v_final boolean; v_rows int := 0;
         v_plan jsonb; v_fin boolean; v_closes boolean; v_need jsonb;
+        v_ended boolean := false;   -- 2263: its close was read
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id) THEN
     DELETE FROM public._e2e_scan_claims WHERE run_id = p_run_id;
+    PERFORM public._e2e_scan_live_waiting(p_run_id);   -- 2263
     RETURN jsonb_build_object('ok', true, 'done', 0);
   END IF;
   v_client := public._e2e_scan_may(p_run_id, NULL);
@@ -57600,12 +56713,14 @@ BEGIN
       IF v_out ? 'error' THEN
         -- Stopped or closed since: nothing more of it is read.
         DELETE FROM public._e2e_scan_queue WHERE run_id = p_run_id;
-        RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client, 'stopped', v_out->>'error');
+        PERFORM public._e2e_scan_live_waiting(p_run_id);   -- 2263
+        RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client, 'stopped', v_out->>'error', 'ended', true);
       END IF;
       IF v_final THEN UPDATE public.scan_runs SET imported_at = now() WHERE id = p_run_id; END IF;
     ELSE
       PERFORM public._scan_close(p_run_id, q.args->>'status', q.args->>'exec', q.args->>'html', q.args->>'error',
                                  CASE WHEN jsonb_typeof(q.args->'notice') = 'object' THEN q.args->'notice' END);
+      v_ended := true;
     END IF;
     DELETE FROM public._e2e_scan_queue WHERE id = q.id;
     v_n := v_n + 1;
@@ -57614,7 +56729,11 @@ BEGIN
     UPDATE public._e2e_scan_claims SET until = now() + interval '2 minutes', updated_at = now()
      WHERE run_id = p_run_id AND holder = p_holder;
   END IF;
-  RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client,
+  -- 2263: what is left to read, on the run, for every open page; and whether
+  -- the run's close was read (`ended`), so a page brings the rest of the
+  -- portal in only then, and otherwise takes only the findings that changed.
+  PERFORM public._e2e_scan_live_waiting(p_run_id);
+  RETURN jsonb_build_object('ok', true, 'done', v_n, 'client_id', v_client, 'ended', v_ended,
                             'more', EXISTS (SELECT 1 FROM public._e2e_scan_queue WHERE run_id = p_run_id));
 END $eesdrain$;
 REVOKE ALL ON FUNCTION public.rpc_e2e_scan_drain(uuid, text, jsonb) FROM PUBLIC, anon;
@@ -57853,6 +56972,7 @@ CREATE OR REPLACE FUNCTION public._e2e_client_expr(p_table text) RETURNS text
     WHEN 'qa_comments' THEN 'COALESCE((SELECT a.client_id FROM public.assessments a WHERE a.id = t.assessment_id), (SELECT COALESCE(f.client_id, a2.client_id) FROM public.findings f LEFT JOIN public.assessments a2 ON a2.id = f.assessment_id WHERE f.id = t.finding_id))'
     WHEN 'timeline_events' THEN '(SELECT a.client_id FROM public.assessments a WHERE a.id = t.assessment_id)'
     WHEN 'assessment_qa' THEN '(SELECT a.client_id FROM public.assessments a WHERE a.id = t.id)'   -- 2069
+    WHEN 'section_versions' THEN '(SELECT a.client_id FROM public.assessments a WHERE a.id = t.assessment_id)'   -- 2306
     WHEN 'tickets' THEN 't.client_id'
     WHEN 'assets' THEN 't.client_id'
     WHEN 'scan_results' THEN '(SELECT r.client_id FROM public.scan_runs r WHERE r.id = t.run_id)'
@@ -57905,7 +57025,7 @@ REVOKE ALL ON public._e2e_plain_due FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION public._e2e_due_tables() RETURNS text[]
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $eedtabs$
   SELECT ARRAY['findings', 'assessments', 'assessment_comments', 'qa_comments', 'timeline_events',
-               'tickets', 'assets', 'scan_results', 'scan_runs', 'co_live', 'assessment_qa'];
+               'tickets', 'assets', 'scan_results', 'scan_runs', 'co_live', 'assessment_qa', 'section_versions'];   -- 2306
 $eedtabs$;
 REVOKE ALL ON FUNCTION public._e2e_due_tables() FROM PUBLIC, anon, authenticated;
 
@@ -58070,12 +57190,10 @@ END $eepdue$;
 REVOKE ALL ON FUNCTION public.rpc_e2e_plain_due(text, uuid, int, uuid, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_due(text, uuid, int, uuid, boolean) TO authenticated;
 
-DROP FUNCTION IF EXISTS public.rpc_e2e_plain_rows(text, uuid, int);
 -- 2115: `p_parts`, from a browser that seals an engagement's own sections and
 -- its appendices by part: it is handed one sealed whole as well, to seal again.
 -- A page from before this update asks without it, and is handed only words in
 -- the clear, as before.
-DROP FUNCTION IF EXISTS public.rpc_e2e_plain_rows(text, uuid, int, uuid);
 CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_rows(p_table text, p_after uuid DEFAULT NULL, p_limit int DEFAULT 100, p_client uuid DEFAULT NULL,
                                                      p_parts boolean DEFAULT false)
   RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeplain$
@@ -58101,8 +57219,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_rows(text, uuid, int, uuid, boole
 -- engagement under one seal is encrypted, still to be sealed by part, and is
 -- not counted), and the files. One signature only: a second, with no
 -- argument, would make a call with none ambiguous.
-DROP FUNCTION IF EXISTS public.rpc_e2e_plain_count();
-DROP FUNCTION IF EXISTS public.rpc_e2e_plain_count(boolean);
 CREATE OR REPLACE FUNCTION public.rpc_e2e_plain_count(p_look boolean DEFAULT false) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eepc$
 DECLARE r record; v_t text; v_n bigint; v_out jsonb := '{}'::jsonb; v_look jsonb;
@@ -58140,7 +57256,6 @@ GRANT EXECUTE ON FUNCTION public.rpc_e2e_plain_count(boolean) TO authenticated;
 -- without moving the row's version or who last wrote it: the words are the
 -- same words, so nobody's open copy of the row is out of date and nobody is
 -- told it was changed.
-DROP FUNCTION IF EXISTS public.rpc_e2e_seal_rows(text, jsonb);
 CREATE OR REPLACE FUNCTION public.rpc_e2e_seal_rows(p_table text, p_rows jsonb, p_client uuid DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $eeseal$
 DECLARE v_cols text[] := public._e2e_columns(p_table); v_r jsonb; c text; v_val jsonb; v_n int := 0; v_skipped int := 0;
@@ -58250,6 +57365,14 @@ BEGIN
   IF public.current_user_role() IN ('none', 'sales', 'marketing') THEN RETURN jsonb_build_object('ok', false); END IF;
   IF jsonb_typeof(p_files) <> 'array' OR jsonb_array_length(p_files) > 500 THEN RAISE EXCEPTION 'Up to 500 files.' USING ERRCODE = '22023'; END IF;
   FOR v_f IN SELECT * FROM jsonb_array_elements(p_files) LOOP
+    -- 2303: a file given to the helper, noted by the person whose folder it is in.
+    IF v_f->>'bucket' = 'ai-files' THEN
+      IF NOT public._ai_file_mine(v_f->>'path') THEN CONTINUE; END IF;
+      INSERT INTO public._e2e_files (bucket, path, key_id) VALUES ('ai-files', v_f->>'path', NULLIF(v_f->>'key_id', '')::uuid)
+      ON CONFLICT (bucket, path) DO UPDATE SET key_id = EXCLUDED.key_id, sealed_at = now();
+      v_n := v_n + 1;
+      CONTINUE;
+    END IF;
     -- 2232: a GRC evidence file, noted by somebody who may read it (the GRC's people, or its client).
     IF COALESCE(v_f->>'bucket', 'assessment-files') = 'grc-evidence' THEN
       IF public._grc_path_ev(v_f->>'path') IS NULL OR NOT (public.is_grc_staff() OR public._grc_client_file(v_f->>'path', false)) THEN CONTINUE; END IF;
@@ -58321,13 +57444,16 @@ END $eesignin$;
 REVOKE ALL ON FUNCTION public._settings_signin_fixed() FROM PUBLIC, anon, authenticated;
 SELECT public._pg_trigger('public.settings', 'settings_signin_fixed', $pg1636$CREATE TRIGGER settings_signin_fixed BEFORE INSERT OR UPDATE ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public._settings_signin_fixed();$pg1636$);
+-- 2297: and the row as the trigger keeps it, where it is not. A new database's
+-- row is made at the top of this file, before the trigger, with the columns'
+-- first defaults (Google and Microsoft on), and was only put right by the next
+-- write to it; an older database's was put right by the updates that wrote to
+-- every row on the way, which every database is past. Only a row that differs
+-- is written.
+UPDATE public.settings SET password_login_enabled = true
+ WHERE password_login_enabled IS DISTINCT FROM true OR sso_google_enabled IS DISTINCT FROM false OR sso_microsoft_enabled IS DISTINCT FROM false;
 
 -- 2018: END
-
--- 2115: the client's views once more, now that every column this file adds to
--- an engagement or a finding is there (_client_views_make). 2220: and again at
--- the very end of the file, for the columns added after this point.
-SELECT public._client_views_make();
 
 
 -- ============================================================================
@@ -58897,6 +58023,20 @@ SELECT public._pg_constraint('public.appliances', 'appliances_2223_ck', $pg1704$
 DO $pg1706$BEGIN IF NOT public._pg_has_cols('public.appliances', ARRAY['open_hash']) THEN EXECUTE $pg1705$ALTER TABLE public.appliances ADD COLUMN IF NOT EXISTS open_hash text;$pg1705$; END IF; END$pg1706$;
 DO $pg1708$BEGIN IF NOT public._pg_has_cols('public.appliances', ARRAY['open_until']) THEN EXECUTE $pg1707$ALTER TABLE public.appliances ADD COLUMN IF NOT EXISTS open_until timestamptz;$pg1707$; END IF; END$pg1708$;
 DO $pg1710$BEGIN IF NOT public._pg_has_cols('public.appliances', ARRAY['open_by']) THEN EXECUTE $pg1709$ALTER TABLE public.appliances ADD COLUMN IF NOT EXISTS open_by uuid;$pg1709$; END IF; END$pg1710$;
+-- 2252 (#877, the SOC's part 3): THE TESTING APPLIANCE WITH A SENSOR, LENT TO
+-- AN ENGAGEMENT. [stated] Arian, 12 December 2026, of the sensor on a client's
+-- network: "Both options set in settings", one of them the testing appliance
+-- with a sensor (one Kali VM for their internal testing and monitoring alike).
+-- An engagement of that client uses it as its appliance instead of a new one,
+-- one engagement at a time (rpc_appliance_lend): this row is that use, with no
+-- build, key or address of its own (the sensor's are the machine's); its
+-- testers reach it through the hub while the engagement runs, its working area
+-- is wiped at the engagement's end (rpc_appliance_end), and the sensor carries
+-- on.
+DO $sa2252a$BEGIN IF NOT public._pg_has_cols('public.appliances', ARRAY['sensor_id']) THEN
+  EXECUTE 'ALTER TABLE public.appliances ADD COLUMN IF NOT EXISTS sensor_id uuid REFERENCES public.soc_sensors(id) ON DELETE SET NULL';
+END IF; END$sa2252a$;
+SELECT public._pg_index($sa2252b$CREATE UNIQUE INDEX IF NOT EXISTS appliances_sensor_uq ON public.appliances (sensor_id) WHERE sensor_id IS NOT NULL AND status <> 'ended';$sa2252b$);
 
 CREATE TABLE IF NOT EXISTS public.appliance_events (
   id bigserial PRIMARY KEY,
@@ -58904,12 +58044,15 @@ CREATE TABLE IF NOT EXISTS public.appliance_events (
   at timestamptz NOT NULL DEFAULT now(),
   -- status and action: what happened to it, kept whatever the firm keeps;
   -- the rest is the evidence log, kept here only where the firm chose it.
-  kind text NOT NULL CHECK (kind IN ('status', 'action', 'session', 'connection', 'workbench', 'ssh', 'sudo')),
+  kind text NOT NULL CHECK (kind IN ('status', 'action', 'session', 'connection', 'workbench', 'ssh', 'sudo', 'purple')),   -- 2309: purple
   actor text NOT NULL DEFAULT '' CHECK (char_length(actor) <= 200),
   summary text NOT NULL CHECK (char_length(summary) BETWEEN 1 AND 2000),
   detail jsonb CHECK (detail IS NULL OR pg_column_size(detail) <= 65536)
 );
 SELECT public._pg_index($pg1711$CREATE INDEX IF NOT EXISTS appliance_events_by ON public.appliance_events (appliance_id, at DESC, id DESC);$pg1711$);
+-- 2309: and a Purple Team run, which the appliance notes as it starts and ends
+SELECT public._pg_constraint('public.appliance_events', 'appliance_events_kind_check', $pg2309h$ALTER TABLE public.appliance_events ADD CONSTRAINT appliance_events_kind_check
+  CHECK (kind IN ('status', 'action', 'session', 'connection', 'workbench', 'ssh', 'sudo', 'purple'));$pg2309h$);
 
 -- ── The firm's choices, each its default until set ─────────────────────────
 -- Delivery: told by the client portal (and an email, and the SharePoint
@@ -59100,7 +58243,8 @@ GRANT SELECT (id, profile_id, mode, public_key, vpn_address, tunnel_ip, label, j
   ON public.hub_testers TO authenticated;
 GRANT SELECT (id, assessment_id, client_id, ref, status, tunnel_ip, public_key, platforms, end_date, network, delivery, package, state,
               build_until, first_seen, last_seen, created_by, created_at, updated_at, end_requested_at, end_requested_by, ended_at,
-              signin, toolset, nessus)
+              signin, toolset, nessus,
+              sensor_id)   -- 2252: one lent from the client's sensor
   ON public.appliances TO authenticated;
 GRANT SELECT ON public.appliance_events TO authenticated;
 GRANT ALL ON public.hub_settings, public.hub_testers, public.appliances, public.appliance_events TO service_role;
@@ -59411,6 +58555,8 @@ BEGIN
   SELECT * INTO x FROM public.appliances WHERE id = p_id;
   IF x.id IS NULL OR NOT public._appliance_may(x.assessment_id) THEN RETURN jsonb_build_object('error', 'You cannot build this appliance.'); END IF;
   IF x.status IN ('ending', 'ended') THEN RETURN jsonb_build_object('error', 'It has been ended, and is not built again.'); END IF;
+  -- 2252: one lent from the client's sensor is that sensor, built from it on Monitoring
+  IF x.sensor_id IS NOT NULL THEN RETURN jsonb_build_object('error', 'This is the client''s testing appliance with a sensor: it is built from their sensor, on Monitoring.'); END IF;
   IF p_code IS NULL OR p_code !~ '^pbld_[0-9a-f]{8}_[0-9a-f]{56}$' THEN RETURN jsonb_build_object('error', 'That is not a build code.'); END IF;
   UPDATE public.appliances SET build_hash = encode(extensions.digest(p_code, 'sha256'), 'hex'), build_until = now() + interval '1 day', updated_at = now() WHERE id = p_id;
   PERFORM public._appliance_event(p_id, 'action', 'A command to build it again made');
@@ -59435,11 +58581,12 @@ BEGIN
     RETURN jsonb_build_object('error', 'Only the lead and testers on its engagement open it.');
   END IF;
   IF x.status IN ('ending', 'ended') THEN RETURN jsonb_build_object('error', 'Its engagement has been ended.'); END IF;
-  IF x.public_key IS NULL THEN RETURN jsonb_build_object('error', 'It has not been built yet.'); END IF;
+  IF x.public_key IS NULL AND x.sensor_id IS NULL THEN RETURN jsonb_build_object('error', 'It has not been built yet.'); END IF;
   IF p_code IS NULL OR p_code !~ '^pwbo_[0-9a-f]{8}_[0-9a-f]{56}$' THEN RETURN jsonb_build_object('error', 'That is not a sign-in code.'); END IF;
   UPDATE public.appliances SET open_hash = encode(extensions.digest(p_code, 'sha256'), 'hex'), open_until = now() + interval '2 minutes', open_by = v_me
    WHERE id = p_id;
-  RETURN jsonb_build_object('success', true, 'tunnel_ip', host(x.tunnel_ip));
+  -- 2252: one lent from the client's sensor is at that sensor's address
+  RETURN jsonb_build_object('success', true, 'tunnel_ip', host(COALESCE(x.tunnel_ip, (SELECT ss.tunnel_ip FROM public.soc_sensors ss WHERE ss.id = x.sensor_id))));
 END $apopen$;
 REVOKE ALL ON FUNCTION public.rpc_appliance_open(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_appliance_open(uuid, text) TO authenticated;
@@ -59526,6 +58673,11 @@ BEGIN
   IF x.id IS NULL OR NOT public._appliance_may(x.assessment_id) THEN RETURN jsonb_build_object('error', 'You cannot change this appliance.'); END IF;
   IF x.status = 'ended' THEN RETURN jsonb_build_object('error', 'It has ended.'); END IF;
   IF jsonb_typeof(d) <> 'object' THEN RETURN jsonb_build_object('error', 'Nothing to change.'); END IF;
+  -- 2252: one lent from the client's sensor changes its way in and its end date alone (its network, its build and how it
+  -- reached them are their sensor's, on Monitoring)
+  IF x.sensor_id IS NOT NULL AND (d - ARRAY['end_date', 'signin']) <> '{}'::jsonb THEN
+    RETURN jsonb_build_object('error', 'This is the client''s testing appliance with a sensor: its way in and its end date change here, the rest on their sensor, on Monitoring.');
+  END IF;
   IF d ? 'end_date' THEN
     IF jsonb_typeof(d -> 'end_date') = 'null' THEN v_end := NULL;
     ELSE
@@ -59588,11 +58740,80 @@ BEGIN
   UPDATE public.appliances SET status = v_now, end_requested_at = now(), end_requested_by = public.current_profile_id(),
          ended_at = CASE WHEN v_now = 'ended' THEN now() END, build_hash = NULL, build_until = NULL, updated_at = now()
    WHERE id = p_id;
-  PERFORM public._appliance_event(p_id, 'action', CASE WHEN v_now = 'ended' THEN 'Ended before it ever connected' ELSE 'End engagement asked for: it wipes itself as it next hears from the hub' END);
+  PERFORM public._appliance_event(p_id, 'action', CASE WHEN v_now = 'ended' THEN 'Ended before it ever connected'
+    -- 2252: lent from the client's sensor, only the engagement's part of it ends
+    WHEN x.sensor_id IS NOT NULL THEN 'End engagement asked for: it wipes its working area as it next hears from the hub, and its monitoring carries on'
+    ELSE 'End engagement asked for: it wipes itself as it next hears from the hub' END);
   RETURN jsonb_build_object('success', true, 'status', v_now);
 END $apend$;
 REVOKE ALL ON FUNCTION public.rpc_appliance_end(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_appliance_end(uuid) TO authenticated;
+
+-- 2252: THE CLIENT'S TESTING APPLIANCE WITH A SENSOR, USED BY AN ENGAGEMENT
+-- AS ITS APPLIANCE instead of a new one (SOC-DESIGN.md, phase 3): one
+-- engagement at a time, while it is built and not ending; its way in and its
+-- end date the engagement's (the firm's defaults unless chosen), its tools and
+-- Nessus as it was built. Nothing is built or sent: the machine is already on
+-- their network. { success, id, ref } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_appliance_lend(p_assessment uuid, p_opts jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aplend$
+DECLARE a public.assessments; o jsonb := COALESCE(p_opts, '{}'::jsonb); ch jsonb := public._hub_choices(); x public.soc_sensors;
+        v_end date; v_days numeric; v_signin text; v_id uuid; v_by text;
+BEGIN
+  IF NOT public._appliance_may(p_assessment) THEN RETURN jsonb_build_object('error', 'You cannot give this engagement an appliance.'); END IF;
+  IF jsonb_typeof(o) <> 'object' OR (o - ARRAY['signin', 'end_date']) <> '{}'::jsonb THEN
+    RETURN jsonb_build_object('error', 'Theirs is used with its way in and its end date alone.');
+  END IF;
+  SELECT * INTO a FROM public.assessments WHERE id = p_assessment;
+  IF NOT public._soc_on() THEN RETURN jsonb_build_object('error', 'The SOC is switched off for this firm, so their sensor is not reached.'); END IF;
+  SELECT * INTO x FROM public.soc_sensors WHERE client_id = a.client_id AND form = 'appliance' AND status <> 'ended' FOR UPDATE;
+  IF x.id IS NULL THEN RETURN jsonb_build_object('error', 'This client has no testing appliance with a sensor: make one on Monitoring, or make the engagement an appliance of its own.'); END IF;
+  IF x.status IN ('building', 'ending') OR x.public_key IS NULL THEN
+    RETURN jsonb_build_object('error', CASE WHEN x.status = 'ending' THEN 'Their testing appliance with a sensor is being ended.' ELSE 'Their testing appliance with a sensor has not been built yet.' END);
+  END IF;
+  SELECT COALESCE(NULLIF(b.job_code, ''), b.name, 'another engagement') INTO v_by
+    FROM public.appliances l JOIN public.assessments b ON b.id = l.assessment_id
+   WHERE l.sensor_id = x.id AND l.status <> 'ended' LIMIT 1;
+  IF v_by IS NOT NULL THEN
+    RETURN jsonb_build_object('error', 'Their testing appliance is in use by ' || v_by || ' until that engagement ends it (one engagement at a time).');
+  END IF;
+  IF o ? 'end_date' AND jsonb_typeof(o -> 'end_date') = 'string' THEN
+    BEGIN v_end := (o ->> 'end_date')::date; EXCEPTION WHEN OTHERS THEN RETURN jsonb_build_object('error', 'Its end date is not a date.'); END;
+    IF v_end < current_date THEN RETURN jsonb_build_object('error', 'Its end date has passed.'); END IF;
+  ELSIF NOT (o ? 'end_date') AND jsonb_typeof(ch -> 'defaults' -> 'days') = 'number' THEN
+    v_days := (ch -> 'defaults' ->> 'days')::numeric;
+    v_end := current_date + v_days::integer;
+  END IF;
+  v_signin := COALESCE(o ->> 'signin', ch -> 'defaults' ->> 'signin', 'hub_keys');
+  IF NOT (v_signin IN (SELECT jsonb_array_elements_text(ch -> 'access' -> 'ways'))) THEN
+    RETURN jsonb_build_object('error', 'Choose a way testers sign in that your firm offers (Settings, Internal Testing).');
+  END IF;
+  INSERT INTO public.appliances (assessment_id, client_id, ref, sensor_id, status, platforms, end_date, network, delivery, package, created_by,
+                                 signin, toolset, nessus, first_seen, last_seen)
+  VALUES (p_assessment, a.client_id, x.ref, x.id, CASE WHEN x.status = 'connected' THEN 'connected' WHEN x.status = 'waiting' THEN 'waiting' ELSE 'offline' END,
+          x.platforms, v_end, '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, public.current_profile_id(), v_signin,
+          COALESCE(NULLIF(x.package ->> 'toolset', ''), ch -> 'defaults' ->> 'toolset', 'full'),
+          COALESCE((x.package ->> 'nessus')::boolean, (ch -> 'defaults' ->> 'nessus')::boolean, true), NULL, NULL)
+  RETURNING id INTO v_id;
+  PERFORM public._appliance_event(v_id, 'action', 'The client''s testing appliance with a sensor taken for this engagement: its testers reach it through the hub until it is ended');
+  RETURN jsonb_build_object('success', true, 'id', v_id, 'ref', x.ref);
+END $aplend$;
+REVOKE ALL ON FUNCTION public.rpc_appliance_lend(uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_appliance_lend(uuid, jsonb) TO authenticated;
+-- 2252: the clients' testing appliances with a sensor, for the engagements' cards: which are built, where each is, and
+-- the engagement using it now. The firm's own people alone; nothing of its keys, codes or what the hub said.
+CREATE OR REPLACE FUNCTION public.rpc_appliance_lendable() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $aplendable$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_delivery_staff() OR NOT public._soc_on() THEN RETURN '[]'::jsonb; END IF;
+  RETURN COALESCE((SELECT jsonb_agg(jsonb_build_object('client_id', x.client_id, 'id', x.id, 'ref', x.ref, 'status', x.status, 'built', x.public_key IS NOT NULL,
+           'tunnel_ip', host(x.tunnel_ip),
+           'in_use', (SELECT jsonb_build_object('appliance_id', l.id, 'assessment_id', l.assessment_id) FROM public.appliances l
+                       WHERE l.sensor_id = x.id AND l.status <> 'ended' LIMIT 1)) ORDER BY x.created_at)
+    FROM public.soc_sensors x WHERE x.form = 'appliance' AND x.status <> 'ended' AND public.can_access_client(x.client_id)), '[]'::jsonb);
+END $aplendable$;
+REVOKE ALL ON FUNCTION public.rpc_appliance_lendable() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_appliance_lendable() TO authenticated;
 
 -- Removed, with what happened to it: only once it has ended (its evidence
 -- saved first, where the firm wants it). { success } or { error }.
@@ -59681,6 +58902,8 @@ BEGIN
   v_soc := public._soc_on() AND EXISTS (SELECT 1 FROM public.soc_sensors x WHERE x.status <> 'ended' AND x.public_key IS NOT NULL);
   ch := public._hub_choices();
   RETURN jsonb_build_object('success', true, 'on', v_on OR v_vpn OR v_soc, 'internal', v_on, 'vpn', v_vpn, 'soc', v_soc,
+    -- 2309: whether the firm has Purple Team on: its testing appliances offer the client's IT its test accounts then alone
+    'purple', public._purple_on(),
     -- 2249: each client's sensor, built, while the SOC is on: a peer that reaches the hub's own service alone
     'sensors', CASE WHEN v_soc THEN COALESCE((
       SELECT jsonb_agg(jsonb_build_object('id', x.id, 'client_id', x.client_id, 'ref', x.ref, 'form', x.form, 'public_key', x.public_key,
@@ -59690,7 +58913,10 @@ BEGIN
                               'hub_ip', regexp_replace(split_part(h.tunnel_cidr, '/', 1), '\.0$', '.1')),
     'evidence', ch -> 'evidence', 'delivery', ch -> 'delivery',
     'appliances', CASE WHEN v_on THEN COALESCE((
-      SELECT jsonb_agg(jsonb_build_object('id', x.id, 'ref', x.ref, 'public_key', x.public_key, 'tunnel_ip', host(x.tunnel_ip), 'status', x.status,
+      -- 2252: one lent from the client's sensor: at the sensor's address, with no peer of its own (the sensor's is the machine's)
+      SELECT jsonb_agg(jsonb_build_object('id', x.id, 'ref', x.ref, 'public_key', x.public_key, 'sensor_id', x.sensor_id,
+               'tunnel_ip', host(COALESCE(x.tunnel_ip, (SELECT ss.tunnel_ip FROM public.soc_sensors ss WHERE ss.id = x.sensor_id AND ss.status <> 'ended' AND ss.public_key IS NOT NULL))),
+               'status', x.status,
                'end', x.status = 'ending', 'end_date', x.end_date, 'network', x.network, 'delivery', x.delivery,
                -- who reaches it: the tunnels and VPN addresses of the testers on its engagement
                'testers', COALESCE((SELECT jsonb_agg(DISTINCT host(t.tunnel_ip)) FROM public.hub_testers t
@@ -59708,7 +58934,7 @@ BEGIN
                             FROM public.profile_ssh_keys k JOIN public.profiles p ON p.id = k.profile_id AND p.active = true
                            WHERE public._appliance_tester(k.profile_id, x.assessment_id)), '[]'::jsonb) ELSE '[]'::jsonb END)
              ORDER BY x.created_at)
-        FROM public.appliances x WHERE x.status <> 'ended' AND x.public_key IS NOT NULL), '[]'::jsonb) ELSE '[]'::jsonb END,
+        FROM public.appliances x WHERE x.status <> 'ended' AND (x.public_key IS NOT NULL OR (x.sensor_id IS NOT NULL AND v_soc))), '[]'::jsonb) ELSE '[]'::jsonb END,
     -- every tester's way in, while either module is on; none suspended or past its end
     'testers', CASE WHEN v_on OR v_vpn THEN COALESCE((
       SELECT jsonb_agg(jsonb_build_object('id', t.id, 'mode', t.mode, 'public_key', t.public_key, 'tunnel_ip', host(t.tunnel_ip),
@@ -59740,7 +58966,12 @@ BEGIN
     SELECT * INTO x FROM public.appliances WHERE id = (it ->> 'id')::uuid FOR UPDATE;
     CONTINUE WHEN x.id IS NULL OR x.status = 'ended';
     v_state := jsonb_strip_nulls(jsonb_build_object('transport', left(it ->> 'transport', 60), 'lan', it -> 'lan', 'checks', it -> 'checks',
-                 'nessus', left(it ->> 'nessus', 60), 'vault', left(it ->> 'vault', 30), 'version', left(it ->> 'version', 40), 'at', now()));
+                 'nessus', left(it ->> 'nessus', 60), 'vault', left(it ->> 'vault', 30), 'version', left(it ->> 'version', 40), 'at', now(),
+                 -- 2309: Purple Team's: its test accounts set at its console (never what they are), its copy of Atomic Red Team
+                 'purple', CASE WHEN jsonb_typeof(it -> 'purple') = 'object' THEN jsonb_strip_nulls(jsonb_build_object(
+                   'windows', CASE WHEN jsonb_typeof(it #> '{purple,windows}') = 'boolean' THEN it #> '{purple,windows}' END,
+                   'ssh', CASE WHEN jsonb_typeof(it #> '{purple,ssh}') = 'boolean' THEN it #> '{purple,ssh}' END,
+                   'atomics', CASE WHEN COALESCE(it #>> '{purple,atomics}', '') ~ '^[0-9a-f]{40}$' THEN it #>> '{purple,atomics}' END)) END));
     IF pg_column_size(v_state) > 32768 THEN v_state := jsonb_build_object('at', now(), 'transport', left(it ->> 'transport', 60)); END IF;
     v_new := CASE
       WHEN jsonb_typeof(it -> 'ended') = 'boolean' AND (it ->> 'ended')::boolean AND x.status = 'ending' THEN 'ended'
@@ -59763,7 +58994,7 @@ BEGIN
         WHEN 'connected' THEN CASE WHEN x.first_seen IS NULL THEN 'Connected for the first time' ELSE 'Connected again' END
                               || COALESCE(' (' || NULLIF(left(it ->> 'transport', 60), '') || ')', '')
         WHEN 'offline' THEN 'Not connected'
-        WHEN 'ended' THEN 'Ended: its keys and working area wiped'
+        WHEN 'ended' THEN CASE WHEN x.sensor_id IS NOT NULL THEN 'Ended: its working area wiped, and its monitoring carries on' ELSE 'Ended: its keys and working area wiped' END   -- 2252
         ELSE v_new END, NULL, 'The hub');
     END IF;
     v_n := v_n + 1;
@@ -59786,7 +59017,7 @@ BEGIN
   v_keep := public._hub_choices() -> 'evidence' ->> 'keep';
   IF v_keep IS DISTINCT FROM 'hub_and_db' THEN RETURN jsonb_build_object('success', true, 'n', 0, 'kept', 'hub'); END IF;
   FOR e IN SELECT value FROM jsonb_array_elements(p_events) LOOP
-    CONTINUE WHEN jsonb_typeof(e) <> 'object' OR COALESCE(e ->> 'kind', '') NOT IN ('session', 'connection', 'workbench', 'ssh', 'sudo')
+    CONTINUE WHEN jsonb_typeof(e) <> 'object' OR COALESCE(e ->> 'kind', '') NOT IN ('session', 'connection', 'workbench', 'ssh', 'sudo', 'purple')
                OR NULLIF(btrim(COALESCE(e ->> 'summary', '')), '') IS NULL;
     BEGIN v_at := (e ->> 'at')::timestamptz; EXCEPTION WHEN OTHERS THEN v_at := now(); END;
     INSERT INTO public.appliance_events (appliance_id, at, kind, actor, summary, detail)
@@ -59819,7 +59050,9 @@ BEGIN
                               THEN jsonb_build_object('link', x.delivery ->> 'link', 'until', x.delivery ->> 'until') END)
              ORDER BY x.created_at DESC)
       FROM public.appliances x JOIN public.assessments a ON a.id = x.assessment_id
-     WHERE x.client_id = v_client AND x.status <> 'ended' AND x.status <> 'building'), '[]'::jsonb);
+     -- 2252: not an engagement's use of their own testing appliance with a sensor (their sensor's card, on their
+     -- security monitoring, is that machine; there is nothing for them to start or download for the engagement)
+     WHERE x.client_id = v_client AND x.status <> 'ended' AND x.status <> 'building' AND x.sensor_id IS NULL), '[]'::jsonb);
 END $apcl$;
 REVOKE ALL ON FUNCTION public.rpc_client_appliances() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_client_appliances() TO authenticated;
@@ -60142,6 +59375,9 @@ BEGIN
   ELSIF p_what = 'phishing' THEN
     -- 2235: giving the hub the passwords of the firm's relay and reporting mailbox
     RETURN public.current_user_role() = 'admin' AND public._phish_on();
+  ELSIF p_what = 'soc_apps' THEN
+    -- 2265: giving the hub the secrets of the firm's own apps for its clients' clouds
+    RETURN public.current_user_role() = 'admin' AND public._soc_on();
   ELSIF p_what = 'password' THEN
     SELECT * INTO x FROM public.appliances WHERE id = p_appliance;
     RETURN x.id IS NOT NULL AND x.signin = 'password' AND x.status <> 'ended'
@@ -60539,6 +59775,19 @@ CREATE TABLE IF NOT EXISTS public.grc_questions (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 2308: THE AI GRC (GRC-DESIGN.md, part 2). [stated] Arian, 14 December 2026, 08:15: where it runs, "in the GRC
+-- person's portal while it is open"; what it may spend, "a monthly limit the firm sets". Asked the same day: how far it goes,
+-- "People send to client (Recommended)"; when it works, "By itself while open (Recommended)"; what the limit counts,
+-- "Steps a month (Recommended)". What it made carries when it made it (`ai_at`): a person's change after that is the
+-- person's (`updated_at` past `ai_at`), and the AI GRC leaves it alone.
+DO $pg2308a$BEGIN IF NOT public._pg_has_cols('public.grc_settings', ARRAY['ai']) THEN EXECUTE $pg2308b$ALTER TABLE public.grc_settings ADD COLUMN IF NOT EXISTS ai jsonb NOT NULL DEFAULT '{}'::jsonb;$pg2308b$; END IF; END$pg2308a$;
+DO $pg2308c$BEGIN IF NOT public._pg_has_cols('public.grc_controls', ARRAY['ai_at']) THEN EXECUTE $pg2308d$ALTER TABLE public.grc_controls ADD COLUMN IF NOT EXISTS ai_at timestamptz;$pg2308d$; END IF; END$pg2308c$;
+DO $pg2308e$BEGIN IF NOT public._pg_has_cols('public.grc_evidence', ARRAY['ai_at']) THEN EXECUTE $pg2308f$ALTER TABLE public.grc_evidence ADD COLUMN IF NOT EXISTS ai_at timestamptz;$pg2308f$; END IF; END$pg2308e$;
+DO $pg2308g$BEGIN IF NOT public._pg_has_cols('public.grc_policies', ARRAY['ai_at']) THEN EXECUTE $pg2308h$ALTER TABLE public.grc_policies ADD COLUMN IF NOT EXISTS ai_at timestamptz;$pg2308h$; END IF; END$pg2308g$;
+DO $pg2308i$BEGIN IF NOT public._pg_has_cols('public.grc_risks', ARRAY['ai_at']) THEN EXECUTE $pg2308j$ALTER TABLE public.grc_risks ADD COLUMN IF NOT EXISTS ai_at timestamptz;$pg2308j$; END IF; END$pg2308i$;
+DO $pg2308k$BEGIN IF NOT public._pg_has_cols('public.grc_questions', ARRAY['ai_at']) THEN EXECUTE $pg2308l$ALTER TABLE public.grc_questions ADD COLUMN IF NOT EXISTS ai_at timestamptz;$pg2308l$; END IF; END$pg2308k$;
+SELECT public._pg_constraint('public.grc_settings', 'grc_settings_ai_ck', $ck2308$ALTER TABLE public.grc_settings ADD CONSTRAINT grc_settings_ai_ck CHECK (jsonb_typeof(ai) = 'object' AND pg_column_size(ai) <= 65536)$ck2308$);
+
 -- 2232: a database made at 2025120515 has the checks of then (words alone):
 -- each is made again, to take a seal as well.
 DO $grcwordck$
@@ -60614,6 +59863,32 @@ GRANT ALL ON public.grc_settings, public.grc_frameworks, public.grc_programmes, 
   public.grc_policies, public.grc_risks, public.grc_vendors, public.grc_audits, public.grc_findings, public.grc_questionnaires,
   public.grc_questions TO service_role;
 
+-- 2308: each step the AI GRC takes: what it was (a piece of evidence mapped to its controls, a control assessed, a
+-- question answered, a policy drafted, risks proposed for a programme), what it was on (`item`: the evidence's, the
+-- policy's or the question's id, a control's 'framework|ref', the programme's id for its risks), whose open portal took
+-- it and whether a person asked for it (its own AI button), when, and how it ended. A step is the month's count, and
+-- one still open holds its item (five minutes at most), so two portals open at once never take the same one. No words
+-- of the client's: `said` is why a step could not be taken, in the portal's own words.
+CREATE TABLE IF NOT EXISTS public.grc_ai_steps (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL CHECK (kind IN ('map', 'assess', 'answer', 'policy', 'risks')),
+  programme_id uuid NOT NULL REFERENCES public.grc_programmes(id) ON DELETE CASCADE,
+  item text NOT NULL CHECK (char_length(item) BETWEEN 1 AND 200),
+  asked boolean NOT NULL DEFAULT false,
+  by_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz,
+  outcome text CHECK (outcome IS NULL OR outcome IN ('done', 'nothing', 'failed')),
+  said text NOT NULL DEFAULT '' CHECK (char_length(said) <= 300)
+);
+SELECT public._pg_index($pg2308m$CREATE INDEX IF NOT EXISTS grc_ai_steps_started ON public.grc_ai_steps (started_at);$pg2308m$);
+SELECT public._pg_index($pg2308n$CREATE INDEX IF NOT EXISTS grc_ai_steps_item ON public.grc_ai_steps (programme_id, kind, item);$pg2308n$);
+DO $pg2308p$BEGIN IF NOT public._pg_rel_is('public.grc_ai_steps', 'rls') THEN EXECUTE $pg2308o$ALTER TABLE public.grc_ai_steps ENABLE ROW LEVEL SECURITY;$pg2308o$; END IF; END$pg2308p$;
+SELECT public._pg_policy('public.grc_ai_steps', 'grc_ai_steps_read', $pg2308q$CREATE POLICY grc_ai_steps_read ON public.grc_ai_steps FOR SELECT TO authenticated USING ((SELECT public.mfa_is_fresh()) AND (SELECT public.is_grc_staff()))$pg2308q$, false);
+REVOKE ALL ON public.grc_ai_steps FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.grc_ai_steps TO authenticated;
+GRANT ALL ON public.grc_ai_steps TO service_role;
+
 -- ── The ideal defaults, until the firm sets a choice ──────────────────────
 CREATE OR REPLACE FUNCTION public._grc_choices() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcch$
@@ -60629,9 +59904,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_te
     -- Vendors reviewed every year, a critical one every six months.
     'vendors', jsonb_build_object('review_days', 365, 'critical_days', 180) || COALESCE(s.vendors, '{}'::jsonb),
     -- A new programme shows its client their Compliance page.
-    'programmes', jsonb_build_object('client_sees', true) || COALESCE(s.programmes, '{}'::jsonb))
+    'programmes', jsonb_build_object('client_sees', true) || COALESCE(s.programmes, '{}'::jsonb),
+    -- 2308: the AI GRC: two thousand steps a month, working (not paused), Pental's prompts (none of the firm's own).
+    'ai', jsonb_build_object('limit', 2000, 'paused', false, 'prompts', '{}'::jsonb) || COALESCE(s.ai, '{}'::jsonb))
   FROM public.grc_settings s WHERE s.id = 1
 $grcch$;
+-- 2308: Pental's prompt for each step of the AI GRC, until the firm writes its own (Settings, GRC). What shape its
+-- answer takes, that nothing is invented and what it is given are the portal's frame round it, not these.
+CREATE OR REPLACE FUNCTION public._grc_ai_default() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $grcaid$
+  SELECT jsonb_build_object(
+    'map', 'You read one piece of evidence a firm holds for its client''s compliance programme, and name the controls of the programme''s frameworks it helps to show. Name a control only where the evidence itself shows part of what the control asks for: a passing mention of the same subject is not enough. Name none where it shows none of them.',
+    'assess', 'You assess one control of a compliance framework for a client''s programme, from the evidence and policies the firm holds for it. Decide how far the control is met: met, where they show every part of what it asks for; partly met, where they show some of it; not met, where they show none of it or show the opposite. Use only what the evidence and policies say: never take a control as met because it usually is. Say why in two to four sentences the client could read, naming what you relied on and what is missing.',
+    'answer', 'You answer one question of a security questionnaire the client is answering for one of its own customers, from the client''s evidence and approved policies alone. Answer as the client, in plain UK English, briefly and exactly, and name the evidence and policies the answer rests on. Where they do not show the answer, leave it unanswered for a person; never guess.',
+    'policy', 'You draft one policy for a client''s information security programme, from its title, the controls it is to meet and what the firm knows of the client. Write it as the client''s own policy, in plain UK English: its purpose, what it covers, who is responsible for what, what is required, and how it is reviewed. Never invent the client''s systems, people or figures: where the policy needs one the firm has not given, write a clear placeholder in square brackets for a person to fill in.',
+    'risks', 'You propose risks for a client''s risk register from the controls of its programme that are not met or only partly met. Each risk is something that could happen to the client because of a gap, not the gap itself. Score its likelihood and its impact on the firm''s scale of one to five, say how it should be treated and the plan that would reduce it, and name the controls whose gaps lead to it. Propose five at most, the most serious first, and none the register already holds.')
+$grcaid$;
+GRANT EXECUTE ON FUNCTION public._grc_ai_default() TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public._grc_choices() FROM PUBLIC, anon, authenticated;
 
 -- Pental's built-in frameworks, by the ids the portal's library gives them
@@ -60738,8 +60027,19 @@ BEGIN
   IF NOT public._grc_on() THEN RETURN jsonb_build_object('error', 'GRC is not switched on for this firm.'); END IF;
   IF public.current_user_role() IS DISTINCT FROM 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can change GRC''s settings.'); END IF;
   IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then save.'); END IF;
-  IF jsonb_typeof(d) <> 'object' OR d = '{}'::jsonb OR (d - ARRAY['risks', 'evidence', 'policies', 'vendors', 'programmes']) <> '{}'::jsonb THEN
+  IF jsonb_typeof(d) <> 'object' OR d = '{}'::jsonb OR (d - ARRAY['risks', 'evidence', 'policies', 'vendors', 'programmes', 'ai']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  -- 2308: the AI GRC's: the most steps a month, whether it is paused, and its prompts (one left empty is Pental's).
+  IF d ? 'ai' THEN
+    v := d -> 'ai';
+    IF jsonb_typeof(v) <> 'object' OR (v - ARRAY['limit', 'paused', 'prompts']) <> '{}'::jsonb
+       OR (v ? 'limit' AND NOT public._grc_int_ok(v -> 'limit', 1, 100000))
+       OR (v ? 'paused' AND jsonb_typeof(v -> 'paused') <> 'boolean')
+       OR (v ? 'prompts' AND (jsonb_typeof(v -> 'prompts') <> 'object' OR ((v -> 'prompts') - ARRAY['map', 'assess', 'answer', 'policy', 'risks']) <> '{}'::jsonb
+                              OR EXISTS (SELECT 1 FROM jsonb_each(v -> 'prompts') e WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') > 8000))) THEN
+      RETURN jsonb_build_object('error', 'The AI GRC was not saved: from 1 to 100,000 steps a month, and each prompt 8,000 characters at most.');
+    END IF;
   END IF;
   IF d ? 'risks' THEN
     v := d -> 'risks';
@@ -60784,6 +60084,7 @@ BEGIN
     policies = CASE WHEN d ? 'policies' THEN s.policies || (d -> 'policies') ELSE s.policies END,
     vendors = CASE WHEN d ? 'vendors' THEN s.vendors || (d -> 'vendors') ELSE s.vendors END,
     programmes = CASE WHEN d ? 'programmes' THEN s.programmes || (d -> 'programmes') ELSE s.programmes END,
+    ai = CASE WHEN d ? 'ai' THEN s.ai || (d -> 'ai') ELSE s.ai END,   -- 2308
     updated_by = public.current_profile_id(), updated_at = now()
    WHERE s.id = 1;
   RETURN jsonb_build_object('success', true, 'choices', public._grc_choices());
@@ -60984,13 +60285,14 @@ BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   PERFORM public._grc_words_sealed(p, ARRAY['reason', 'notes']);   -- 2232: words in the clear refused while encrypted
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
-     OR (p - ARRAY['programme_id', 'framework', 'refs', 'status', 'applicable', 'reason', 'owner_id', 'due_date', 'notes']) <> '{}'::jsonb
-     OR (p - ARRAY['programme_id', 'framework', 'refs']) = '{}'::jsonb THEN
+     OR (p - ARRAY['programme_id', 'framework', 'refs', 'status', 'applicable', 'reason', 'owner_id', 'due_date', 'notes', 'ai_step']) <> '{}'::jsonb
+     OR (p - ARRAY['programme_id', 'framework', 'refs', 'ai_step']) = '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
   BEGIN v_prog := (p ->> 'programme_id')::uuid; EXCEPTION WHEN others THEN v_prog := NULL; END;
   v_no := public._grc_open(v_prog);
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF p ? 'ai_step' AND NOT public._grc_ai_step_ok(p ->> 'ai_step', 'assess', v_prog) THEN RETURN jsonb_build_object('error', 'The AI GRC''s step was not found.'); END IF;   -- 2308
   v_fw := p ->> 'framework';
   SELECT frameworks INTO v_pfw FROM public.grc_programmes WHERE id = v_prog;
   IF v_fw IS NULL OR NOT (v_fw = ANY (v_pfw)) THEN
@@ -61032,6 +60334,8 @@ BEGIN
       updated_by = EXCLUDED.updated_by, updated_at = now();
     v_n := v_n + 1;
   END LOOP;
+  -- 2308: made by the AI GRC (its step's)
+  IF p ? 'ai_step' THEN UPDATE public.grc_controls SET ai_at = now() WHERE programme_id = v_prog AND framework = v_fw AND ref = ANY (v_refs); END IF;
   RETURN jsonb_build_object('success', true, 'changed', v_n);
 END $grcctl$;
 REVOKE ALL ON FUNCTION public.rpc_grc_controls_save(jsonb) FROM PUBLIC, anon;
@@ -61060,9 +60364,10 @@ BEGIN
   PERFORM public._grc_words_sealed(p, ARRAY['title', 'description', 'url', 'body', 'remark']);   -- 2232: words in the clear refused while encrypted
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
      OR (p - ARRAY['id', 'new_id', 'programme_id', 'title', 'description', 'kind', 'url', 'body', 'file_path', 'file_name', 'file_size', 'file_type',
-                   'controls', 'status', 'ask_client', 'due_date', 'remark', 'collected_at', 'valid_until', 'client_visible']) <> '{}'::jsonb THEN
+                   'controls', 'status', 'ask_client', 'due_date', 'remark', 'collected_at', 'valid_until', 'client_visible', 'ai_step']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
+  IF p ? 'ai_step' AND NOT (p ? 'id') THEN RETURN jsonb_build_object('error', 'The AI GRC maps evidence there is.'); END IF;   -- 2308
   v_title := btrim(COALESCE(p ->> 'title', ''));
   IF p ? 'title' AND public._grc_len(v_title) NOT BETWEEN 1 AND 300 THEN RETURN jsonb_build_object('error', 'Give the evidence a title of up to 300 characters.'); END IF;
   IF public._grc_len(p ->> 'description') > 10000 OR public._grc_len(p ->> 'body') > 100000 THEN
@@ -61100,6 +60405,7 @@ BEGIN
     v_no := public._grc_open(r.programme_id);
     IF v_no IS NOT NULL THEN RETURN v_no; END IF;
     IF p ? 'programme_id' AND (p ->> 'programme_id') IS DISTINCT FROM r.programme_id::text THEN RETURN jsonb_build_object('error', 'Evidence stays in its programme.'); END IF;
+    IF p ? 'ai_step' AND NOT public._grc_ai_step_ok(p ->> 'ai_step', 'map', r.programme_id) THEN RETURN jsonb_build_object('error', 'The AI GRC''s step was not found.'); END IF;   -- 2308
     IF p ? 'file_path' AND COALESCE(p ->> 'file_path', '') <> '' AND NOT public._grc_file_there(r.programme_id, r.id, p ->> 'file_path') THEN
       RETURN jsonb_build_object('error', 'That file was not uploaded where this evidence''s files go.');
     END IF;
@@ -61132,6 +60438,7 @@ BEGIN
       client_visible = COALESCE((p ->> 'client_visible')::boolean, client_visible),
       reviewed_by = CASE WHEN v_status IN ('accepted', 'rejected') AND r.status IS DISTINCT FROM v_status THEN public.current_profile_id() ELSE reviewed_by END,
       reviewed_at = CASE WHEN v_status IN ('accepted', 'rejected') AND r.status IS DISTINCT FROM v_status THEN now() ELSE reviewed_at END,
+      ai_at = CASE WHEN p ? 'ai_step' THEN now() ELSE ai_at END,   -- 2308
       updated_at = now()
      WHERE id = v_id;
     RETURN jsonb_build_object('success', true, 'id', v_id);
@@ -61187,8 +60494,14 @@ BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   PERFORM public._grc_words_sealed(p, ARRAY['title', 'body']);   -- 2232: words in the clear refused while encrypted
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
-     OR (p - ARRAY['id', 'programme_id', 'title', 'body', 'controls', 'owner_id', 'review_days', 'client_visible', 'status']) <> '{}'::jsonb THEN
+     OR (p - ARRAY['id', 'programme_id', 'title', 'body', 'controls', 'owner_id', 'review_days', 'client_visible', 'status', 'ai_step']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  -- 2308: the AI GRC drafts a policy there is, and sends nothing (a person sends it)
+  IF p ? 'ai_step' AND (NOT (p ? 'id') OR p ? 'status') THEN RETURN jsonb_build_object('error', 'The AI GRC drafts a policy there is, and a person sends it.'); END IF;
+  IF p ? 'ai_step' AND (NOT public._grc_ai_step_ok(p ->> 'ai_step', 'policy', (SELECT x.programme_id FROM public.grc_policies x WHERE x.id::text = p ->> 'id'))
+                       OR NOT EXISTS (SELECT 1 FROM public.grc_policies x WHERE x.id::text = p ->> 'id' AND x.status = 'draft')) THEN
+    RETURN jsonb_build_object('error', 'The AI GRC''s step was not found.');
   END IF;
   v_title := btrim(COALESCE(p ->> 'title', ''));
   IF p ? 'title' AND public._grc_len(v_title) NOT BETWEEN 1 AND 300 THEN RETURN jsonb_build_object('error', 'Give the policy a title of up to 300 characters.'); END IF;
@@ -61253,6 +60566,7 @@ BEGIN
       remark = CASE WHEN v_status = 'sent' THEN '' ELSE remark END,
       next_review = CASE WHEN v_status = 'approved' THEN current_date + v_days
                          WHEN r.status = 'approved' AND NOT v_words AND p ? 'review_days' THEN (r.approved_at::date) + v_days ELSE next_review END,
+      ai_at = CASE WHEN p ? 'ai_step' THEN now() ELSE ai_at END,   -- 2308
       updated_by = public.current_profile_id(), updated_at = now()
      WHERE id = v_id;
     RETURN jsonb_build_object('success', true, 'id', v_id);
@@ -61286,9 +60600,11 @@ BEGIN
   PERFORM public._grc_words_sealed(p, ARRAY['title', 'description', 'category', 'plan']);   -- 2232: words in the clear refused while encrypted
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
      OR (p - ARRAY['id', 'programme_id', 'title', 'description', 'category', 'owner_id', 'likelihood', 'impact', 'treatment', 'plan',
-                   'residual_likelihood', 'residual_impact', 'status', 'controls', 'review_date', 'client_visible']) <> '{}'::jsonb THEN
+                   'residual_likelihood', 'residual_impact', 'status', 'controls', 'review_date', 'client_visible', 'ai_step']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
+  -- 2308: the AI GRC proposes new risks, open and kept from the client until a person shows them
+  IF p ? 'ai_step' AND (p ? 'id' OR p ? 'status' OR p ? 'client_visible') THEN RETURN jsonb_build_object('error', 'The AI GRC proposes new risks, for a person to show the client.'); END IF;
   v_title := btrim(COALESCE(p ->> 'title', ''));
   IF p ? 'title' AND public._grc_len(v_title) NOT BETWEEN 1 AND 300 THEN RETURN jsonb_build_object('error', 'Give the risk a title of up to 300 characters.'); END IF;
   IF public._grc_len(p ->> 'description') > 10000 OR public._grc_len(p ->> 'plan') > 10000 OR public._grc_len(p ->> 'category') > 120 THEN
@@ -61347,6 +60663,7 @@ BEGIN
   v_no := public._grc_open(v_prog);
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   IF public._grc_len(v_title) = 0 THEN RETURN jsonb_build_object('error', 'Give the risk a title of up to 300 characters.'); END IF;
+  IF p ? 'ai_step' AND NOT public._grc_ai_step_ok(p ->> 'ai_step', 'risks', v_prog) THEN RETURN jsonb_build_object('error', 'The AI GRC''s step was not found.'); END IF;   -- 2308
   -- One programme's numbers, one at a time.
   SELECT client_id INTO v_client FROM public.grc_programmes WHERE id = v_prog FOR UPDATE;
   IF (SELECT count(*) FROM public.grc_risks WHERE programme_id = v_prog) >= 5000 THEN RETURN jsonb_build_object('error', 'A programme has 5,000 risks at most.'); END IF;
@@ -61357,8 +60674,9 @@ BEGIN
           COALESCE((p ->> 'likelihood')::smallint, 3), COALESCE((p ->> 'impact')::smallint, 3), COALESCE(p ->> 'treatment', 'mitigate'),
           COALESCE(p ->> 'plan', ''), v_rl, v_ri, COALESCE(p ->> 'status', 'open'), COALESCE(v_keys, '{}'),
           COALESCE(NULLIF(p ->> 'review_date', '')::date, current_date + (v_ch -> 'risks' ->> 'review_days')::int),
-          COALESCE((p ->> 'client_visible')::boolean, v_client IS NOT NULL), public.current_profile_id(), public.current_profile_id())
+          CASE WHEN p ? 'ai_step' THEN false ELSE COALESCE((p ->> 'client_visible')::boolean, v_client IS NOT NULL) END, public.current_profile_id(), public.current_profile_id())
   RETURNING id INTO v_id;
+  IF p ? 'ai_step' THEN UPDATE public.grc_risks SET ai_at = now() WHERE id = v_id; END IF;   -- 2308
   RETURN jsonb_build_object('success', true, 'id', v_id, 'ref', v_ref);
 END $grcrisk$;
 REVOKE ALL ON FUNCTION public.rpc_grc_risk_save(jsonb) FROM PUBLIC, anon;
@@ -61676,7 +60994,7 @@ BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   PERFORM public._grc_words_sealed(p, ARRAY['section', 'question', 'answer']);   -- 2232: words in the clear refused while encrypted
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
-     OR (p - ARRAY['id', 'section', 'question', 'answer', 'ask_client', 'evidence', 'policies', 'status']) <> '{}'::jsonb THEN
+     OR (p - ARRAY['id', 'section', 'question', 'answer', 'ask_client', 'evidence', 'policies', 'status', 'ai_step']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
   BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
@@ -61685,6 +61003,11 @@ BEGIN
   SELECT * INTO qn FROM public.grc_questionnaires WHERE id = r.questionnaire_id;
   v_no := public._grc_open(qn.programme_id);
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  -- 2308: the AI GRC answers, for a person to approve; it never asks the client, nor approves
+  IF p ? 'ai_step' AND (NOT public._grc_ai_step_ok(p ->> 'ai_step', 'answer', qn.programme_id) OR p ? 'ask_client' OR p ? 'question' OR p ? 'section'
+                       OR COALESCE(p ->> 'status', 'answered') NOT IN ('open', 'answered') OR qn.direction <> 'inbound' OR r.ask_client) THEN
+    RETURN jsonb_build_object('error', 'The AI GRC''s step was not found.');
+  END IF;
   IF p ? 'question' AND public._grc_len(btrim(COALESCE(p ->> 'question', ''))) NOT BETWEEN 1 AND 4000 THEN RETURN jsonb_build_object('error', 'A question is up to 4,000 characters.'); END IF;
   IF public._grc_len(p ->> 'section') > 200 OR public._grc_len(p ->> 'answer') > 20000 THEN
     RETURN jsonb_build_object('error', 'A section is 200 characters at most, and an answer 20,000.');
@@ -61716,6 +61039,7 @@ BEGIN
                                      WHEN p ? 'answer' AND btrim(p ->> 'answer') = '' THEN 'open' ELSE status END),
     answered_by = CASE WHEN p ? 'answer' AND (p ->> 'answer') IS DISTINCT FROM r.answer THEN public.current_profile_id() ELSE answered_by END,
     answered_at = CASE WHEN p ? 'answer' AND (p ->> 'answer') IS DISTINCT FROM r.answer THEN now() ELSE answered_at END,
+    ai_at = CASE WHEN p ? 'ai_step' THEN now() ELSE ai_at END,   -- 2308
     updated_at = now()
    WHERE id = v_id;
   IF (p ->> 'ask_client')::boolean IS TRUE THEN UPDATE public.grc_questionnaires SET client_visible = true WHERE id = qn.id AND NOT client_visible; END IF;
@@ -61723,6 +61047,185 @@ BEGIN
 END $grcqq$;
 REVOKE ALL ON FUNCTION public.rpc_grc_question_save(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_grc_question_save(jsonb) TO authenticated;
+
+-- ── 2308: The AI GRC ──────────────────────────────────────────────────────
+-- Its steps this month (the month by UTC), every step it started counted, one it could not take too.
+CREATE OR REPLACE FUNCTION public._grc_ai_used() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaiu$
+  SELECT count(*)::integer FROM public.grc_ai_steps WHERE started_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+$grcaiu$;
+REVOKE ALL ON FUNCTION public._grc_ai_used() FROM PUBLIC, anon, authenticated;
+-- An item another step holds: one still open (five minutes at most); for the AI GRC by itself, one it could not take
+-- in the last hour, one it found nothing to do for in the last day, and a programme whose risks it proposed in the
+-- last day.
+CREATE OR REPLACE FUNCTION public._grc_ai_held(p_kind text, p_prog uuid, p_item text, p_auto boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaih$
+  SELECT EXISTS (SELECT 1 FROM public.grc_ai_steps t WHERE t.kind = p_kind AND t.programme_id = p_prog AND t.item = p_item
+                   AND ((t.ended_at IS NULL AND t.started_at > now() - interval '5 minutes')
+                        OR (p_auto AND t.outcome = 'failed' AND t.ended_at > now() - interval '1 hour')
+                        OR (p_auto AND t.outcome = 'nothing' AND t.ended_at > now() - interval '1 day')
+                        OR (p_auto AND p_kind = 'risks' AND t.started_at > now() - interval '1 day')))
+$grcaih$;
+REVOKE ALL ON FUNCTION public._grc_ai_held(text, uuid, text, boolean) FROM PUBLIC, anon, authenticated;
+-- A step of the caller's, still open, of this kind on this programme: what the save that carries it marks as the AI's.
+CREATE OR REPLACE FUNCTION public._grc_ai_step_ok(p_step text, p_kind text, p_prog uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaiok$
+DECLARE v uuid;
+BEGIN
+  BEGIN v := p_step::uuid; EXCEPTION WHEN others THEN RETURN false; END;
+  RETURN public._ai_grc_on() AND EXISTS (SELECT 1 FROM public.grc_ai_steps t WHERE t.id = v AND t.kind = p_kind AND t.programme_id = p_prog
+                 AND t.by_id = public.current_profile_id() AND t.ended_at IS NULL AND t.started_at > now() - interval '10 minutes');
+END $grcaiok$;
+REVOKE ALL ON FUNCTION public._grc_ai_step_ok(text, text, uuid) FROM PUBLIC, anon, authenticated;
+
+-- How the month stands, for the GRC's people: { success, on, used, limit, paused, defaults, open } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_grc_ai_month() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaim$
+DECLARE v_no jsonb := public._grc_refusal(false); a jsonb := public._grc_choices() -> 'ai';
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  RETURN jsonb_build_object('success', true, 'on', public._ai_grc_on(), 'used', public._grc_ai_used(), 'limit', (a ->> 'limit')::int,
+    'paused', COALESCE((a ->> 'paused')::boolean, false), 'defaults', public._grc_ai_default(),
+    'open', (SELECT count(*) FROM public.grc_ai_steps t WHERE t.ended_at IS NULL AND t.started_at > now() - interval '5 minutes'));
+END $grcaim$;
+REVOKE ALL ON FUNCTION public.rpc_grc_ai_month() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_grc_ai_month() TO authenticated;
+
+-- Paused, or working again: a manager's (an administrator or a Senior GRC Analyst). { success, paused } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_grc_ai_pause(p_paused boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaip$
+DECLARE v_no jsonb := public._grc_refusal(true);
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF p_paused IS NULL THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+  UPDATE public.grc_settings SET ai = ai || jsonb_build_object('paused', p_paused), updated_by = public.current_profile_id(), updated_at = now() WHERE id = 1;
+  RETURN jsonb_build_object('success', true, 'paused', p_paused);
+END $grcaip$;
+REVOKE ALL ON FUNCTION public.rpc_grc_ai_pause(boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_grc_ai_pause(boolean) TO authenticated;
+
+-- The next step, taken by the caller's open portal and counted. { auto: true }: the next thing waiting, the oldest of
+-- the first kind with any, in the order evidence to map, controls to assess, questions to answer, policies to draft,
+-- risks to propose; only in active programmes, never what a person has done or changed since. Or one item a person
+-- asked for, by its own AI button: { kind, programme_id, item }. { success, step, kind, programme_id, item } or
+-- { none } or { paused } or { limit, used } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_grc_ai_next(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcain$
+DECLARE v_no jsonb := public._grc_refusal(false); a jsonb := public._grc_choices() -> 'ai'; v_auto boolean; v_kind text; v_prog uuid; v_item text;
+  v_used integer; v_step uuid; v_fw text; v_ref text; v_pfw text[]; v_status text;
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF NOT public._ai_grc_on() THEN RETURN jsonb_build_object('error', 'The AI GRC is not switched on for this firm.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['auto', 'kind', 'programme_id', 'item']) <> '{}'::jsonb THEN
+    RETURN jsonb_build_object('error', 'Nothing to do.');
+  END IF;
+  v_auto := COALESCE(p ->> 'auto', 'false') = 'true';
+  IF v_auto AND COALESCE((a ->> 'paused')::boolean, false) THEN RETURN jsonb_build_object('paused', true); END IF;
+  -- (one at a time: two portals asking at once are counted one after the other)
+  PERFORM pg_advisory_xact_lock(hashtext('grc_ai_next'));
+  v_used := public._grc_ai_used();
+  IF v_used >= (a ->> 'limit')::int THEN RETURN jsonb_build_object('limit', true, 'used', v_used); END IF;
+  IF NOT v_auto THEN
+    v_kind := p ->> 'kind'; v_item := p ->> 'item';
+    BEGIN v_prog := (p ->> 'programme_id')::uuid; EXCEPTION WHEN others THEN v_prog := NULL; END;
+    IF v_kind IS NULL OR v_kind NOT IN ('map', 'assess', 'answer', 'policy', 'risks') OR v_item IS NULL OR char_length(v_item) NOT BETWEEN 1 AND 200 THEN
+      RETURN jsonb_build_object('error', 'Nothing to do.');
+    END IF;
+    SELECT status, frameworks INTO v_status, v_pfw FROM public.grc_programmes WHERE id = v_prog;
+    IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That programme was not found.'); END IF;
+    IF v_status = 'ended' THEN RETURN jsonb_build_object('error', 'That programme has ended: start it again to change it.'); END IF;
+    IF v_kind = 'map' AND NOT EXISTS (SELECT 1 FROM public.grc_evidence e WHERE e.id::text = v_item AND e.programme_id = v_prog AND e.status IN ('submitted', 'accepted')) THEN
+      RETURN jsonb_build_object('error', 'Evidence is mapped once it is given or kept.');
+    ELSIF v_kind = 'assess' THEN
+      v_fw := split_part(v_item, '|', 1); v_ref := substr(v_item, char_length(v_fw) + 2);
+      IF v_ref = '' OR NOT (v_fw = ANY (v_pfw)) THEN RETURN jsonb_build_object('error', 'That control is not one of the programme''s.'); END IF;
+    ELSIF v_kind = 'answer' AND NOT EXISTS (SELECT 1 FROM public.grc_questions q JOIN public.grc_questionnaires qn ON qn.id = q.questionnaire_id
+                                            WHERE q.id::text = v_item AND qn.programme_id = v_prog AND qn.direction = 'inbound' AND NOT q.ask_client) THEN
+      RETURN jsonb_build_object('error', 'The AI GRC answers the questions your firm answers for its client.');
+    ELSIF v_kind = 'policy' AND NOT EXISTS (SELECT 1 FROM public.grc_policies x WHERE x.id::text = v_item AND x.programme_id = v_prog AND x.status = 'draft') THEN
+      RETURN jsonb_build_object('error', 'The AI GRC drafts a policy while it is a draft.');
+    ELSIF v_kind = 'risks' AND v_item <> v_prog::text THEN
+      RETURN jsonb_build_object('error', 'Nothing to do.');
+    END IF;
+    IF public._grc_ai_held(v_kind, v_prog, v_item, false) THEN RETURN jsonb_build_object('error', 'The AI GRC is working on that already.'); END IF;
+  ELSE
+    -- Evidence given or kept, mapped to no control, that the AI GRC has not looked at.
+    SELECT 'map', e.programme_id, e.id::text INTO v_kind, v_prog, v_item
+      FROM public.grc_evidence e JOIN public.grc_programmes g ON g.id = e.programme_id AND g.status = 'active'
+     WHERE e.status IN ('submitted', 'accepted') AND cardinality(e.controls) = 0 AND e.ai_at IS NULL
+       AND NOT public._grc_ai_held('map', e.programme_id, e.id::text, true)
+     ORDER BY e.created_at, e.id LIMIT 1;
+    -- A control that applies, with accepted evidence or an approved policy for it: not assessed by anybody yet, or
+    -- last assessed by the AI GRC and its evidence or policies changed since.
+    IF v_kind IS NULL THEN
+      WITH cand AS (
+        SELECT x.pid, x.k, max(x.at) AS at FROM (
+          SELECT e.programme_id AS pid, k, e.updated_at AS at FROM public.grc_evidence e JOIN public.grc_programmes g ON g.id = e.programme_id AND g.status = 'active',
+                 unnest(e.controls) k WHERE e.status = 'accepted' AND split_part(k, '|', 1) = ANY (g.frameworks)
+          UNION ALL
+          SELECT po.programme_id, k, po.updated_at FROM public.grc_policies po JOIN public.grc_programmes g ON g.id = po.programme_id AND g.status = 'active',
+                 unnest(po.controls) k WHERE po.status = 'approved' AND split_part(k, '|', 1) = ANY (g.frameworks)) x
+        GROUP BY x.pid, x.k)
+      SELECT 'assess', c.pid, c.k INTO v_kind, v_prog, v_item
+        FROM cand c
+        LEFT JOIN public.grc_controls gc ON gc.programme_id = c.pid AND gc.framework = split_part(c.k, '|', 1) AND gc.ref = substr(c.k, char_length(split_part(c.k, '|', 1)) + 2)
+       WHERE substr(c.k, char_length(split_part(c.k, '|', 1)) + 2) <> ''
+         AND (gc.id IS NULL
+              OR (gc.applicable AND gc.ai_at IS NULL AND gc.status = 'not_assessed' AND gc.notes = '' AND gc.reason = '')
+              OR (gc.applicable AND gc.ai_at IS NOT NULL AND gc.updated_at <= gc.ai_at AND c.at > gc.ai_at))
+         AND NOT public._grc_ai_held('assess', c.pid, c.k, true)
+       ORDER BY c.at, c.k LIMIT 1;
+    END IF;
+    -- A question of a questionnaire the client answers for a customer, open, never answered, not asked of the client.
+    IF v_kind IS NULL THEN
+      SELECT 'answer', qn.programme_id, q.id::text INTO v_kind, v_prog, v_item
+        FROM public.grc_questions q JOIN public.grc_questionnaires qn ON qn.id = q.questionnaire_id AND qn.direction = 'inbound' AND qn.status = 'open'
+        JOIN public.grc_programmes g ON g.id = qn.programme_id AND g.status = 'active'
+       WHERE q.status = 'open' AND q.answered_at IS NULL AND NOT q.ask_client AND q.ai_at IS NULL AND btrim(q.answer) = ''
+         AND NOT public._grc_ai_held('answer', qn.programme_id, q.id::text, true)
+       ORDER BY qn.created_at, q.pos, q.id LIMIT 1;
+    END IF;
+    -- A policy a person has named and not written: a first draft with no words.
+    IF v_kind IS NULL THEN
+      SELECT 'policy', x.programme_id, x.id::text INTO v_kind, v_prog, v_item
+        FROM public.grc_policies x JOIN public.grc_programmes g ON g.id = x.programme_id AND g.status = 'active'
+       WHERE x.status = 'draft' AND x.version = 1 AND x.body = '' AND x.ai_at IS NULL
+         AND NOT public._grc_ai_held('policy', x.programme_id, x.id::text, true)
+       ORDER BY x.created_at, x.id LIMIT 1;
+    END IF;
+    -- A programme with controls not met or partly met that no risk names: risks for them, once a day at most.
+    IF v_kind IS NULL THEN
+      SELECT 'risks', g.id, g.id::text INTO v_kind, v_prog, v_item
+        FROM public.grc_programmes g
+       WHERE g.status = 'active'
+         AND EXISTS (SELECT 1 FROM public.grc_controls gc WHERE gc.programme_id = g.id AND gc.applicable AND gc.status IN ('not_met', 'partial')
+                       AND NOT EXISTS (SELECT 1 FROM public.grc_risks r WHERE r.programme_id = g.id AND (gc.framework || '|' || gc.ref) = ANY (r.controls)))
+         AND NOT public._grc_ai_held('risks', g.id, g.id::text, true)
+       ORDER BY g.started_at, g.id LIMIT 1;
+    END IF;
+    IF v_kind IS NULL THEN RETURN jsonb_build_object('none', true, 'used', v_used); END IF;
+  END IF;
+  INSERT INTO public.grc_ai_steps (kind, programme_id, item, asked, by_id) VALUES (v_kind, v_prog, v_item, NOT v_auto, public.current_profile_id())
+  RETURNING id INTO v_step;
+  RETURN jsonb_build_object('success', true, 'step', v_step, 'kind', v_kind, 'programme_id', v_prog, 'item', v_item, 'used', v_used + 1);
+END $grcain$;
+REVOKE ALL ON FUNCTION public.rpc_grc_ai_next(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_grc_ai_next(jsonb) TO authenticated;
+
+-- A step ended by the portal that took it: done, nothing to do, or failed (and why, in the portal's words).
+CREATE OR REPLACE FUNCTION public.rpc_grc_ai_end(p_step uuid, p_outcome text, p_said text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $grcaie$
+DECLARE v_no jsonb := public._grc_refusal(false);
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF p_outcome IS NULL OR p_outcome NOT IN ('done', 'nothing', 'failed') THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+  UPDATE public.grc_ai_steps SET ended_at = now(), outcome = p_outcome, said = left(btrim(COALESCE(p_said, '')), 300)
+   WHERE id = p_step AND by_id = public.current_profile_id() AND ended_at IS NULL;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That step was not found.'); END IF;
+  RETURN jsonb_build_object('success', true);
+END $grcaie$;
+REVOKE ALL ON FUNCTION public.rpc_grc_ai_end(uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_grc_ai_end(uuid, text, text) TO authenticated;
 
 -- ── Removing what was added: a manager's ──────────────────────────────────
 -- An item of a programme (evidence, a policy, a risk, a vendor, an audit with
@@ -61966,8 +61469,10 @@ BEGIN
   RETURN jsonb_build_object('programmes', COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
       'id', g.id, 'name', g.name, 'status', g.status, 'frameworks', to_jsonb(g.frameworks), 'target_date', g.target_date, 'started_at', g.started_at,
+      -- (2308: a control only the AI GRC has assessed is not assessed for the client, until a person has looked at it)
       'controls', COALESCE((SELECT jsonb_agg(jsonb_build_object('framework', c.framework, 'ref', c.ref, 'status', c.status, 'applicable', c.applicable, 'reason', c.reason))
-                              FROM public.grc_controls c WHERE c.programme_id = g.id AND c.framework = ANY (g.frameworks)), '[]'::jsonb),
+                              FROM public.grc_controls c WHERE c.programme_id = g.id AND c.framework = ANY (g.frameworks)
+                                AND NOT (c.ai_at IS NOT NULL AND c.updated_at <= c.ai_at)), '[]'::jsonb),
       'firm_frameworks', COALESCE((SELECT jsonb_agg(jsonb_build_object('key', 'firm:' || f.id::text, 'name', f.name, 'short', f.short, 'version', f.version,
                                                                        'about', f.about, 'soa', f.soa, 'groups', f.groups, 'controls', f.controls))
                               FROM public.grc_frameworks f WHERE ('firm:' || f.id::text) = ANY (g.frameworks)), '[]'::jsonb),
@@ -61996,7 +61501,11 @@ BEGIN
       'questionnaires', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', q.id, 'title', q.title, 'direction', q.direction, 'requester', q.requester,
                                                                       'status', q.status, 'due_date', q.due_date,
                                                                       'questions', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', u.id, 'section', u.section,
-                                                                          'question', u.question, 'answer', u.answer, 'ask_client', u.ask_client, 'status', u.status) ORDER BY u.pos)
+                                                                          'question', u.question,
+                                                                          -- (2308: an answer only the AI GRC has written is not theirs until a person approves it)
+                                                                          'answer', CASE WHEN u.ai_at IS NOT NULL AND u.updated_at <= u.ai_at AND u.status <> 'approved' THEN '' ELSE u.answer END,
+                                                                          'ask_client', u.ask_client,
+                                                                          'status', CASE WHEN u.ai_at IS NOT NULL AND u.updated_at <= u.ai_at AND u.status <> 'approved' THEN 'open' ELSE u.status END) ORDER BY u.pos)
                                                                         FROM public.grc_questions u WHERE u.questionnaire_id = q.id), '[]'::jsonb))
                                                    ORDER BY q.due_date NULLS LAST, q.created_at)
                               FROM public.grc_questionnaires q WHERE q.programme_id = g.id AND q.client_visible), '[]'::jsonb))
@@ -62143,7 +61652,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_client_grc_answer(uuid, text) TO authentica
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- Whether it is on: its switch, and Assessments (an exercise is an
--- engagement's). The AI Purple Team's switch is kept for its part (phase 4).
+-- engagement's). The AI Purple Team's: its own switch too (2312, part 4).
 CREATE OR REPLACE FUNCTION public._purple_on() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puron$
   SELECT COALESCE((SELECT s.purple_enabled AND COALESCE(s.assessments_enabled, true) FROM public.settings s
@@ -62188,8 +61697,8 @@ GRANT EXECUTE ON FUNCTION public.rpc_purple_soc_watches(uuid) TO authenticated;
 CREATE OR REPLACE FUNCTION public._purple_word_cols(p_table text) RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $purwc$
   SELECT CASE p_table
-    WHEN 'purple_exercises' THEN ARRAY['notes']
-    WHEN 'purple_tests' THEN ARRAY['name', 'target', 'command', 'output', 'seen_how', 'outcome_note']
+    WHEN 'purple_exercises' THEN ARRAY['notes', 'hosts', 'summary']   -- 2312: and its hosts, and its report's summary
+    WHEN 'purple_tests' THEN ARRAY['name', 'target', 'command', 'output', 'seen_how', 'outcome_note', 'sigma']   -- 2312: and a miss's Sigma rule
     ELSE ARRAY[]::text[] END
 $purwc$;
 -- Words in the clear, refused while the firm's work is encrypted: each named
@@ -62245,8 +61754,26 @@ CREATE TABLE IF NOT EXISTS public.purple_exercises (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
+  -- 2312 (the AI Purple Team): its hosts as its testers list them (each line a host in the engagement's scope and
+  -- what it runs, Windows, Linux or macOS); its report's summary (the AI's draft, or a person's), and who approved
+  -- it for the client's copy; when the AI planned its tests; whether the AI finished it.
+  hosts text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(hosts, 4000)),
+  summary text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(summary, 20000)),
+  summary_ai_at timestamptz,
+  summary_ok_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  summary_ok_at timestamptz,
+  ai_at timestamptz,
+  finished_ai boolean NOT NULL DEFAULT false,
   CONSTRAINT purple_exercises_window CHECK (starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at)
 );
+DO $pg2312a$BEGIN IF NOT public._pg_has_cols('public.purple_exercises', ARRAY['hosts', 'summary', 'summary_ai_at', 'summary_ok_by', 'summary_ok_at', 'ai_at', 'finished_ai']) THEN EXECUTE $pg2312b$ALTER TABLE public.purple_exercises
+  ADD COLUMN IF NOT EXISTS hosts text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(hosts, 4000)),
+  ADD COLUMN IF NOT EXISTS summary text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(summary, 20000)),
+  ADD COLUMN IF NOT EXISTS summary_ai_at timestamptz,
+  ADD COLUMN IF NOT EXISTS summary_ok_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS summary_ok_at timestamptz,
+  ADD COLUMN IF NOT EXISTS ai_at timestamptz,
+  ADD COLUMN IF NOT EXISTS finished_ai boolean NOT NULL DEFAULT false;$pg2312b$; END IF; END$pg2312a$;
 SELECT public._pg_index($pg1764$CREATE INDEX IF NOT EXISTS purple_exercises_assessment ON public.purple_exercises (assessment_id);$pg1764$);
 SELECT public._pg_index($pg1765$CREATE INDEX IF NOT EXISTS purple_exercises_client ON public.purple_exercises (client_id);$pg1765$);
 
@@ -62279,10 +61806,87 @@ CREATE TABLE IF NOT EXISTS public.purple_tests (
   finding_id uuid REFERENCES public.findings(id) ON DELETE SET NULL,
   created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  -- 2312 (the AI Purple Team): when it planned the test; whether the defenders' answer is its own (a person's
+  -- answer makes it theirs); a miss's Sigma rule (the AI's draft, or a person's), and when the AI drafted it.
+  ai_at timestamptz,
+  outcome_ai boolean NOT NULL DEFAULT false,
+  sigma text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(sigma, 20000)),
+  sigma_ai_at timestamptz
 );
+DO $pg2312c$BEGIN IF NOT public._pg_has_cols('public.purple_tests', ARRAY['ai_at', 'outcome_ai', 'sigma', 'sigma_ai_at']) THEN EXECUTE $pg2312d$ALTER TABLE public.purple_tests
+  ADD COLUMN IF NOT EXISTS ai_at timestamptz,
+  ADD COLUMN IF NOT EXISTS outcome_ai boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS sigma text NOT NULL DEFAULT '' CHECK (public._grc_txt_ok(sigma, 20000)),
+  ADD COLUMN IF NOT EXISTS sigma_ai_at timestamptz;$pg2312d$; END IF; END$pg2312c$;
 SELECT public._pg_index($pg1766$CREATE INDEX IF NOT EXISTS purple_tests_exercise ON public.purple_tests (exercise_id, pos);$pg1766$);
 SELECT public._pg_index($pg1767$CREATE INDEX IF NOT EXISTS purple_tests_finding ON public.purple_tests (finding_id) WHERE finding_id IS NOT NULL;$pg1767$);
+
+-- 2309 (#922, phase 2): a test run from the engagement's testing appliance. [stated] Arian, 14 December 2026: the
+-- appliance reaches the hosts over WinRM and SSH as a test account the client gives, its password "On the
+-- appliance's console (Recommended)"; a run starts when "A tester presses Run (Recommended)"; "Prereqs first, clean
+-- up after each (Recommended)". Asked by one of the engagement's people (Run, Run All), taken by the hub for its
+-- appliance (rpc_hub_purple_work), ended by the hub with what the appliance said (rpc_hub_purple_done). What the
+-- appliance needs is here in the clear while it waits and runs (the host, and the firm's own command for a test of
+-- its own), and, where the firm's work is encrypted, gone from here once it has ended (the test keeps its own,
+-- sealed). Atomic Red Team's own tests are named by their GUID: the appliance reads them in its own copy.
+CREATE TABLE IF NOT EXISTS public.purple_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  test_id uuid NOT NULL REFERENCES public.purple_tests(id) ON DELETE CASCADE,
+  exercise_id uuid NOT NULL REFERENCES public.purple_exercises(id) ON DELETE CASCADE,
+  appliance_id uuid REFERENCES public.appliances(id) ON DELETE SET NULL,
+  technique text NOT NULL CHECK (technique ~ '^T[0-9]{4}(\.[0-9]{3})?$'),
+  atomic_guid uuid,
+  platform text NOT NULL CHECK (platform IN ('windows', 'linux', 'macos')),
+  executor text NOT NULL DEFAULT '' CHECK (executor IN ('', 'powershell', 'command_prompt', 'sh', 'bash')),
+  command text NOT NULL DEFAULT '' CHECK (char_length(command) <= 20000),
+  cleanup text NOT NULL DEFAULT '' CHECK (char_length(cleanup) <= 20000),
+  elevated boolean NOT NULL DEFAULT false,
+  args jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(args) = 'object'),
+  host text NOT NULL DEFAULT '' CHECK (char_length(host) <= 253),
+  status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'running', 'ran', 'failed', 'missed')),
+  said text NOT NULL DEFAULT '' CHECK (char_length(said) <= 1000),
+  asked_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  asked_at timestamptz NOT NULL DEFAULT now(),
+  taken_at timestamptz,
+  started_at timestamptz,
+  ended_at timestamptz,
+  ai boolean NOT NULL DEFAULT false,   -- 2312: sent by the AI Purple Team (in the portal of the one who asked)
+  CONSTRAINT purple_runs_what CHECK (atomic_guid IS NOT NULL OR (executor <> '' AND command <> '') OR status IN ('ran', 'failed', 'missed'))
+);
+DO $pg2312e$BEGIN IF NOT public._pg_has_cols('public.purple_runs', ARRAY['ai']) THEN EXECUTE $pg2312f$ALTER TABLE public.purple_runs ADD COLUMN IF NOT EXISTS ai boolean NOT NULL DEFAULT false;$pg2312f$; END IF; END$pg2312e$;
+
+-- 2312 (#922, part 4): EACH STEP THE AI PURPLE TEAM TAKES. [stated] Arian, 6 December 2026: the AI matches actions to
+-- alerts, drafts Sigma rules for the misses and the purple report, people approving; every AI module end to end, each
+-- step with its own prompt, fully automatic inside the signed scope by default, a person able to step in or pause. 14
+-- December 2026, 08:15, "Do all recommended": it plans, matches alerts, drafts a Sigma rule for each miss and the
+-- report, a prompt a step; a person approves what reaches the client. Asked that afternoon: it sends an exercise's
+-- tests to the appliance itself, "Yes, in scope and window (Recommended)"; where the SOC defends it answers from the
+-- matched alerts, "Yes, marked as the AI's (Recommended)"; the hosts, "Testers list them (Recommended)"; it finishes
+-- an exercise itself, "Yes, once its window closes (Recommended)". A step: an exercise planned for the hosts its
+-- testers list, started or its tests sent to its appliance inside its window, a test answered for from the SOC's
+-- alerts, an exercise finished once its window has closed, a miss's Sigma rule drafted, its report's summary drafted;
+-- whose open portal took it and whether a person asked for it, when, and how it ended. The steps that ask the firm's
+-- AI are the month's count (`_purple_ai_used`); one still open holds its item (five minutes at most), so two portals
+-- open at once never take the same one. `said` is why a step could not be taken, in the portal's own words.
+CREATE TABLE IF NOT EXISTS public.purple_ai_steps (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL CHECK (kind IN ('plan', 'start', 'run', 'answer', 'finish', 'sigma', 'summary')),
+  exercise_id uuid NOT NULL REFERENCES public.purple_exercises(id) ON DELETE CASCADE,
+  item text NOT NULL CHECK (char_length(item) BETWEEN 1 AND 200),
+  asked boolean NOT NULL DEFAULT false,
+  by_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz,
+  outcome text CHECK (outcome IS NULL OR outcome IN ('done', 'nothing', 'failed')),
+  said text NOT NULL DEFAULT '' CHECK (char_length(said) <= 300)
+);
+SELECT public._pg_index($pg2312g$CREATE INDEX IF NOT EXISTS purple_ai_steps_started ON public.purple_ai_steps (started_at);$pg2312g$);
+SELECT public._pg_index($pg2312h$CREATE INDEX IF NOT EXISTS purple_ai_steps_item ON public.purple_ai_steps (exercise_id, kind, item);$pg2312h$);
+SELECT public._pg_index($pg2309a$CREATE INDEX IF NOT EXISTS purple_runs_test ON public.purple_runs (test_id, asked_at DESC);$pg2309a$);
+SELECT public._pg_index($pg2309b$CREATE INDEX IF NOT EXISTS purple_runs_exercise ON public.purple_runs (exercise_id);$pg2309b$);
+SELECT public._pg_index($pg2309c$CREATE INDEX IF NOT EXISTS purple_runs_open ON public.purple_runs (appliance_id, asked_at) WHERE status IN ('waiting', 'running');$pg2309c$);
+SELECT public._pg_index($pg2309d$CREATE UNIQUE INDEX IF NOT EXISTS purple_runs_one_open ON public.purple_runs (test_id) WHERE status IN ('waiting', 'running');$pg2309d$);
 
 -- ── Who reads them ─────────────────────────────────────────────────────────
 -- The engagement's people (as its findings: can_write and
@@ -62301,6 +61905,20 @@ SELECT public._pg_policy('public.purple_exercises', 'purple_exercises_read', $pg
 SELECT public._pg_policy('public.purple_tests', 'purple_tests_read', $pg1776$CREATE POLICY purple_tests_read ON public.purple_tests FOR SELECT TO authenticated
   USING (exercise_id IN (SELECT e.id FROM public.purple_exercises e));$pg1776$, false);
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.purple_settings, public.purple_exercises, public.purple_tests FROM anon, authenticated;
+-- 2309: its runs from the appliance, the engagement's people's alone (the SOC's people see each test run, as before)
+DO $pg2309f$BEGIN IF NOT public._pg_rel_is('public.purple_runs', 'rls') THEN EXECUTE $pg2309e$ALTER TABLE public.purple_runs ENABLE ROW LEVEL SECURITY;$pg2309e$; END IF; END$pg2309f$;
+SELECT public._pg_policy('public.purple_runs', 'purple_runs_read', $pg2309g$CREATE POLICY purple_runs_read ON public.purple_runs FOR SELECT TO authenticated
+  USING ((SELECT public._purple_on()) AND (SELECT public.mfa_is_fresh()) AND (SELECT public.can_write())
+         AND exercise_id IN (SELECT e.id FROM public.purple_exercises e WHERE public.can_access_assessment(e.assessment_id)))$pg2309g$, false);
+REVOKE ALL ON public.purple_runs FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.purple_runs TO authenticated;
+-- 2312: the AI Purple Team's steps, read by those who read their exercise (the engagement's people; the SOC's for one it defends)
+DO $pg2312j$BEGIN IF NOT public._pg_rel_is('public.purple_ai_steps', 'rls') THEN EXECUTE $pg2312i$ALTER TABLE public.purple_ai_steps ENABLE ROW LEVEL SECURITY;$pg2312i$; END IF; END$pg2312j$;
+SELECT public._pg_policy('public.purple_ai_steps', 'purple_ai_steps_read', $pg2312k$CREATE POLICY purple_ai_steps_read ON public.purple_ai_steps FOR SELECT TO authenticated
+  USING ((SELECT public._purple_on()) AND (SELECT public.mfa_is_fresh()) AND exercise_id IN (SELECT e.id FROM public.purple_exercises e))$pg2312k$, false);
+REVOKE ALL ON public.purple_ai_steps FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.purple_ai_steps TO authenticated;
+GRANT ALL ON public.purple_ai_steps TO service_role;
 
 -- ── The ideal defaults, until the firm sets a choice ──────────────────────
 -- What a miss becomes: a finding of this rating (medium), made of each test
@@ -62310,7 +61928,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_te
   SELECT jsonb_build_object(
     'misses', jsonb_build_object(
       'severity', CASE WHEN c #>> '{misses,severity}' IN ('critical', 'high', 'medium', 'low', 'info') THEN c #>> '{misses,severity}' ELSE 'medium' END,
-      'from', CASE WHEN c #>> '{misses,from}' IN ('none', 'logged') THEN c #>> '{misses,from}' ELSE 'none' END))
+      'from', CASE WHEN c #>> '{misses,from}' IN ('none', 'logged') THEN c #>> '{misses,from}' ELSE 'none' END),
+    -- 2312: the AI Purple Team: two thousand steps a month that ask the firm's AI, working (not paused), twenty tests
+    -- at most when it plans an exercise, Pental's prompts (none of the firm's own).
+    'ai', jsonb_build_object(
+      'limit', CASE WHEN jsonb_typeof(c #> '{ai,limit}') = 'number' AND (c #>> '{ai,limit}')::numeric BETWEEN 1 AND 100000 THEN (c #>> '{ai,limit}')::numeric::integer ELSE 2000 END,
+      'paused', COALESCE(jsonb_typeof(c #> '{ai,paused}') = 'boolean' AND (c #>> '{ai,paused}')::boolean, false),
+      'tests', CASE WHEN jsonb_typeof(c #> '{ai,tests}') = 'number' AND (c #>> '{ai,tests}')::numeric BETWEEN 1 AND 100 THEN (c #>> '{ai,tests}')::numeric::integer ELSE 20 END,
+      'prompts', CASE WHEN jsonb_typeof(c #> '{ai,prompts}') = 'object' THEN c #> '{ai,prompts}' ELSE '{}'::jsonb END))
     FROM (SELECT COALESCE((SELECT s.choices FROM public.purple_settings s WHERE s.id = 1), '{}'::jsonb) AS c) x
 $purch$;
 REVOKE ALL ON FUNCTION public._purple_choices() FROM PUBLIC, anon, authenticated;
@@ -62322,16 +61947,34 @@ BEGIN
 END $purchr$;
 REVOKE ALL ON FUNCTION public.rpc_purple_choices() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_purple_choices() TO authenticated;
--- An administrator's: Settings, Purple Team. p: { misses: { severity, from } }.
+-- An administrator's: Settings, Purple Team. p: { misses: { severity, from }, ai: { limit, paused, tests, prompts } }.
+-- 2312: each part given replaces that part alone (a page from before, which gives `misses` alone, keeps `ai`).
 CREATE OR REPLACE FUNCTION public.rpc_purple_settings_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purset$
+DECLARE v_ai jsonb;
 BEGIN
   IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
   IF public.current_user_role() <> 'admin' THEN RETURN jsonb_build_object('error', 'Only an administrator can change these.'); END IF;
   IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then try again.'); END IF;
-  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['misses']) <> '{}'::jsonb
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['misses', 'ai']) <> '{}'::jsonb
      OR jsonb_typeof(COALESCE(p -> 'misses', '{}'::jsonb)) <> 'object' OR (COALESCE(p -> 'misses', '{}'::jsonb) - ARRAY['severity', 'from']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  -- 2312: the AI Purple Team's choices
+  IF p ? 'ai' THEN
+    v_ai := p -> 'ai';
+    IF jsonb_typeof(v_ai) <> 'object' OR (v_ai - ARRAY['limit', 'paused', 'tests', 'prompts']) <> '{}'::jsonb THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+    IF v_ai ? 'limit' AND (jsonb_typeof(v_ai -> 'limit') <> 'number' OR (v_ai ->> 'limit')::numeric NOT BETWEEN 1 AND 100000 OR (v_ai ->> 'limit')::numeric <> trunc((v_ai ->> 'limit')::numeric)) THEN
+      RETURN jsonb_build_object('error', 'Its limit is a whole number of steps a month, from 1 to 100,000.');
+    END IF;
+    IF v_ai ? 'tests' AND (jsonb_typeof(v_ai -> 'tests') <> 'number' OR (v_ai ->> 'tests')::numeric NOT BETWEEN 1 AND 100 OR (v_ai ->> 'tests')::numeric <> trunc((v_ai ->> 'tests')::numeric)) THEN
+      RETURN jsonb_build_object('error', 'The most tests it plans for an exercise is a whole number from 1 to 100.');
+    END IF;
+    IF v_ai ? 'paused' AND jsonb_typeof(v_ai -> 'paused') <> 'boolean' THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+    IF v_ai ? 'prompts' AND (jsonb_typeof(v_ai -> 'prompts') <> 'object' OR ((v_ai -> 'prompts') - ARRAY['plan', 'answer', 'sigma', 'summary']) <> '{}'::jsonb
+       OR EXISTS (SELECT 1 FROM jsonb_each(v_ai -> 'prompts') e WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') > 8000)) THEN
+      RETURN jsonb_build_object('error', 'Each of its prompts is words, up to 8,000 characters.');
+    END IF;
   END IF;
   IF p #>> '{misses,severity}' IS NOT NULL AND p #>> '{misses,severity}' NOT IN ('critical', 'high', 'medium', 'low', 'info') THEN
     RETURN jsonb_build_object('error', 'A rating is critical, high, medium, low or informational.');
@@ -62339,7 +61982,7 @@ BEGIN
   IF p #>> '{misses,from}' IS NOT NULL AND p #>> '{misses,from}' NOT IN ('none', 'logged') THEN
     RETURN jsonb_build_object('error', 'A finding is made of a test nobody saw, or of one seen only in the logs too.');
   END IF;
-  UPDATE public.purple_settings SET choices = p, updated_by = public.current_profile_id(), updated_at = now() WHERE id = 1;
+  UPDATE public.purple_settings SET choices = COALESCE(choices, '{}'::jsonb) || p, updated_by = public.current_profile_id(), updated_at = now() WHERE id = 1;
   RETURN jsonb_build_object('success', true);
 END $purset$;
 REVOKE ALL ON FUNCTION public.rpc_purple_settings_save(jsonb) FROM PUBLIC, anon;
@@ -62369,16 +62012,49 @@ END $purts$;
 REVOKE ALL ON FUNCTION public._purple_ts(text) FROM PUBLIC, anon, authenticated;
 
 -- ── Exercises ──────────────────────────────────────────────────────────────
--- p: { id? | assessment_id, name, defender, starts_at, ends_at, notes, status }.
+-- 2312: an exercise's hosts as its testers list them, where the database can read them: NULL where each line is a host
+-- in the engagement's scope and what it runs (Windows, Linux or macOS), else why not. Sealed, the page that wrote them
+-- has checked them, and this takes its word.
+CREATE OR REPLACE FUNCTION public._purple_hosts_why(p_assessment uuid, p_hosts text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purhsw$
+DECLARE l text; m text[]; v_why text; v_n integer := 0;
+BEGIN
+  IF p_hosts IS NULL OR btrim(p_hosts) = '' OR public._e2e_sealed_text(p_hosts) THEN RETURN NULL; END IF;
+  FOR l IN SELECT btrim(x) FROM regexp_split_to_table(p_hosts, E'\n') x WHERE btrim(x) <> '' LOOP
+    v_n := v_n + 1;
+    IF v_n > 100 THEN RETURN 'List 100 hosts at most.'; END IF;
+    m := regexp_match(l, '^(\S+)[[:space:],;]+(windows|linux|macos|mac os|macintosh)$', 'i');
+    IF m IS NULL THEN RETURN 'Give each host on a line of its own, and what it runs: Windows, Linux or macOS (for example, 10.0.0.5 Windows).'; END IF;
+    v_why := public._purple_host_why(p_assessment, m[1]);
+    IF v_why IS NOT NULL THEN RETURN v_why; END IF;
+  END LOOP;
+  RETURN NULL;
+END $purhsw$;
+REVOKE ALL ON FUNCTION public._purple_hosts_why(uuid, text) FROM PUBLIC, anon, authenticated;
+-- 2312: a step of the AI Purple Team's, of the caller's, still open, of this kind on this exercise: what the save that
+-- carries it marks as the AI's.
+CREATE OR REPLACE FUNCTION public._purple_ai_step_ok(p_step text, p_kind text, p_ex uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraok$
+DECLARE v uuid;
+BEGIN
+  BEGIN v := p_step::uuid; EXCEPTION WHEN others THEN RETURN false; END;
+  RETURN public._ai_purple_on() AND EXISTS (SELECT 1 FROM public.purple_ai_steps t WHERE t.id = v AND t.kind = p_kind AND t.exercise_id = p_ex
+                 AND t.ended_at IS NULL AND t.by_id = public.current_profile_id() AND t.started_at > now() - interval '10 minutes');
+END $puraok$;
+REVOKE ALL ON FUNCTION public._purple_ai_step_ok(text, text, uuid) FROM PUBLIC, anon, authenticated;
+
+-- p: { id? | assessment_id, name, defender, runs, starts_at, ends_at, notes, status, hosts }.
+-- 2312: hosts, as its testers list them (_purple_hosts_why).
 -- Made planning; running once a test is run or it is started; finished by
 -- rpc_purple_finish alone; a finished one opened again ('running') by a manager.
+-- 2309: runs, by hand or from the engagement's testing appliance (where it has one not ended).
 CREATE OR REPLACE FUNCTION public.rpc_purple_exercise_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purex$
 DECLARE v_id uuid; r public.purple_exercises; v_aid uuid; v_client uuid; v_no jsonb; v_def text; v_s timestamptz; v_e timestamptz;
-        v_status text; v_me uuid := public.current_profile_id();
+        v_status text; v_me uuid := public.current_profile_id(); v_runs text; v_why text;
 BEGIN
   IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object'
-     OR (p - ARRAY['id', 'assessment_id', 'name', 'defender', 'starts_at', 'ends_at', 'notes', 'status']) <> '{}'::jsonb THEN
+     OR (p - ARRAY['id', 'assessment_id', 'name', 'defender', 'runs', 'starts_at', 'ends_at', 'notes', 'status', 'hosts']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
   BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
@@ -62396,7 +62072,7 @@ BEGIN
   END IF;
   v_no := public._purple_refusal(v_aid);
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
-  PERFORM public._purple_words_sealed(p, ARRAY['notes']);   -- 2232's rule: words in the clear refused while encrypted
+  PERFORM public._purple_words_sealed(p, ARRAY['notes', 'hosts']);   -- 2232's rule: words in the clear refused while encrypted (2312: and its hosts)
   v_status := COALESCE(p ->> 'status', r.status, 'planning');
   IF v_status NOT IN ('planning', 'running', 'finished') THEN RETURN jsonb_build_object('error', 'An exercise is planned, running or finished.'); END IF;
   IF v_id IS NULL AND v_status <> 'planning' THEN RETURN jsonb_build_object('error', 'A new exercise starts as a plan.'); END IF;
@@ -62419,6 +62095,16 @@ BEGIN
   IF v_def = 'soc' AND v_def IS DISTINCT FROM r.defender AND NOT public._purple_soc_watches(v_client) THEN
     RETURN jsonb_build_object('error', 'Your SOC does not watch this client: their own team defends.');
   END IF;
+  -- 2309: run by hand, or from the engagement's testing appliance
+  v_runs := COALESCE(p ->> 'runs', r.runs, 'hand');
+  IF v_runs NOT IN ('hand', 'appliance') THEN RETURN jsonb_build_object('error', 'Its tests are run by hand, or from the engagement''s testing appliance.'); END IF;
+  IF v_runs = 'appliance' AND v_runs IS DISTINCT FROM r.runs
+     AND NOT EXISTS (SELECT 1 FROM public.appliances a WHERE a.assessment_id = v_aid AND a.status NOT IN ('ending', 'ended')) THEN
+    RETURN jsonb_build_object('error', 'This engagement has no testing appliance: its tests are run by hand.');
+  END IF;
+  IF v_runs = 'hand' AND r.runs = 'appliance' AND EXISTS (SELECT 1 FROM public.purple_runs x WHERE x.exercise_id = v_id AND x.status IN ('waiting', 'running')) THEN
+    RETURN jsonb_build_object('error', 'A test is waiting for the appliance, or running on it: let it end first.');
+  END IF;
   v_s := CASE WHEN p ? 'starts_at' THEN public._purple_ts(p ->> 'starts_at') ELSE r.starts_at END;
   v_e := CASE WHEN p ? 'ends_at' THEN public._purple_ts(p ->> 'ends_at') ELSE r.ends_at END;
   IF (p ? 'starts_at' AND btrim(COALESCE(p ->> 'starts_at', '')) <> '' AND v_s IS NULL)
@@ -62427,15 +62113,22 @@ BEGIN
   END IF;
   IF v_s IS NOT NULL AND v_e IS NOT NULL AND v_e <= v_s THEN RETURN jsonb_build_object('error', 'Its window ends after it starts.'); END IF;
   IF p ? 'notes' AND public._grc_len(COALESCE(p ->> 'notes', '')) > 10000 THEN RETURN jsonb_build_object('error', 'Notes are up to 10,000 characters.'); END IF;
+  -- 2312: its hosts
+  IF p ? 'hosts' THEN
+    IF public._grc_len(COALESCE(p ->> 'hosts', '')) > 4000 THEN RETURN jsonb_build_object('error', 'Its hosts are up to 4,000 characters.'); END IF;
+    v_why := public._purple_hosts_why(v_aid, p ->> 'hosts');
+    IF v_why IS NOT NULL THEN RETURN jsonb_build_object('error', v_why); END IF;
+  END IF;
   IF v_id IS NULL THEN
-    INSERT INTO public.purple_exercises (assessment_id, client_id, name, defender, starts_at, ends_at, notes, created_by, updated_by)
-    VALUES (v_aid, v_client, btrim(p ->> 'name'), v_def, v_s, v_e, COALESCE(p ->> 'notes', ''), v_me, v_me)
+    INSERT INTO public.purple_exercises (assessment_id, client_id, name, defender, runs, starts_at, ends_at, notes, hosts, created_by, updated_by)
+    VALUES (v_aid, v_client, btrim(p ->> 'name'), v_def, v_runs, v_s, v_e, COALESCE(p ->> 'notes', ''), COALESCE(p ->> 'hosts', ''), v_me, v_me)
     RETURNING id INTO v_id;
   ELSE
     UPDATE public.purple_exercises SET
       name = CASE WHEN p ? 'name' THEN btrim(p ->> 'name') ELSE name END,
-      defender = v_def, starts_at = v_s, ends_at = v_e,
+      defender = v_def, runs = v_runs, starts_at = v_s, ends_at = v_e,
       notes = CASE WHEN p ? 'notes' THEN COALESCE(p ->> 'notes', '') ELSE notes END,
+      hosts = CASE WHEN p ? 'hosts' THEN COALESCE(p ->> 'hosts', '') ELSE hosts END,   -- 2312
       status = v_status,
       started_at = CASE WHEN v_status = 'running' THEN COALESCE(started_at, now()) ELSE started_at END,
       updated_by = v_me, updated_at = now()
@@ -62448,12 +62141,13 @@ GRANT EXECUTE ON FUNCTION public.rpc_purple_exercise_save(jsonb) TO authenticate
 
 -- ── Tests ──────────────────────────────────────────────────────────────────
 -- p: { exercise_id, tests: [{ technique, tactic, atomic_guid, name, platform,
--- command, target }] }: up to 500 at a time, 1,000 an exercise.
+-- command, target }], ai_step? }: up to 500 at a time, 1,000 an exercise.
+-- 2312: ai_step, the AI Purple Team's plan of it: each test marked as the AI's, and the exercise as planned by it.
 CREATE OR REPLACE FUNCTION public.rpc_purple_tests_add(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purta$
 DECLARE v_ex public.purple_exercises; v_eid uuid; v_no jsonb; t jsonb; v_pos integer; v_n integer := 0; v_guid uuid; v_me uuid := public.current_profile_id();
 BEGIN
-  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['exercise_id', 'tests']) <> '{}'::jsonb
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['exercise_id', 'tests', 'ai_step']) <> '{}'::jsonb
      OR jsonb_typeof(p -> 'tests') IS DISTINCT FROM 'array' THEN
     RETURN jsonb_build_object('error', 'Nothing to add.');
   END IF;
@@ -62467,6 +62161,7 @@ BEGIN
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
   PERFORM public._purple_words_sealed(p, ARRAY[]::text[]);   -- each test's words (2232's rule)
   IF v_ex.status = 'finished' THEN RETURN jsonb_build_object('error', 'This exercise is finished: open it again to change it.'); END IF;
+  IF p ? 'ai_step' AND NOT public._purple_ai_step_ok(p ->> 'ai_step', 'plan', v_eid) THEN RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.'); END IF;   -- 2312
   IF jsonb_array_length(p -> 'tests') = 0 OR jsonb_array_length(p -> 'tests') > 500 THEN RETURN jsonb_build_object('error', 'Add from 1 to 500 tests at a time.'); END IF;
   IF (SELECT count(*) FROM public.purple_tests x WHERE x.exercise_id = v_eid) + jsonb_array_length(p -> 'tests') > 1000 THEN
     RETURN jsonb_build_object('error', 'An exercise has 1,000 tests at most.');
@@ -62487,12 +62182,12 @@ BEGIN
     IF public._grc_len(COALESCE(t ->> 'command', '')) > 20000 THEN RETURN jsonb_build_object('error', 'A command is up to 20,000 characters.'); END IF;
     IF public._grc_len(COALESCE(t ->> 'target', '')) > 500 THEN RETURN jsonb_build_object('error', 'What it runs against is up to 500 characters.'); END IF;
     v_pos := v_pos + 1;
-    INSERT INTO public.purple_tests (exercise_id, pos, technique, tactic, atomic_guid, name, platform, command, target, created_by)
+    INSERT INTO public.purple_tests (exercise_id, pos, technique, tactic, atomic_guid, name, platform, command, target, created_by, ai_at)
     VALUES (v_eid, v_pos, t ->> 'technique', COALESCE(t ->> 'tactic', ''), v_guid, btrim(t ->> 'name'), COALESCE(t ->> 'platform', ''),
-            COALESCE(t ->> 'command', ''), COALESCE(t ->> 'target', ''), v_me);
+            COALESCE(t ->> 'command', ''), COALESCE(t ->> 'target', ''), v_me, CASE WHEN p ? 'ai_step' THEN now() END);
     v_n := v_n + 1;
   END LOOP;
-  UPDATE public.purple_exercises SET updated_by = v_me, updated_at = now() WHERE id = v_eid;
+  UPDATE public.purple_exercises SET updated_by = v_me, updated_at = now(), ai_at = CASE WHEN p ? 'ai_step' THEN now() ELSE ai_at END WHERE id = v_eid;
   RETURN jsonb_build_object('success', true, 'added', v_n);
 END $purta$;
 REVOKE ALL ON FUNCTION public.rpc_purple_tests_add(jsonb) FROM PUBLIC, anon;
@@ -62561,6 +62256,262 @@ END $purts$;
 REVOKE ALL ON FUNCTION public.rpc_purple_test_save(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_purple_test_save(jsonb) TO authenticated;
 
+-- ── 2309: its tests run from the engagement's testing appliance ───────────────────────────────────────────────
+-- A host for a run, by the engagement's scope where the database can read it: NULL where it is in it, else why not.
+-- An address, a network (10.0.0.0/24), a range of addresses (10.0.0.1-10.0.0.50, or 10.0.0.1-50), a name, a name
+-- under *.a name, or the host of a URL, each a word of a line of the scope (or of a phase's). Where the scope is
+-- sealed (the firm's encryption), the page that opened it has checked the host against it, and this takes its word.
+CREATE OR REPLACE FUNCTION public._purple_host_why(p_assessment uuid, p_host text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purhw$
+DECLARE v_scope text; v_h text := lower(btrim(COALESCE(p_host, ''))); v_ip inet; w text; v_lo inet; v_hi inet; m text[];
+BEGIN
+  IF v_h = '' OR char_length(v_h) > 253 OR v_h !~ '^[a-z0-9]([a-z0-9.:-]*[a-z0-9])?$' THEN
+    RETURN 'Give each test its host: an address or a name in the engagement''s scope.';
+  END IF;
+  BEGIN v_ip := v_h::inet; EXCEPTION WHEN others THEN v_ip := NULL; END;
+  IF v_ip IS NOT NULL AND masklen(v_ip) <> (CASE WHEN family(v_ip) = 4 THEN 32 ELSE 128 END) THEN
+    RETURN 'A host is one address, not a network.';
+  END IF;
+  v_scope := public._phish_scope_plain(p_assessment);
+  IF v_scope IS NULL THEN RETURN NULL; END IF;
+  FOR w IN SELECT x FROM regexp_split_to_table(lower(v_scope), '[[:space:],;]+') x WHERE x <> '' LOOP
+    IF w ~ '^[0-9.]+/[0-9]{1,2}$' OR w ~ '^[0-9a-f:]+/[0-9]{1,3}$' THEN
+      BEGIN
+        IF v_ip IS NOT NULL AND v_ip <<= w::cidr THEN RETURN NULL; END IF;
+      EXCEPTION WHEN others THEN NULL; END;
+      CONTINUE;
+    END IF;
+    m := regexp_match(w, '^([0-9]+\.[0-9]+\.[0-9]+\.)([0-9]+)-(?:([0-9]+\.[0-9]+\.[0-9]+\.)?([0-9]+))$');
+    IF m IS NOT NULL THEN
+      BEGIN
+        v_lo := (m[1] || m[2])::inet; v_hi := (COALESCE(m[3], m[1]) || m[4])::inet;
+        IF v_ip IS NOT NULL AND family(v_ip) = 4 AND v_ip >= v_lo AND v_ip <= v_hi THEN RETURN NULL; END IF;
+      EXCEPTION WHEN others THEN NULL; END;
+      CONTINUE;
+    END IF;
+    w := regexp_replace(regexp_replace(w, '^[a-z][a-z0-9+.-]*://', ''), '^[^@/]*@', '');   -- a URL: its host
+    w := regexp_replace(w, '[/?#].*$', '');
+    w := regexp_replace(w, ':[0-9]+$', '');
+    w := btrim(w, '.()[]<>"''');
+    CONTINUE WHEN w = '';
+    IF w = v_h THEN RETURN NULL; END IF;
+    IF left(w, 2) = '*.' AND v_ip IS NULL AND right(v_h, char_length(w) - 1) = substr(w, 2) THEN RETURN NULL; END IF;
+  END LOOP;
+  RETURN v_h || ' is not in the engagement''s scope.';
+END $purhw$;
+REVOKE ALL ON FUNCTION public._purple_host_why(uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- The engagement's testing appliance an exercise runs from: its latest not ended.
+CREATE OR REPLACE FUNCTION public._purple_appliance(p_assessment uuid) RETURNS public.appliances
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purapp$
+  SELECT a.* FROM public.appliances a WHERE a.assessment_id = p_assessment AND a.status NOT IN ('ending', 'ended') ORDER BY a.created_at DESC LIMIT 1;
+$purapp$;
+REVOKE ALL ON FUNCTION public._purple_appliance(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Run, or Run All: each test of the exercise queued for the engagement's appliance, while the exercise is running and
+-- inside its window. p: { exercise_id, runs: [{ test_id, host, platform, target?, args?, executor?, command?,
+-- cleanup?, elevated? }] }: target, the test's own record of its host (sealed where the firm's work is encrypted);
+-- args, the test's arguments the tester changed; executor, command, cleanup and elevated for the firm's own test
+-- alone, as the page reads them (Atomic Red Team's are the appliance's own copy's, by GUID). A test waiting or
+-- running already, or answered for by the defenders, is not run again.
+CREATE OR REPLACE FUNCTION public.rpc_purple_run(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purrun$
+DECLARE v_ex public.purple_exercises; v_eid uuid; v_no jsonb; v_app public.appliances; x jsonb; t public.purple_tests; v_tid uuid;
+        v_host text; v_plat text; v_why text; v_me uuid := public.current_profile_id(); v_ids uuid[] := ARRAY[]::uuid[]; v_rid uuid;
+        v_exe text; v_cmd text; v_cln text; v_args jsonb; v_el boolean; v_seen uuid[] := ARRAY[]::uuid[]; v_rows jsonb := '[]'::jsonb; y jsonb;
+BEGIN
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['exercise_id', 'runs', 'ai_step']) <> '{}'::jsonb
+     OR jsonb_typeof(p -> 'runs') IS DISTINCT FROM 'array' OR jsonb_array_length(p -> 'runs') NOT BETWEEN 1 AND 200 THEN
+    RETURN jsonb_build_object('error', 'Nothing to run.');
+  END IF;
+  BEGIN v_eid := (p ->> 'exercise_id')::uuid; EXCEPTION WHEN others THEN v_eid := NULL; END;
+  SELECT * INTO v_ex FROM public.purple_exercises WHERE id = v_eid FOR UPDATE;
+  IF NOT FOUND THEN
+    IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+    RETURN jsonb_build_object('error', 'That exercise was not found.');
+  END IF;
+  v_no := public._purple_refusal(v_ex.assessment_id);
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF v_ex.runs <> 'appliance' THEN RETURN jsonb_build_object('error', 'This exercise''s tests are run by hand: record each run.'); END IF;
+  IF v_ex.status = 'finished' THEN RETURN jsonb_build_object('error', 'This exercise is finished: open it again to run more.'); END IF;
+  IF v_ex.status <> 'running' THEN RETURN jsonb_build_object('error', 'Start the exercise first: its tests run while it is running.'); END IF;
+  IF v_ex.starts_at IS NOT NULL AND now() < v_ex.starts_at THEN
+    RETURN jsonb_build_object('error', 'Its window has not opened yet: its tests run inside it.', 'opens', v_ex.starts_at);
+  END IF;
+  IF v_ex.ends_at IS NOT NULL AND now() >= v_ex.ends_at THEN RETURN jsonb_build_object('error', 'Its window has closed: its tests run inside it.'); END IF;
+  -- 2312: the AI Purple Team sends them inside a window with both ends set alone
+  IF p ? 'ai_step' AND (NOT public._purple_ai_step_ok(p ->> 'ai_step', 'run', v_ex.id) OR v_ex.starts_at IS NULL OR v_ex.ends_at IS NULL OR now() < v_ex.starts_at) THEN
+    RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.');
+  END IF;
+  v_app := public._purple_appliance(v_ex.assessment_id);
+  IF v_app.id IS NULL THEN RETURN jsonb_build_object('error', 'This engagement has no testing appliance to run them.'); END IF;
+  FOR x IN SELECT * FROM jsonb_array_elements(p -> 'runs') LOOP
+    IF jsonb_typeof(x) <> 'object' OR (x - ARRAY['test_id', 'host', 'platform', 'target', 'args', 'executor', 'command', 'cleanup', 'elevated']) <> '{}'::jsonb THEN
+      RETURN jsonb_build_object('error', 'Nothing to run.');
+    END IF;
+    PERFORM public._purple_words_sealed(x, ARRAY['target']);   -- (the test's own record, sealed as its words are)
+    BEGIN v_tid := (x ->> 'test_id')::uuid; EXCEPTION WHEN others THEN v_tid := NULL; END;
+    SELECT * INTO t FROM public.purple_tests WHERE id = v_tid AND exercise_id = v_ex.id FOR UPDATE;
+    IF NOT FOUND OR v_tid = ANY (v_seen) THEN RETURN jsonb_build_object('error', 'A test given is not one of this exercise''s, or is given twice.'); END IF;
+    v_seen := v_seen || v_tid;
+    IF t.outcome IS NOT NULL THEN RETURN jsonb_build_object('error', 'The defenders have answered for a test''s run: it stays as it was run.', 'test_id', t.id); END IF;
+    IF EXISTS (SELECT 1 FROM public.purple_runs r WHERE r.test_id = t.id AND r.status IN ('waiting', 'running')) THEN
+      RETURN jsonb_build_object('error', 'A test is waiting for the appliance already, or running on it.', 'test_id', t.id);
+    END IF;
+    v_plat := x ->> 'platform';
+    IF v_plat IS NULL OR v_plat NOT IN ('windows', 'linux', 'macos') THEN
+      RETURN jsonb_build_object('error', 'Say whether each test runs on Windows, Linux or macOS.', 'test_id', t.id);
+    END IF;
+    v_host := lower(btrim(COALESCE(x ->> 'host', '')));
+    v_why := public._purple_host_why(v_ex.assessment_id, v_host);
+    IF v_why IS NOT NULL THEN RETURN jsonb_build_object('error', v_why, 'test_id', t.id); END IF;
+    v_args := COALESCE(x -> 'args', '{}'::jsonb);
+    IF jsonb_typeof(v_args) <> 'object' OR pg_column_size(v_args) > 32768
+       OR EXISTS (SELECT 1 FROM jsonb_each(v_args) e WHERE e.key !~ '^[A-Za-z0-9_]{1,80}$' OR jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') > 4000) THEN
+      RETURN jsonb_build_object('error', 'A test''s arguments are words, each up to 4,000 characters.', 'test_id', t.id);
+    END IF;
+    IF t.atomic_guid IS NULL THEN
+      v_exe := COALESCE(x ->> 'executor', '');
+      v_cmd := COALESCE(x ->> 'command', ''); v_cln := COALESCE(x ->> 'cleanup', '');
+      v_el := COALESCE(jsonb_typeof(x -> 'elevated') = 'boolean' AND (x ->> 'elevated')::boolean, false);
+      IF NOT (v_exe = ANY (CASE v_plat WHEN 'windows' THEN ARRAY['powershell', 'command_prompt'] ELSE ARRAY['sh', 'bash'] END)) THEN
+        RETURN jsonb_build_object('error', CASE v_plat WHEN 'windows' THEN 'A test of your own on Windows runs in PowerShell or the command prompt.'
+                                                       ELSE 'A test of your own on Linux or macOS runs in sh or bash.' END, 'test_id', t.id);
+      END IF;
+      IF btrim(v_cmd) = '' OR char_length(v_cmd) > 20000 OR char_length(v_cln) > 20000 THEN
+        RETURN jsonb_build_object('error', 'A test of your own needs its command (up to 20,000 characters) to run.', 'test_id', t.id);
+      END IF;
+      -- (where its words are not sealed, the command run is the test's own)
+      IF NOT public._e2e_sealed_text(t.command) AND btrim(t.command) <> btrim(v_cmd) THEN
+        RETURN jsonb_build_object('error', 'The command given is not the test''s own: reload the page and run it again.', 'test_id', t.id);
+      END IF;
+    ELSE
+      v_exe := ''; v_cmd := ''; v_cln := ''; v_el := false;
+    END IF;
+    v_rows := v_rows || jsonb_build_array(jsonb_build_object('test', t.id, 'technique', t.technique, 'guid', t.atomic_guid, 'platform', v_plat,
+                'executor', v_exe, 'command', v_cmd, 'cleanup', v_cln, 'elevated', v_el, 'args', v_args, 'host', v_host,
+                'target', CASE WHEN x ? 'target' THEN to_jsonb(COALESCE(x ->> 'target', '')) END));
+  END LOOP;
+  -- (every one checked first: none queued where one is refused)
+  FOR y IN SELECT * FROM jsonb_array_elements(v_rows) LOOP
+    IF jsonb_typeof(y -> 'target') = 'string' THEN
+      UPDATE public.purple_tests SET target = y ->> 'target', updated_at = now() WHERE id = (y ->> 'test')::uuid;
+    END IF;
+    INSERT INTO public.purple_runs (test_id, exercise_id, appliance_id, technique, atomic_guid, platform, executor, command, cleanup, elevated, args, host, asked_by, ai)
+    VALUES ((y ->> 'test')::uuid, v_ex.id, v_app.id, y ->> 'technique', (y ->> 'guid')::uuid, y ->> 'platform', y ->> 'executor', y ->> 'command',
+            y ->> 'cleanup', (y ->> 'elevated')::boolean, y -> 'args', y ->> 'host', v_me, p ? 'ai_step')
+    RETURNING id INTO v_rid;
+    v_ids := v_ids || v_rid;
+  END LOOP;
+  RETURN jsonb_build_object('success', true, 'ids', to_jsonb(v_ids), 'appliance', v_app.status);
+END $purrun$;
+REVOKE ALL ON FUNCTION public.rpc_purple_run(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_run(jsonb) TO authenticated;
+
+-- A run that waits, stopped by one of the engagement's people before the appliance takes it.
+CREATE OR REPLACE FUNCTION public.rpc_purple_run_stop(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purrst$
+DECLARE r public.purple_runs; v_ex public.purple_exercises; v_no jsonb;
+BEGIN
+  SELECT * INTO r FROM public.purple_runs WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN
+    IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+    RETURN jsonb_build_object('error', 'That run was not found.');
+  END IF;
+  SELECT * INTO v_ex FROM public.purple_exercises WHERE id = r.exercise_id;
+  v_no := public._purple_refusal(v_ex.assessment_id);
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF r.status = 'running' THEN RETURN jsonb_build_object('error', 'The appliance has it already: it runs to its end, its cleanup with it.'); END IF;
+  IF r.status <> 'waiting' THEN RETURN jsonb_build_object('error', 'That run has ended.'); END IF;
+  UPDATE public.purple_runs SET status = 'missed', said = 'Stopped before the appliance took it.', ended_at = now(),
+         host = CASE WHEN public._e2e_active() THEN '' ELSE host END, command = '', cleanup = '', args = '{}'::jsonb
+   WHERE id = r.id;
+  RETURN jsonb_build_object('success', true);
+END $purrst$;
+REVOKE ALL ON FUNCTION public.rpc_purple_run_stop(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_run_stop(uuid) TO authenticated;
+
+-- The hub's: what cannot run now said (its exercise not running, out of its window, finished; its appliance ended; or
+-- taken and not ended in an hour), and the runs waiting for the appliances connected to it now (p_appliances: the hub
+-- says which), each taken (running) with what the appliance needs, and when its exercise's window closes.
+CREATE OR REPLACE FUNCTION public.rpc_hub_purple_work(p_token text, p_appliances uuid[]) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hpurw$
+DECLARE v_out jsonb; v_e2e boolean := public._e2e_active();
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  IF NOT public._purple_on() THEN RETURN jsonb_build_object('runs', '[]'::jsonb); END IF;
+  UPDATE public.purple_runs r SET status = 'missed', ended_at = now(),
+         said = CASE WHEN e.status = 'finished' THEN 'The exercise was finished before the appliance ran it.'
+                     WHEN e.status <> 'running' THEN 'The exercise was not running when the appliance could run it.'
+                     WHEN e.ends_at IS NOT NULL AND now() >= e.ends_at THEN 'The exercise''s window closed before the appliance ran it.'
+                     WHEN NOT EXISTS (SELECT 1 FROM public.appliances a WHERE a.id = r.appliance_id AND a.status NOT IN ('ending', 'ended'))
+                       THEN 'The testing appliance was ended before it ran it.'
+                     ELSE 'The appliance took it and said nothing of it for an hour.' END,
+         host = CASE WHEN v_e2e THEN '' ELSE r.host END, command = '', cleanup = '', args = '{}'::jsonb
+    FROM public.purple_exercises e
+   WHERE e.id = r.exercise_id AND r.status IN ('waiting', 'running')
+     AND (e.status <> 'running' OR (e.ends_at IS NOT NULL AND now() >= e.ends_at)
+          OR NOT EXISTS (SELECT 1 FROM public.appliances a WHERE a.id = r.appliance_id AND a.status NOT IN ('ending', 'ended'))
+          OR (r.status = 'running' AND r.taken_at < now() - interval '1 hour'));
+  WITH t AS (
+    UPDATE public.purple_runs r SET status = 'running', taken_at = now()
+      FROM public.purple_exercises e
+     WHERE e.id = r.exercise_id AND r.status = 'waiting' AND r.appliance_id = ANY (COALESCE(p_appliances, ARRAY[]::uuid[]))
+       AND e.status = 'running' AND (e.starts_at IS NULL OR now() >= e.starts_at) AND (e.ends_at IS NULL OR now() < e.ends_at)
+       -- 2309: one at a time for each appliance, the first asked first (in its exercise's order), the next once the one
+       -- before has ended: each runs inside the hour it was taken, however many were sent at once
+       AND NOT EXISTS (SELECT 1 FROM public.purple_runs b WHERE b.appliance_id = r.appliance_id AND b.status = 'running')
+       AND r.id = (SELECT w.id FROM public.purple_runs w JOIN public.purple_exercises we ON we.id = w.exercise_id JOIN public.purple_tests wt ON wt.id = w.test_id
+                    WHERE w.appliance_id = r.appliance_id AND w.status = 'waiting' AND we.status = 'running'
+                      AND (we.starts_at IS NULL OR now() >= we.starts_at) AND (we.ends_at IS NULL OR now() < we.ends_at)
+                    ORDER BY w.asked_at, wt.pos, w.id LIMIT 1)
+    RETURNING r.id, r.appliance_id, r.technique, r.atomic_guid, r.platform, r.executor, r.command, r.cleanup, r.elevated, r.args, r.host,
+              e.ends_at, r.asked_at)
+  SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', t.id, 'appliance', t.appliance_id, 'technique', t.technique,
+           'guid', t.atomic_guid, 'platform', t.platform, 'executor', NULLIF(t.executor, ''), 'command', NULLIF(t.command, ''),
+           'cleanup', NULLIF(t.cleanup, ''), 'elevated', CASE WHEN t.atomic_guid IS NULL THEN t.elevated END, 'args', t.args,
+           'host', t.host, 'until', t.ends_at)) ORDER BY t.asked_at), '[]'::jsonb)
+    INTO v_out FROM t;
+  RETURN jsonb_build_object('runs', v_out);
+END $hpurw$;
+REVOKE ALL ON FUNCTION public.rpc_hub_purple_work(text, uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_purple_work(text, uuid[]) TO anon, service_role;
+
+-- The hub's: how each run went, as its appliance said. p_runs: [{ id, outcome: 'ran' | 'failed', said, started_at,
+-- ended_at, printed }]. The run ended; its test run (or failed) when it started, by whoever pressed Run, with what it
+-- printed (in the clear: where the firm's work is encrypted, an open page of the engagement's people seals it, as the
+-- words from before, rpc_purple_plain_words); the exercise running. What the appliance needed, gone from the run
+-- where the firm's work is encrypted.
+CREATE OR REPLACE FUNCTION public.rpc_hub_purple_done(p_token text, p_runs jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $hpurd$
+DECLARE it jsonb; r public.purple_runs; v_out text; v_at timestamptz; v_end timestamptz; v_n integer := 0; v_e2e boolean := public._e2e_active();
+BEGIN
+  IF NOT public._hub_token_ok(p_token) THEN RETURN jsonb_build_object('error', 'That hub token is not this firm''s.'); END IF;
+  IF jsonb_typeof(p_runs) IS DISTINCT FROM 'array' OR jsonb_array_length(p_runs) > 200 THEN RETURN jsonb_build_object('error', 'A list of up to 200 runs.'); END IF;
+  FOR it IN SELECT value FROM jsonb_array_elements(p_runs) LOOP
+    CONTINUE WHEN jsonb_typeof(it) <> 'object' OR COALESCE(it ->> 'id', '') !~ '^[0-9a-f-]{36}$';
+    SELECT * INTO r FROM public.purple_runs WHERE id = (it ->> 'id')::uuid FOR UPDATE;
+    CONTINUE WHEN r.id IS NULL OR r.status <> 'running';
+    v_out := COALESCE(it ->> 'outcome', '');
+    CONTINUE WHEN v_out NOT IN ('ran', 'failed');
+    BEGIN v_at := (it ->> 'started_at')::timestamptz; EXCEPTION WHEN others THEN v_at := NULL; END;
+    BEGIN v_end := (it ->> 'ended_at')::timestamptz; EXCEPTION WHEN others THEN v_end := NULL; END;
+    v_at := LEAST(now(), GREATEST(r.taken_at, COALESCE(v_at, now())));
+    v_end := LEAST(now(), GREATEST(v_at, COALESCE(v_end, now())));
+    UPDATE public.purple_runs SET status = v_out, said = left(COALESCE(it ->> 'said', ''), 1000), started_at = v_at, ended_at = v_end,
+           host = CASE WHEN v_e2e THEN '' ELSE host END, command = '', cleanup = '', args = '{}'::jsonb
+     WHERE id = r.id;
+    UPDATE public.purple_tests SET status = v_out, ran_at = v_at, ran_by = r.asked_by,
+           output = left(COALESCE(it ->> 'printed', ''), 100000), updated_at = now()
+     WHERE id = r.test_id AND outcome IS NULL;
+    UPDATE public.purple_exercises SET started_at = COALESCE(started_at, v_at) WHERE id = r.exercise_id;
+    v_n := v_n + 1;
+  END LOOP;
+  RETURN jsonb_build_object('success', true, 'n', v_n);
+END $hpurd$;
+REVOKE ALL ON FUNCTION public.rpc_hub_purple_done(text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rpc_hub_purple_done(text, jsonb) TO anon, service_role;
+
 -- ── What the defenders saw ────────────────────────────────────────────────
 -- One answer for a run: blocked, alerted, logged or 'none' (not seen); when it
 -- was seen, by what, a note. A client's own team gives theirs in their portal
@@ -62589,19 +62540,24 @@ BEGIN
   RETURN NULL;
 END $puroc$;
 REVOKE ALL ON FUNCTION public._purple_outcome_check(public.purple_tests, public.purple_exercises, jsonb) FROM PUBLIC, anon, authenticated;
--- p: { id, outcome, seen_at, seen_how, note }.
+-- p: { id, outcome, seen_at, seen_how, note, ai_step? }. 2312: ai_step, the AI Purple Team's answer from the SOC's
+-- alerts, marked as its own; a person's answer is theirs.
 CREATE OR REPLACE FUNCTION public.rpc_purple_outcome(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purout$
 DECLARE v_id uuid; r public.purple_tests; v_ex public.purple_exercises; v_no jsonb; v_out text;
 BEGIN
   IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
-  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'outcome', 'seen_at', 'seen_how', 'note']) <> '{}'::jsonb THEN
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'outcome', 'seen_at', 'seen_how', 'note', 'ai_step']) <> '{}'::jsonb THEN
     RETURN jsonb_build_object('error', 'Nothing to save.');
   END IF;
   BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
   SELECT * INTO r FROM public.purple_tests WHERE id = v_id FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That test was not found.'); END IF;
   SELECT * INTO v_ex FROM public.purple_exercises WHERE id = r.exercise_id;
+  -- 2312: the AI's answer is for the SOC's people alone, as it answers from its alerts
+  IF p ? 'ai_step' AND (NOT public._purple_ai_step_ok(p ->> 'ai_step', 'answer', v_ex.id) OR v_ex.defender <> 'soc' OR p ->> 'outcome' IS NULL) THEN
+    RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.');
+  END IF;
   IF NOT ((public.current_user_role() = 'admin' AND public.can_access_assessment(v_ex.assessment_id))
           OR (v_ex.defender = 'soc' AND public.is_soc_staff() AND public._purple_soc_watches(v_ex.client_id))) THEN
     RETURN jsonb_build_object('error', CASE WHEN v_ex.defender = 'client' THEN 'The client''s own team answers for this exercise, in their portal.'
@@ -62617,7 +62573,8 @@ BEGIN
     seen_how = CASE WHEN v_out IS NULL OR v_out = 'none' THEN '' ELSE COALESCE(p ->> 'seen_how', '') END,
     outcome_note = CASE WHEN v_out IS NULL THEN '' ELSE COALESCE(p ->> 'note', '') END,
     outcome_by = CASE WHEN v_out IS NULL THEN NULL ELSE public.current_profile_id() END,
-    outcome_client = false, outcome_at = CASE WHEN v_out IS NULL THEN NULL ELSE now() END, updated_at = now()
+    outcome_client = false, outcome_at = CASE WHEN v_out IS NULL THEN NULL ELSE now() END, updated_at = now(),
+    outcome_ai = (p ? 'ai_step')   -- 2312
    WHERE id = v_id;
   RETURN jsonb_build_object('success', true);
 END $purout$;
@@ -62630,11 +62587,12 @@ GRANT EXECUTE ON FUNCTION public.rpc_purple_outcome(jsonb) TO authenticated;
 -- them) with no finding yet are listed, for the page to make each a finding on
 -- the engagement (its words sealed there where the firm's work is encrypted)
 -- and link it (rpc_purple_misses_linked).
+-- 2312: p: { id, ai_step? }: ai_step, the AI Purple Team finishing it once its window has closed.
 CREATE OR REPLACE FUNCTION public.rpc_purple_finish(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purfin$
 DECLARE v_id uuid; v_ex public.purple_exercises; v_no jsonb; v_me uuid := public.current_profile_id(); v_unanswered integer; v_from text;
 BEGIN
-  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id']) <> '{}'::jsonb THEN RETURN jsonb_build_object('error', 'Nothing to finish.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'ai_step']) <> '{}'::jsonb THEN RETURN jsonb_build_object('error', 'Nothing to finish.'); END IF;
   BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
   SELECT * INTO v_ex FROM public.purple_exercises WHERE id = v_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -62647,11 +62605,25 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = v_id AND t.status IN ('ran', 'failed')) THEN
     RETURN jsonb_build_object('error', 'Nothing has been run in it yet.');
   END IF;
+  -- 2312: the AI finishes one whose window closed (with both its ends set) alone
+  IF p ? 'ai_step' AND (NOT public._purple_ai_step_ok(p ->> 'ai_step', 'finish', v_id) OR v_ex.starts_at IS NULL OR v_ex.ends_at IS NULL OR now() < v_ex.ends_at) THEN
+    RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.');
+  END IF;
+  -- 2309: never while one of its tests is running on the appliance (taken within the hour); each only waiting, not run
+  UPDATE public.purple_runs SET status = 'missed', said = 'The appliance took it and said nothing of it for an hour.', ended_at = now(),
+         host = CASE WHEN public._e2e_active() THEN '' ELSE host END, command = '', cleanup = '', args = '{}'::jsonb
+   WHERE exercise_id = v_id AND status = 'running' AND taken_at < now() - interval '1 hour';
+  IF EXISTS (SELECT 1 FROM public.purple_runs x WHERE x.exercise_id = v_id AND x.status = 'running') THEN
+    RETURN jsonb_build_object('error', 'A test is running on the appliance: let it end first.');
+  END IF;
+  UPDATE public.purple_runs SET status = 'missed', said = 'The exercise was finished before the appliance ran it.', ended_at = now(),
+         host = CASE WHEN public._e2e_active() THEN '' ELSE host END, command = '', cleanup = '', args = '{}'::jsonb
+   WHERE exercise_id = v_id AND status = 'waiting';
   UPDATE public.purple_tests SET outcome = 'none', outcome_by = v_me, outcome_client = false, outcome_at = now(), updated_at = now()
    WHERE exercise_id = v_id AND status IN ('ran', 'failed') AND outcome IS NULL;
   GET DIAGNOSTICS v_unanswered = ROW_COUNT;
   UPDATE public.purple_exercises SET status = 'finished', started_at = COALESCE(started_at, now()), finished_at = now(), finished_by = v_me,
-         updated_by = v_me, updated_at = now() WHERE id = v_id;
+         updated_by = v_me, updated_at = now(), finished_ai = (p ? 'ai_step') WHERE id = v_id;
   v_from := public._purple_choices() #>> '{misses,from}';
   RETURN jsonb_build_object('success', true, 'unanswered', v_unanswered,
     'misses', COALESCE((SELECT jsonb_agg(t.id ORDER BY t.pos) FROM public.purple_tests t
@@ -62709,6 +62681,13 @@ BEGIN
   END IF;
   v_no := public._purple_refusal(v_ex.assessment_id);
   IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  -- 2309: never while one of its tests is running on the appliance (taken within the hour); one only waiting goes with it
+  UPDATE public.purple_runs SET status = 'missed', said = 'The appliance took it and said nothing of it for an hour.', ended_at = now(),
+         host = CASE WHEN public._e2e_active() THEN '' ELSE host END, command = '', cleanup = '', args = '{}'::jsonb
+   WHERE exercise_id = v_ex.id AND status = 'running' AND taken_at < now() - interval '1 hour';
+  IF EXISTS (SELECT 1 FROM public.purple_runs x WHERE x.status = 'running' AND (CASE WHEN p_kind = 'exercise' THEN x.exercise_id = p_id ELSE x.test_id = p_id END)) THEN
+    RETURN jsonb_build_object('error', CASE WHEN p_kind = 'exercise' THEN 'A test of it is running on the appliance: let it end first.' ELSE 'It is running on the appliance: let it end first.' END);
+  END IF;
   IF p_kind = 'exercise' THEN
     IF NOT public._purple_manager() THEN RETURN jsonb_build_object('error', 'Only an administrator or a Senior Penetration Tester can remove an exercise.'); END IF;
     DELETE FROM public.purple_exercises WHERE id = p_id;
@@ -62723,6 +62702,322 @@ BEGIN
 END $purrm$;
 REVOKE ALL ON FUNCTION public.rpc_purple_remove(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_purple_remove(text, uuid) TO authenticated;
+
+-- ── 2312: A MISS'S SIGMA RULE, AND THE REPORT'S SUMMARY ─────────────────────────────────────────────────────────────
+-- A miss's Sigma rule, the AI's draft or a person's: the engagement's people, and where the SOC defends, its people.
+-- p: { id, sigma, ai_step? }. Whatever the exercise's state (a miss is often known once it is finished).
+CREATE OR REPLACE FUNCTION public.rpc_purple_sigma_save(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $pursig$
+DECLARE v_id uuid; r public.purple_tests; v_ex public.purple_exercises;
+BEGIN
+  IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'sigma', 'ai_step']) <> '{}'::jsonb OR jsonb_typeof(p -> 'sigma') IS DISTINCT FROM 'string' THEN
+    RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+  SELECT * INTO r FROM public.purple_tests WHERE id = v_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That test was not found.'); END IF;
+  SELECT * INTO v_ex FROM public.purple_exercises WHERE id = r.exercise_id;
+  IF NOT ((public.can_write() AND public.can_access_assessment(v_ex.assessment_id))
+          OR (v_ex.defender = 'soc' AND public.is_soc_staff() AND public._purple_soc_watches(v_ex.client_id))) THEN
+    RETURN jsonb_build_object('error', 'Only the engagement''s people, and your SOC''s where it defends, can do that.');
+  END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then try again.'); END IF;
+  PERFORM public._purple_words_sealed(p, ARRAY['sigma']);   -- 2232's rule
+  IF p ? 'ai_step' AND NOT public._purple_ai_step_ok(p ->> 'ai_step', 'sigma', v_ex.id) THEN RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.'); END IF;
+  IF public._grc_len(p ->> 'sigma') > 20000 THEN RETURN jsonb_build_object('error', 'A Sigma rule is up to 20,000 characters.'); END IF;
+  UPDATE public.purple_tests SET sigma = p ->> 'sigma', sigma_ai_at = CASE WHEN p ? 'ai_step' THEN now() END, updated_at = now() WHERE id = v_id;
+  RETURN jsonb_build_object('success', true);
+END $pursig$;
+REVOKE ALL ON FUNCTION public.rpc_purple_sigma_save(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_sigma_save(jsonb) TO authenticated;
+-- The summary of an exercise's report, the AI's draft or a person's (its approval goes with a change): the
+-- engagement's people. p: { id, summary, ai_step? }. Once it has started.
+CREATE OR REPLACE FUNCTION public.rpc_purple_summary_save(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $pursum$
+DECLARE v_id uuid; v_ex public.purple_exercises; v_no jsonb;
+BEGIN
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'summary', 'ai_step']) <> '{}'::jsonb OR jsonb_typeof(p -> 'summary') IS DISTINCT FROM 'string' THEN
+    RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+  SELECT * INTO v_ex FROM public.purple_exercises WHERE id = v_id FOR UPDATE;
+  IF NOT FOUND THEN
+    IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+    RETURN jsonb_build_object('error', 'That exercise was not found.');
+  END IF;
+  v_no := public._purple_refusal(v_ex.assessment_id);
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  PERFORM public._purple_words_sealed(p, ARRAY['summary']);   -- 2232's rule
+  IF p ? 'ai_step' AND NOT public._purple_ai_step_ok(p ->> 'ai_step', 'summary', v_id) THEN RETURN jsonb_build_object('error', 'The AI Purple Team''s step was not found.'); END IF;
+  IF v_ex.status = 'planning' THEN RETURN jsonb_build_object('error', 'Its summary is written once it has started.'); END IF;
+  IF public._grc_len(p ->> 'summary') > 20000 THEN RETURN jsonb_build_object('error', 'A summary is up to 20,000 characters.'); END IF;
+  UPDATE public.purple_exercises SET summary = p ->> 'summary', summary_ai_at = CASE WHEN p ? 'ai_step' THEN now() END,
+         summary_ok_by = NULL, summary_ok_at = NULL, updated_by = public.current_profile_id(), updated_at = now() WHERE id = v_id;
+  RETURN jsonb_build_object('success', true);
+END $pursum$;
+REVOKE ALL ON FUNCTION public.rpc_purple_summary_save(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_summary_save(jsonb) TO authenticated;
+-- Approved for the client's copy, or taken back: one of the engagement's people (never the AI). p: { id, ok }.
+CREATE OR REPLACE FUNCTION public.rpc_purple_summary_ok(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $pursok$
+DECLARE v_id uuid; v_ex public.purple_exercises; v_no jsonb;
+BEGIN
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['id', 'ok']) <> '{}'::jsonb OR jsonb_typeof(p -> 'ok') IS DISTINCT FROM 'boolean' THEN
+    RETURN jsonb_build_object('error', 'Nothing to save.');
+  END IF;
+  BEGIN v_id := (p ->> 'id')::uuid; EXCEPTION WHEN others THEN v_id := NULL; END;
+  SELECT * INTO v_ex FROM public.purple_exercises WHERE id = v_id FOR UPDATE;
+  IF NOT FOUND THEN
+    IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+    RETURN jsonb_build_object('error', 'That exercise was not found.');
+  END IF;
+  v_no := public._purple_refusal(v_ex.assessment_id);
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF (p ->> 'ok')::boolean AND btrim(v_ex.summary) = '' THEN RETURN jsonb_build_object('error', 'It has no summary to approve.'); END IF;
+  UPDATE public.purple_exercises SET summary_ok_by = CASE WHEN (p ->> 'ok')::boolean THEN public.current_profile_id() END,
+         summary_ok_at = CASE WHEN (p ->> 'ok')::boolean THEN now() END, updated_by = public.current_profile_id(), updated_at = now() WHERE id = v_id;
+  RETURN jsonb_build_object('success', true);
+END $pursok$;
+REVOKE ALL ON FUNCTION public.rpc_purple_summary_ok(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_summary_ok(jsonb) TO authenticated;
+
+-- ── 2312: THE AI PURPLE TEAM (PURPLE-DESIGN.md, part 4) ───────────────────────────────────────────────────────────
+-- Pental's prompt for each step that asks the firm's AI, until the firm writes its own (Settings, Purple Team). What
+-- shape its answer takes, what it is given and that nothing is invented are the portal's frame round it, not these.
+CREATE OR REPLACE FUNCTION public._purple_ai_default() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $puraid$
+  SELECT jsonb_build_object(
+    'plan', 'You plan a purple team exercise: the attacks a firm''s testers run against the hosts of its client, so that the client''s defenders learn which of them they see. Choose techniques from the list you are given, each listed with the test that would be run for it, that between them cover as many of ATT&CK''s tactics as the hosts allow, the techniques attackers most often use against such hosts first, each on a host whose platform it is listed for. Prefer those whose test needs no administrator and nothing fetched first. Never choose one whose test could damage a host or its data, stop a service people rely on, or lock anybody out.',
+    'answer', 'You are a SOC analyst saying what the SOC saw of one test of a purple team exercise, from the SOC''s own alerts on its host around the time it ran. Say alerted where one of the alerts was raised by the test itself, judged from what the alert says (its technique, its tactic, the process, command, account or file it names, and its time); blocked where such an alert says the activity was stopped, blocked or quarantined; nothing where none of them was raised by this test. Never take an alert as the test''s because it is on the same host at about the same time alone.',
+    'sigma', 'You write a Sigma rule that would detect one test of a purple team exercise the client''s defenders did not see: the behaviour the test performs, as the logs of its platform record it, never the test''s own file names or values, which an attacker would change. Use the log source the behaviour is best seen in, a detection that matches the behaviour, and a level that fits how rarely it is legitimate; tag it with its ATT&CK technique and tactic, and say under falsepositives what may set it off by mistake.',
+    'summary', 'You write the summary of a purple team exercise for the client''s security leadership, in plain UK English: what was tested and against what, how much of it the defenders blocked or alerted on and how quickly, the gaps that matter most (the tactics and techniques they did not see), and the first things to do about them. Three to five short paragraphs.')
+$puraid$;
+GRANT EXECUTE ON FUNCTION public._purple_ai_default() TO authenticated, service_role;
+-- Its steps this month that asked the firm's AI (the month by UTC), each counted, one it could not take too. Starting
+-- an exercise, sending its tests to the appliance and finishing it ask nothing of the AI, and are not counted.
+CREATE OR REPLACE FUNCTION public._purple_ai_used() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraiu$
+  SELECT count(*)::integer FROM public.purple_ai_steps WHERE kind IN ('plan', 'answer', 'sigma', 'summary')
+     AND started_at >= (date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')
+$puraiu$;
+REVOKE ALL ON FUNCTION public._purple_ai_used() FROM PUBLIC, anon, authenticated;
+-- An item another step holds: one still open (five minutes at most); for the AI by itself, one it could not take in
+-- the last hour, one it found nothing to do for in the last day, and an exercise it started, sent tests for or
+-- finished in the last ten minutes.
+CREATE OR REPLACE FUNCTION public._purple_ai_held(p_kind text, p_ex uuid, p_item text, p_auto boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraih$
+  SELECT EXISTS (SELECT 1 FROM public.purple_ai_steps t WHERE t.kind = p_kind AND t.exercise_id = p_ex AND t.item = p_item
+                   AND ((t.started_at > now() - interval '5 minutes' AND t.ended_at IS NULL)
+                        OR (p_auto AND t.outcome = 'failed' AND t.ended_at > now() - interval '1 hour')
+                        OR (p_auto AND t.outcome = 'nothing' AND t.ended_at > now() - interval '1 day')
+                        OR (p_auto AND t.outcome = 'done' AND p_kind IN ('start', 'run', 'finish') AND t.ended_at > now() - interval '10 minutes')))
+$puraih$;
+REVOKE ALL ON FUNCTION public._purple_ai_held(text, uuid, text, boolean) FROM PUBLIC, anon, authenticated;
+-- A call's first question: { error } where the person is none of those it works for, or NULL.
+CREATE OR REPLACE FUNCTION public._purple_ai_refusal() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purair$
+BEGIN
+  IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+  IF NOT (public.can_write() OR public.is_soc_staff()) THEN RETURN jsonb_build_object('error', 'Only the firm''s testers and its SOC''s people can do that.'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then try again.'); END IF;
+  RETURN NULL;
+END $purair$;
+REVOKE ALL ON FUNCTION public._purple_ai_refusal() FROM PUBLIC, anon, authenticated;
+
+-- How the month stands, for those it works for: { success, on, used, limit, paused, tests, defaults, open } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_purple_ai_month() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraim$
+DECLARE v_no jsonb := public._purple_ai_refusal(); a jsonb := public._purple_choices() -> 'ai';
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  RETURN jsonb_build_object('success', true, 'on', public._ai_purple_on(), 'used', public._purple_ai_used(), 'limit', (a ->> 'limit')::int,
+    'paused', COALESCE((a ->> 'paused')::boolean, false), 'tests', (a ->> 'tests')::int, 'defaults', public._purple_ai_default(),
+    'open', (SELECT count(*) FROM public.purple_ai_steps t WHERE t.ended_at IS NULL AND t.started_at > now() - interval '5 minutes'));
+END $puraim$;
+REVOKE ALL ON FUNCTION public.rpc_purple_ai_month() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_ai_month() TO authenticated;
+
+-- Paused, or working again: a manager's (an administrator or a Senior Penetration Tester). { success, paused } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_purple_ai_pause(p_paused boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraip$
+BEGIN
+  IF NOT public._purple_on() THEN RETURN jsonb_build_object('error', 'Purple Team is not switched on for this firm.'); END IF;
+  IF NOT public._purple_manager() THEN RETURN jsonb_build_object('error', 'Only an administrator or a Senior Penetration Tester can pause it.'); END IF;
+  IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('error', 'Confirm your second factor again, then try again.'); END IF;
+  IF p_paused IS NULL THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+  UPDATE public.purple_settings SET choices = jsonb_set(COALESCE(choices, '{}'::jsonb), '{ai}',
+           (CASE WHEN jsonb_typeof(choices -> 'ai') = 'object' THEN choices -> 'ai' ELSE '{}'::jsonb END) || jsonb_build_object('paused', p_paused)),
+         updated_by = public.current_profile_id(), updated_at = now() WHERE id = 1;
+  RETURN jsonb_build_object('success', true, 'paused', p_paused);
+END $puraip$;
+REVOKE ALL ON FUNCTION public.rpc_purple_ai_pause(boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_ai_pause(boolean) TO authenticated;
+
+-- The next step, taken by the caller's open portal. { auto: true }: the next thing waiting that the caller may work,
+-- in this order: an exercise's tests to send to its appliance (running, inside a window with both ends set, its hosts
+-- listed), an exercise to start (planned, its tests planned, the same window open, its appliance there), a test to
+-- answer for from the SOC's alerts (where the SOC defends, its hour after it ran passed), an exercise to finish (its
+-- window closed and nothing running on its appliance, its last test run an hour ago or more), a miss with no Sigma
+-- rule, a finished exercise with no summary, an exercise to plan (planned, its hosts listed and no tests). Or one item
+-- a person asked for, by its own AI button: { kind (plan, answer, sigma or summary), exercise_id, item }. The steps
+-- that ask the firm's AI stop at the month's limit; the others go on. { success, step, kind, exercise_id, item, used }
+-- or { none } or { paused } or { limit, used } or { error }.
+CREATE OR REPLACE FUNCTION public.rpc_purple_ai_next(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $purain$
+DECLARE v_no jsonb := public._purple_ai_refusal(); a jsonb := public._purple_choices() -> 'ai'; v_auto boolean; v_kind text; v_ex uuid; v_item text;
+  v_used integer; v_full boolean; v_step uuid; r public.purple_exercises; v_work boolean := public.can_write(); v_soc boolean := public.is_soc_staff();
+  v_from text := public._purple_choices() #>> '{misses,from}';
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF NOT public._ai_purple_on() THEN RETURN jsonb_build_object('error', 'The AI Purple Team is not switched on for this firm.'); END IF;
+  IF jsonb_typeof(COALESCE(p, 'null'::jsonb)) <> 'object' OR (p - ARRAY['auto', 'kind', 'exercise_id', 'item']) <> '{}'::jsonb THEN
+    RETURN jsonb_build_object('error', 'Nothing to do.');
+  END IF;
+  v_auto := COALESCE(p ->> 'auto', 'false') = 'true';
+  IF COALESCE((a ->> 'paused')::boolean, false) AND v_auto THEN RETURN jsonb_build_object('paused', true); END IF;
+  -- (one at a time: two portals asking at once are counted one after the other)
+  PERFORM pg_advisory_xact_lock(hashtext('purple_ai_next'));
+  v_used := public._purple_ai_used();
+  v_full := v_used >= (a ->> 'limit')::int;
+  IF NOT v_auto THEN
+    v_kind := p ->> 'kind'; v_item := p ->> 'item';
+    BEGIN v_ex := (p ->> 'exercise_id')::uuid; EXCEPTION WHEN others THEN v_ex := NULL; END;
+    IF v_kind IS NULL OR v_kind NOT IN ('plan', 'answer', 'sigma', 'summary') OR v_item IS NULL OR char_length(v_item) NOT BETWEEN 1 AND 200 THEN
+      RETURN jsonb_build_object('error', 'Nothing to do.');
+    END IF;
+    SELECT * INTO r FROM public.purple_exercises WHERE id = v_ex;
+    IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That exercise was not found.'); END IF;
+    IF v_kind = 'answer' THEN
+      IF NOT (r.defender = 'soc' AND v_soc AND public._purple_soc_watches(r.client_id)) THEN
+        RETURN jsonb_build_object('error', 'The AI Purple Team answers for your SOC, in the portal of one of its people.');
+      END IF;
+      IF r.status <> 'running' THEN RETURN jsonb_build_object('error', 'What was seen is said while the exercise runs.'); END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.id::text = v_item AND t.exercise_id = v_ex AND t.status IN ('ran', 'failed')) THEN
+        RETURN jsonb_build_object('error', 'That test has not been run yet.');
+      END IF;
+      -- (a person's answer is theirs: the AI answers again only for one unanswered, or its own)
+      IF EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.id::text = v_item AND t.outcome IS NOT NULL AND NOT t.outcome_ai) THEN
+        RETURN jsonb_build_object('error', 'One of your people has answered for that test: their answer stands.');
+      END IF;
+    ELSE
+      IF NOT (v_work AND public.can_access_assessment(r.assessment_id)) THEN RETURN jsonb_build_object('error', 'Only the engagement''s people can do that.'); END IF;
+      IF v_kind = 'plan' AND (r.status <> 'planning' OR v_item <> v_ex::text OR btrim(r.hosts) = '') THEN
+        RETURN jsonb_build_object('error', 'The AI Purple Team plans an exercise while it is planned, for the hosts its testers list.');
+      ELSIF v_kind = 'plan' AND EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = v_ex) THEN
+        RETURN jsonb_build_object('error', 'The AI Purple Team plans an exercise with no tests yet.');
+      ELSIF v_kind = 'sigma' AND NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.id::text = v_item AND t.exercise_id = v_ex
+                                               AND (t.outcome = 'none' OR (v_from = 'logged' AND t.outcome = 'logged'))) THEN
+        RETURN jsonb_build_object('error', 'The AI Purple Team drafts a Sigma rule for a test the defenders did not see.');
+      ELSIF v_kind = 'summary' AND (r.status <> 'finished' OR v_item <> v_ex::text) THEN
+        RETURN jsonb_build_object('error', 'The AI Purple Team drafts its summary once the exercise is finished.');
+      END IF;
+    END IF;
+    IF v_full THEN RETURN jsonb_build_object('limit', true, 'used', v_used); END IF;
+    IF public._purple_ai_held(v_kind, v_ex, v_item, false) THEN RETURN jsonb_build_object('error', 'The AI Purple Team is working on that already.'); END IF;
+  ELSE
+    -- An exercise's tests to send: running from its appliance, inside a window with both ends set, its hosts listed,
+    -- a planned test with a host and nothing open for it, its appliance there.
+    SELECT 'run', e.id, e.id::text INTO v_kind, v_ex, v_item
+      FROM public.purple_exercises e
+     WHERE v_work AND e.status = 'running' AND e.runs = 'appliance' AND e.starts_at IS NOT NULL AND e.ends_at IS NOT NULL
+       AND now() >= e.starts_at AND now() < e.ends_at AND btrim(e.hosts) <> '' AND public.can_access_assessment(e.assessment_id)
+       AND (public._purple_appliance(e.assessment_id)).id IS NOT NULL
+       AND EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.status = 'planned' AND t.outcome IS NULL AND btrim(t.target) <> ''
+                     AND NOT EXISTS (SELECT 1 FROM public.purple_runs x WHERE x.test_id = t.id AND x.status IN ('waiting', 'running')))
+       AND NOT public._purple_ai_held('run', e.id, e.id::text, true)
+     ORDER BY e.starts_at, e.id LIMIT 1;
+    -- An exercise to start: planned, from its appliance, its tests planned, its hosts listed, its window (both ends) open.
+    IF v_kind IS NULL THEN
+      SELECT 'start', e.id, e.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_exercises e
+       WHERE v_work AND e.status = 'planning' AND e.runs = 'appliance' AND e.starts_at IS NOT NULL AND e.ends_at IS NOT NULL
+         AND now() >= e.starts_at AND now() < e.ends_at AND btrim(e.hosts) <> '' AND public.can_access_assessment(e.assessment_id)
+         AND (public._purple_appliance(e.assessment_id)).id IS NOT NULL
+         AND EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.status = 'planned')
+         AND NOT public._purple_ai_held('start', e.id, e.id::text, true)
+       ORDER BY e.starts_at, e.id LIMIT 1;
+    END IF;
+    -- A test to answer for from the SOC's alerts: where the SOC defends, run, unanswered, its hour after passed.
+    IF v_kind IS NULL AND NOT v_full THEN
+      SELECT 'answer', e.id, t.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_tests t JOIN public.purple_exercises e ON e.id = t.exercise_id
+       WHERE v_soc AND e.status = 'running' AND e.defender = 'soc' AND public._purple_soc_watches(e.client_id)
+         AND t.status IN ('ran', 'failed') AND t.outcome IS NULL AND t.ran_at IS NOT NULL AND t.ran_at < now() - interval '1 hour'
+         AND NOT public._purple_ai_held('answer', e.id, t.id::text, true)
+       ORDER BY t.ran_at, t.pos, t.id LIMIT 1;
+    END IF;
+    -- An exercise to finish: running, its window (both ends) closed, nothing running on its appliance within the
+    -- hour, its last test run an hour ago or more, and each test run answered for by its defenders (or a day gone since
+    -- its window closed: one still unanswered then counts as not seen, as when a person finishes it).
+    IF v_kind IS NULL THEN
+      SELECT 'finish', e.id, e.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_exercises e
+       WHERE v_work AND e.status = 'running' AND e.starts_at IS NOT NULL AND e.ends_at IS NOT NULL AND now() >= e.ends_at
+         AND public.can_access_assessment(e.assessment_id)
+         AND EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.status IN ('ran', 'failed'))
+         AND (now() >= e.ends_at + interval '1 day'
+              OR NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.status IN ('ran', 'failed') AND t.outcome IS NULL))
+         AND NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.ran_at > now() - interval '1 hour')
+         AND NOT EXISTS (SELECT 1 FROM public.purple_runs x WHERE x.exercise_id = e.id AND x.status = 'running' AND x.taken_at > now() - interval '1 hour')
+         AND NOT public._purple_ai_held('finish', e.id, e.id::text, true)
+       ORDER BY e.ends_at, e.id LIMIT 1;
+    END IF;
+    -- A miss of a finished exercise with no Sigma rule (its misses are final then), in the portal of the engagement's
+    -- people, who put it in the miss's finding.
+    IF v_kind IS NULL AND NOT v_full THEN
+      SELECT 'sigma', e.id, t.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_tests t JOIN public.purple_exercises e ON e.id = t.exercise_id
+       WHERE v_work AND e.status = 'finished' AND btrim(t.sigma) = '' AND t.status IN ('ran', 'failed')
+         AND (t.outcome = 'none' OR (v_from = 'logged' AND t.outcome = 'logged'))
+         AND public.can_access_assessment(e.assessment_id)
+         AND NOT public._purple_ai_held('sigma', e.id, t.id::text, true)
+       ORDER BY e.finished_at, t.pos, t.id LIMIT 1;
+    END IF;
+    -- A finished exercise with no summary.
+    IF v_kind IS NULL AND NOT v_full THEN
+      SELECT 'summary', e.id, e.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_exercises e
+       WHERE v_work AND e.status = 'finished' AND btrim(e.summary) = '' AND public.can_access_assessment(e.assessment_id)
+         AND NOT public._purple_ai_held('summary', e.id, e.id::text, true)
+       ORDER BY e.finished_at, e.id LIMIT 1;
+    END IF;
+    -- An exercise to plan: planned, its hosts listed, no tests, never planned by it.
+    IF v_kind IS NULL AND NOT v_full THEN
+      SELECT 'plan', e.id, e.id::text INTO v_kind, v_ex, v_item
+        FROM public.purple_exercises e
+       WHERE v_work AND e.status = 'planning' AND btrim(e.hosts) <> '' AND e.ai_at IS NULL AND public.can_access_assessment(e.assessment_id)
+         AND NOT EXISTS (SELECT 1 FROM public.purple_tests t WHERE t.exercise_id = e.id)
+         AND NOT public._purple_ai_held('plan', e.id, e.id::text, true)
+       ORDER BY e.created_at, e.id LIMIT 1;
+    END IF;
+    IF v_kind IS NULL THEN
+      IF v_full THEN RETURN jsonb_build_object('limit', true, 'used', v_used); END IF;
+      RETURN jsonb_build_object('none', true, 'used', v_used);
+    END IF;
+  END IF;
+  INSERT INTO public.purple_ai_steps (kind, exercise_id, item, asked, by_id) VALUES (v_kind, v_ex, v_item, NOT v_auto, public.current_profile_id())
+  RETURNING id INTO v_step;
+  RETURN jsonb_build_object('success', true, 'step', v_step, 'kind', v_kind, 'exercise_id', v_ex, 'item', v_item,
+    'used', v_used + CASE WHEN v_kind IN ('plan', 'answer', 'sigma', 'summary') THEN 1 ELSE 0 END);
+END $purain$;
+REVOKE ALL ON FUNCTION public.rpc_purple_ai_next(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_ai_next(jsonb) TO authenticated;
+
+-- A step ended by the portal that took it: done, nothing to do, or failed (and why, in the portal's words).
+CREATE OR REPLACE FUNCTION public.rpc_purple_ai_end(p_step uuid, p_outcome text, p_said text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $puraie$
+DECLARE v_no jsonb := public._purple_ai_refusal();
+BEGIN
+  IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+  IF p_outcome IS NULL OR p_outcome NOT IN ('done', 'nothing', 'failed') THEN RETURN jsonb_build_object('error', 'Nothing to save.'); END IF;
+  UPDATE public.purple_ai_steps SET ended_at = now(), outcome = p_outcome, said = left(btrim(COALESCE(p_said, '')), 300)
+   WHERE id = p_step AND by_id = public.current_profile_id() AND ended_at IS NULL;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error', 'That step was not found.'); END IF;
+  RETURN jsonb_build_object('success', true);
+END $puraie$;
+REVOKE ALL ON FUNCTION public.rpc_purple_ai_end(uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_purple_ai_end(uuid, text, text) TO authenticated;
 
 -- ── What is waiting, for the sidebar ──────────────────────────────────────
 -- running: the exercises running that the caller works; answer: the runs
@@ -62812,18 +63107,21 @@ GRANT EXECUTE ON FUNCTION public.rpc_purple_seal_words(jsonb) TO authenticated;
 -- The exercises their own team defends, once started: each test as it is run
 -- (what, against what, when, the command), and what they said of it. What is
 -- planned and not yet run, and what the testers wrote of a run, stay the
--- firm's. Nothing where Purple Team is off.
+-- firm's. Nothing where Purple Team is off. 2300: and which runs the firm
+-- counts as missed (`misses_from`: not seen, or logged only too), so the copy
+-- of an exercise's report a client makes says what went unseen as the firm's.
 CREATE OR REPLACE FUNCTION public.rpc_client_purple() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $clipur$
 DECLARE v_client uuid := public.current_user_client_id();
 BEGIN
   IF public.current_user_role() <> 'client' OR v_client IS NULL OR NOT public._purple_on() THEN RETURN jsonb_build_object('exercises', '[]'::jsonb); END IF;
   IF NOT public.mfa_is_fresh() THEN RETURN jsonb_build_object('exercises', '[]'::jsonb, 'error', 'Confirm your second factor again, then try again.'); END IF;
-  RETURN jsonb_build_object('exercises', COALESCE((
+  RETURN jsonb_build_object('misses_from', public._purple_choices() #>> '{misses,from}', 'exercises', COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
              'id', e.id, 'name', e.name, 'status', e.status, 'assessment_id', e.assessment_id,
              'engagement', (SELECT a.name FROM public.assessments a WHERE a.id = e.assessment_id),
              'starts_at', e.starts_at, 'ends_at', e.ends_at, 'started_at', e.started_at, 'finished_at', e.finished_at,
+             'summary', CASE WHEN e.summary_ok_at IS NOT NULL THEN e.summary ELSE '' END,   -- 2312: once one of the firm's people approved it
              'tests', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                         'id', t.id, 'technique', t.technique, 'tactic', t.tactic, 'name', t.name, 'platform', t.platform,
                         'target', t.target, 'command', t.command, 'status', t.status, 'ran_at', t.ran_at,
@@ -65827,7 +66125,7 @@ REVOKE ALL ON FUNCTION public._phish_dir_pental(text, jsonb) FROM PUBLIC, anon, 
 
 -- ── The firm's AI: a use of its own ────────────────────────────────────────
 SELECT public._pg_constraint('public.ai_usage', 'ai_usage_purpose_check', $pg1845$ALTER TABLE public.ai_usage ADD CONSTRAINT ai_usage_purpose_check
-  CHECK (purpose IN ('reporting', 'scans', 'documents', 'helper', 'phishing'));$pg1845$);
+  CHECK (purpose IN ('reporting', 'scans', 'documents', 'helper', 'phishing', 'grc', 'purple'));$pg1845$);   -- 2312: and the AI Purple Team's
 
 -- ── A campaign's one follow-up ─────────────────────────────────────────────
 -- What it sends (its email's subject and body, its text) and when: halfway
@@ -66810,14 +67108,116 @@ END $rls_once$;
 -- testing days are. A column added after this line must go above it.
 SELECT public._client_views_make();
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- SCANNING IS PUBLISHED FOR REALTIME (829)
+--
+-- 2297: MADE HERE, AT THE END, ONCE EVERY SCAN TABLE IS THERE. Where it was, before
+-- scan_schedules was made, a new database published four of the five and said
+-- "no table scan_schedules", and its schedules went unheard until its first update.
+-- [stated] Arian: "some realtime features dont work sometimes, make sure
+-- everything is realtime."
+--
+-- No scan table was in the publication, so nothing about scanning ever arrived
+-- over the socket. What looked like realtime was a 30-second poller that only
+-- ran while the page ALREADY knew a run was live - so a scan starting elsewhere
+-- never appeared, and an asset approved by a colleague sat there until somebody
+-- reloaded. That is why it worked "sometimes".
+--
+-- SEPARATE FROM THE PUBLICATION BLOCK AT THE TOP, because that one runs before
+-- these tables are created. Adding them there published exactly one of five and
+-- silently skipped the rest - the `EXCEPTION WHEN duplicate_object` swallows a
+-- missing table just as quietly as a duplicate.
+--
+-- `scan_findings` is NOT here: there is no such table. Findings from a scan live
+-- in `findings`, which is already published.
+DO $rtscan$ DECLARE t text; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    CREATE PUBLICATION supabase_realtime;
+  END IF;
+  FOR t IN SELECT unnest(ARRAY['scan_runs','client_scan_targets','scan_cadences',
+                               'scan_providers','scan_schedules']) LOOP
+    -- Only if it actually exists, and say so when it does not rather than
+    -- swallowing it the way the block above does.
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = t) THEN
+      BEGIN
+        EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.' || quote_ident(t);
+      EXCEPTION WHEN duplicate_object THEN NULL; END;
+    ELSE
+      RAISE NOTICE 'realtime: no table %, not published', t;
+    END IF;
+  END LOOP;
+END $rtscan$;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 855: EVERY PUBLISHED TABLE NEEDS REPLICA IDENTITY FULL, AND SEVEN DID NOT
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 2297: MADE AT THE END, AFTER THE LAST TABLE THIS FILE PUBLISHES. Above
+-- the tables published later in the file (assets, assessment_qa, client_pings,
+-- e2e_grants, e2e_principals, shares, scan_schedules) kept key-only old rows on
+-- a new database until its first update ran this again.
+-- [stated] Arian: "realtime seems to be an issue in that area as well."
+--
+-- Realtime needs THREE things to agree, and this file has now got two of them
+-- right three separate times. 611 added a table to the publication and not to
+-- the portal's map. 829 added the scan tables to both and not to this. 848 did
+-- the same for the two checklist tables.
+--
+-- WHY IT MATTERS, and why it looks like nothing rather than like an error:
+-- Supabase Realtime applies RLS to each change before delivering it, and for an
+-- UPDATE or a DELETE it has to judge the OLD row. With the default replica
+-- identity the old row is the PRIMARY KEY AND NOTHING ELSE, so any policy that
+-- reads another column (`client_id`, `client_visible`, a role lookup) cannot be
+-- satisfied and the event is silently dropped. The table is in the publication,
+-- the portal is subscribed, the change happens, and nobody is told.
+--
+-- The block further up sets it for the seventeen tables it names. The scan
+-- block and the checklist block add tables to the same publication and set
+-- nothing, so `scan_runs`, `client_scan_targets`, `scan_cadences`,
+-- `scan_providers`, `scan_schedules`, `checklists_runbooks` and
+-- `assessment_phase_checklist_state` were all publishing key-only old rows.
+--
+-- DERIVED FROM THE PUBLICATION, NOT FROM A LIST. A hand-maintained restatement
+-- of something the database already knows is exactly what failed three times;
+-- asking `pg_publication_tables` means the next table anybody publishes gets
+-- this without anybody remembering to come back here.
+DO $rt_identity$
+DECLARE
+  v_table text;
+  v_fixed int := 0;
+BEGIN
+  FOR v_table IN
+    SELECT t.tablename FROM pg_publication_tables t
+     WHERE t.pubname = 'supabase_realtime' AND t.schemaname = 'public'
+       -- 1925: a box being written in sends its words only to those who may
+       -- read the record, and a delete says no more than which row went.
+       AND t.tablename <> 'co_live'
+  LOOP
+    -- `relreplident` is 'f' for FULL. Only touched where it is not, so this is
+    -- cheap to re-run and says how many it actually changed.
+    IF EXISTS (
+      SELECT 1 FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = v_table AND c.relreplident <> 'f'
+    ) THEN
+      BEGIN
+        EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', v_table);
+        v_fixed := v_fixed + 1;
+      EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE 'realtime: could not set replica identity on % (%)', v_table, SQLERRM;
+      END;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'realtime: replica identity FULL set on % published table(s)', v_fixed;
+END $rt_identity$;
+
 -- 1806: the version stamp below is written by this file and read by anyone,
 -- never written by a session (a signed-in user could otherwise set it, and a
 -- re-run of this file skips work keyed on it).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._pental_schema_version FROM PUBLIC, anon, authenticated;
 
--- schema-fingerprint: eb1b6facf1ab974b @ 2025121303
+-- schema-fingerprint: 3ba892a689139e37 @ 2025121341
 INSERT INTO public._pental_schema_version (id, version, applied_at)
-VALUES (1, 2025121303, now())
+VALUES (1, 2025121341, now())
 ON CONFLICT (id) DO UPDATE
   SET version = EXCLUDED.version, applied_at = now();
 

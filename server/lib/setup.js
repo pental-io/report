@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { runSql, bootstrap, schemaVersion } from './bootstrap.js';
 import { hasTransactionControl } from './sqlscan.js';
 import { log } from './log.js';
@@ -53,22 +54,29 @@ async function seal(db, name, value, description) {
   else await db.query('SELECT vault.create_secret($1, $2, $3)', [value, name, description]);
 }
 
-// Applies the bundled schema when the database is behind it. Returns
-// { applied, version, id } or throws with what PostgreSQL said.
-export async function ensureSchema(db, dbDir) {
-  const b = bundledSchema(dbDir);
-  if (!b.version) throw new Error('db/schema.sql stamps no version; the server cannot tell what it is applying');
-  const have = await meta(db, SCHEMA_KEY);
-  if (have === b.id) return { applied: false, version: b.version, id: b.id };
-  const current = await schemaVersion(db);
-  if (current > b.version) {
-    // A database a newer Pental Report set up: never taken back.
-    log.warn('the database is on a newer schema than this server carries; nothing applied', { database: current, bundled: b.version });
-    return { applied: false, version: current, id: have };
-  }
-  const sql = b.schema + '\n\n-- ─── Pental Report overlay ───\n' + b.overlay;
+// 0.1.55: A DATABASE OLDER THAN THE SCHEMA'S FLOOR. Pental's schema applies
+// over a database set up from its floor on (2025121201) and refuses an older
+// one, changing nothing. A database an earlier Pental Report set up, and never
+// updated since, can be older: it is first brought up through the last release
+// before the floor (db/steps: 0.1.54's schema and overlay, as 0.1.54 applied
+// them), as updating through 0.1.54 would have, and then to this one.
+const FLOOR_RE = /IF\s+v_at\s*>\s*0\s+AND\s+v_at\s*<\s*(\d+)\s+THEN/;
+
+export function schemaFloor(schema) {
+  const m = FLOOR_RE.exec(schema);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+export function bundledSteps(dbDir) {
+  const dir = path.join(dbDir, 'steps');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).map((f) => /^(\d+)\.sql\.gz$/.exec(f)).filter(Boolean)
+    .map((m) => ({ version: parseInt(m[1], 10), file: path.join(dir, m[0]) }))
+    .sort((a, b) => a.version - b.version);
+}
+
+async function applySql(db, sql) {
   if (hasTransactionControl(sql)) throw new Error('the bundled SQL opens or ends a transaction of its own');
-  const t0 = Date.now();
   const client = await db.pool.connect();
   try {
     await client.query('SET statement_timeout = 0');
@@ -77,6 +85,39 @@ export async function ensureSchema(db, dbDir) {
   } finally {
     client.release();
   }
+}
+
+// Applies the bundled schema when the database is behind it. Returns
+// { applied, version, id } or throws with what PostgreSQL said.
+export async function ensureSchema(db, dbDir) {
+  const b = bundledSchema(dbDir);
+  if (!b.version) throw new Error('db/schema.sql stamps no version; the server cannot tell what it is applying');
+  const have = await meta(db, SCHEMA_KEY);
+  if (have === b.id) return { applied: false, version: b.version, id: b.id };
+  let current = await schemaVersion(db);
+  if (current > b.version) {
+    // A database a newer Pental Report set up: never taken back.
+    log.warn('the database is on a newer schema than this server carries; nothing applied', { database: current, bundled: b.version });
+    return { applied: false, version: current, id: have };
+  }
+  const t0 = Date.now();
+  const floor = schemaFloor(b.schema);
+  if (current > 0 && floor && current < floor) {
+    for (const st of bundledSteps(dbDir)) {
+      if (st.version <= current || st.version >= b.version) continue;
+      const t1 = Date.now();
+      await applySql(db, zlib.gunzipSync(fs.readFileSync(st.file)).toString('utf8'));
+      await setMeta(db, 'schema_version', st.version);
+      log.info('schema brought up through an earlier release first', { from: current, to: st.version, ms: Date.now() - t1 });
+      current = st.version;
+      if (current >= floor) break;
+    }
+    if (current < floor) {
+      throw new Error(`the database is on schema ${current}, older than ${floor}, which this release applies over; this server carries no step to bring it up`);
+    }
+  }
+  const sql = b.schema + '\n\n-- ─── Pental Report overlay ───\n' + b.overlay;
+  await applySql(db, sql);
   await setMeta(db, 'schema_version', b.version);
   await setMeta(db, SCHEMA_KEY, b.id);
   await bootstrap(db);

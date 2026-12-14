@@ -1,4 +1,4 @@
--- reporter-overlay: 2
+-- reporter-overlay: 3
 -- ═══════════════════════════════════════════════════════════════════════════
 -- PENTAL REPORT'S DIFFERENCES FROM PENTAL'S TENANT SCHEMA
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -12,8 +12,10 @@
 -- provisioning service makes it in the same moment the database is set up,
 -- but Pental Report can sit set up and waiting for its first sign-in for days.
 -- (2208 gave it a fourth argument, the other administrators Pental names at a
--- firm's go-live: Pental Report names them nowhere.)
-REVOKE EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+-- firm's go-live: Pental Report names them nowhere. 0.1.55: and a fifth,
+-- Pental's signed envelope, which a firm's database asks for once it is
+-- connected: here nobody calls it at all.)
+REVOKE EXECUTE ON FUNCTION public.rpc_bootstrap_admin(text, text, text, jsonb, jsonb) FROM PUBLIC, anon, authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- 0.1.52: A SECOND FACTOR WHERE THE FIRM ASKS FOR ONE
