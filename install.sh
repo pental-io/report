@@ -19,7 +19,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 set -eu
 
-VERSION="0.1.55"
+VERSION="0.1.56"
 REPO="pental-io/report"
 IMAGE="ghcr.io/pental-io/report"
 
@@ -275,12 +275,17 @@ mac_install_docker() {
 # Ubuntu, Debian, Raspberry Pi OS, Fedora, CentOS, RHEL, Rocky, Alma and Oracle
 # Linux, and a system that says it is one of them, and stops on the rest (Kali,
 # Arch, Amazon Linux, openSUSE, Alpine and others). Where it stops, Docker comes
-# from this system's own packages. A new server's first updates can hold the
-# package manager for some minutes: waited for, and the install tried again.
+# from this system's own packages, or for RHEL and what is built from it
+# (whose packages have none) from Docker's own repository (2348). A new
+# server's first updates can hold the package manager for some minutes: waited
+# for, and the install tried again.
 OS_RELEASE=/etc/os-release
 APT_SOURCES=/etc/apt/sources.list.d
 PKG_LOCKS="/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock"
 CLI_PLUGINS=/usr/local/lib/docker/cli-plugins
+YUM_REPOS=/etc/yum.repos.d
+APK_REPOS=/etc/apk/repositories
+MEMINFO=/proc/meminfo
 os_ids() { [ -r "$OS_RELEASE" ] && ( . "$OS_RELEASE"; printf ' %s %s ' "${ID:-}" "${ID_LIKE:-}" ) | tr '[:upper:]' '[:lower:]'; }
 # Another install holding the package manager, where fuser can tell.
 pkg_locked() {
@@ -297,28 +302,68 @@ pkg_wait() {
   return 0
 }
 # Whether this Linux is one whose own Docker this installer knows.
-pkg_docker_known() { case "$(os_ids)" in *" amzn "*|*" fedora "*|*" debian "*|*" ubuntu "*|*" arch "*|*" suse "*|*" opensuse "*|*" alpine "*) return 0 ;; esac; return 1; }
+pkg_docker_known() { case "$(os_ids)" in *" amzn "*|*" rhel "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*|*" fedora "*|*" debian "*|*" ubuntu "*|*" arch "*|*" suse "*|*" opensuse "*|*" alpine "*) return 0 ;; esac; return 1; }
 # Debian and what is like it (Kali, Mint, Pop!_OS and others): docker.io. Where
 # Docker's installer has left its own source for a release Docker does not
 # publish (Kali's), the package lists cannot be read: that source is set aside
 # (renamed, not deleted), and they are read again.
 apt_docker() {
   _src="$APT_SOURCES/docker.list"
-  $SUDO sh -c 'apt-get update -qq' || {
-    [ -f "$_src" ] && grep -q 'download\.docker\.com' "$_src" && $SUDO mv "$_src" "$_src.pental-report-off" && $SUDO sh -c 'apt-get update -qq'
-  } || return 1
+  if ! $SUDO sh -c 'apt-get update -qq'; then
+    if [ -f "$_src" ] && grep -q 'download\.docker\.com' "$_src" && $SUDO mv "$_src" "$_src.pental-report-off"; then
+      $SUDO sh -c 'apt-get update -qq' || true
+    fi
+    # (2348) Another source that cannot be read (the CD-ROM a system was
+    # installed from, a repository gone, or one whose key has expired) leaves
+    # the others read: Docker is installed from them.
+    printf 'A package source could not be read: installing from the others.\n' >>"$LOG"
+  fi
   $SUDO sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io'
+}
+# (2348) RHEL and what is built from it (Rocky Linux, AlmaLinux, Oracle Linux,
+# CentOS Stream), whose own packages have no Docker: Docker's own, from its
+# repository, as Docker's guide installs them. Where Podman's runc stands in
+# the way (Docker's installer stops there), Docker's guide removes Podman's
+# first: dnf replaces what is in the way (--allowerasing).
+rhel_docker() {
+  _repo=https://download.docker.com/linux/centos/docker-ce.repo
+  [ "$( (. "$OS_RELEASE"; printf '%s' "${ID:-}") 2>/dev/null)" = rhel ] && _repo=https://download.docker.com/linux/rhel/docker-ce.repo
+  _rt=$(mktemp) || return 1
+  $GET "$_repo" > "$_rt" && [ -s "$_rt" ] && $SUDO mkdir -p "$YUM_REPOS" && $SUDO cp "$_rt" "$YUM_REPOS/docker-ce.repo"
+  _rr=$?; rm -f "$_rt"; [ $_rr = 0 ] || return 1
+  if command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y --allowerasing docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  else
+    $SUDO yum install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  fi
+}
+# (2348) Alpine: Docker is in its community repository, which a new system can
+# have turned off (its line there, but commented out): turned on, this
+# release's alone, and the install tried again.
+apk_docker() {
+  $SUDO apk add --no-cache docker && return 0
+  grep -Eq '^[[:space:]]*#[[:space:]]*https?://[^[:space:]]*/v[0-9][0-9.]*/community[[:space:]]*$' "$APK_REPOS" 2>/dev/null || return 1
+  $SUDO sed -i -E 's|^[[:space:]]*#[[:space:]]*(https?://[^[:space:]]*/v[0-9][0-9.]*/community)[[:space:]]*$|\1|' "$APK_REPOS" || return 1
+  printf 'Alpine community repository turned on (%s).\n' "$APK_REPOS" >>"$LOG"
+  $SUDO apk update && $SUDO apk add --no-cache docker
+}
+# (2348) Arch: where its package lists are older than its mirrors (they no
+# longer have the versions the lists name), read again and tried again.
+pacman_docker() {
+  $SUDO pacman -S --noconfirm --needed "$@" && return 0
+  $SUDO pacman -Sy --noconfirm --needed "$@"
 }
 # This system's own Docker, and Compose where its packages have it (a Compose
 # they do not have does not keep Docker from being installed).
 pkg_docker() {
   case "$(os_ids)" in
     *" amzn "*) if command -v dnf >/dev/null 2>&1; then $SUDO dnf install -y docker; else $SUDO yum install -y docker; fi ;;
+    *" rhel "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*) rhel_docker ;;
     *" fedora "*) $SUDO dnf install -y moby-engine && { $SUDO dnf install -y docker-compose || true; } ;;
     *" debian "*|*" ubuntu "*) apt_docker ;;
-    *" arch "*) $SUDO pacman -S --noconfirm --needed docker && { $SUDO pacman -S --noconfirm --needed docker-compose || true; } ;;
+    *" arch "*) pacman_docker docker && { $SUDO pacman -S --noconfirm --needed docker-compose || true; } ;;
     *" suse "*|*" opensuse "*) $SUDO zypper --non-interactive install docker && { $SUDO zypper --non-interactive install docker-compose || true; } ;;
-    *" alpine "*) $SUDO apk add --no-cache docker && { $SUDO apk add --no-cache docker-cli-compose || true; } ;;
+    *" alpine "*) apk_docker && { $SUDO apk add --no-cache docker-cli-compose || true; } ;;
     *) return 1 ;;
   esac
 }
@@ -348,10 +393,15 @@ linux_install_docker() {
     _n=$((_n + 1))
   done
   pkg_docker_known || { STAGE=docker_install; fail "Docker could not be installed." "Install it from https://docs.docker.com/engine/install/, then run this again."; }
-  note "Docker's own installer did not install it here: installing Docker from this system's packages instead."
-  run "Installing Docker from this system's packages" pkg_docker && command -v docker >/dev/null 2>&1 && return 0
+  case "$(os_ids)" in
+    *" amzn "*) _from="this system's packages" ;;
+    *" rhel "*|*" centos "*|*" rocky "*|*" almalinux "*|*" ol "*) _from="Docker's own repository" ;;
+    *) _from="this system's packages" ;;
+  esac
+  note "Docker's own installer did not install it here: installing Docker from $_from instead."
+  run "Installing Docker from $_from" pkg_docker && command -v docker >/dev/null 2>&1 && return 0
   STAGE=docker_packages
-  fail "Docker could not be installed, by Docker's own installer or from this system's packages." "Install it from https://docs.docker.com/engine/install/, then run this again."
+  fail "Docker could not be installed, by Docker's own installer or from $_from." "Install it from https://docs.docker.com/engine/install/, then run this again."
 }
 # start_docker [--boot]: Docker's service started, and with the computer too
 # where it was installed here: systemd, or OpenRC (Alpine).
@@ -369,7 +419,8 @@ start_docker() {
 # is Compose v2 (Debian 13's and Kali's are; Debian 12's is the old v1, which
 # is not installed).
 apt_compose() {
-  $SUDO apt-get update -qq || return 1
+  # (2348) a source that cannot be read leaves the others read, as for Docker
+  $SUDO apt-get update -qq || true
   $SUDO apt-get install -y -qq docker-compose-plugin && return 0
   $SUDO apt-get install -y -qq docker-compose-v2 && return 0
   apt-cache policy docker-compose 2>/dev/null | grep -Eq 'Candidate: *[2-9]' && $SUDO apt-get install -y -qq docker-compose
@@ -598,6 +649,12 @@ if [ "$MODE" = tailscale ] || [ "$(envget TAILSCALE)" = 1 ]; then
 fi
 
 # ── Start ──────────────────────────────────────────────────────────────────
+# (2348) PostgreSQL and Pental Report need about 1 GB of memory between them:
+# said before they start, where this computer has less.
+MEM_MB=""
+if [ "$OS" = Linux ] && [ -r "$MEMINFO" ]; then MEM_MB=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "$MEMINFO" 2>/dev/null || true); fi
+case "$MEM_MB" in ''|*[!0-9]*) MEM_MB="" ;; esac
+if [ -n "$MEM_MB" ] && [ "$MEM_MB" -lt 900 ]; then warn "This computer has $MEM_MB MB of memory: Pental Report needs about 1 GB, and may not start with less."; fi
 # (2213) Each step its own stage, so where an install stops here is told as
 # fetching, building, starting or answering, not as one.
 STAGE=start_fetch
@@ -646,10 +703,38 @@ ADDR=$(envget PUBLIC_URL); ADDR=${ADDR:-http://localhost:$PORT}
 
 STAGE=start_wait
 answers() { $GET "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; }
-until_up() { _i=0; while [ $_i -lt 150 ]; do answers && return 0; sleep 2; _i=$((_i + 1)); done; return 1; }
-if ! run "Waiting for it to answer" until_up; then
+# A service's container as Docker has it (ct_is report '{{.State.Status}}').
+ct_is() { _ct=$($DOCKER compose ps -aq "$1" 2>/dev/null | head -n 1); [ -n "$_ct" ] && $DOCKER inspect -f "$2" "$_ct" 2>/dev/null; }
+# (2348) Fifteen minutes at most while it runs: its first start sets up its
+# database before it answers, which a small server takes some minutes over
+# (it was five minutes, and two installs stopped here). Given up at once where
+# it has stopped, or has started again twice since the wait began, which
+# waiting does not mend.
+until_up() {
+  _r0=$(ct_is report '{{.RestartCount}}' || true); case "$_r0" in ''|*[!0-9]*) _r0=0 ;; esac
+  _i=0
+  while [ $_i -lt 450 ]; do
+    answers && return 0
+    if [ $((_i % 5)) = 4 ]; then
+      # shellcheck disable=SC2046 # its two words, split on purpose
+      set -- $(ct_is report '{{.State.Status}} {{.RestartCount}}' || true)
+      case "${1:-}" in exited|dead) return 2 ;; esac
+      case "${2:-}" in ''|*[!0-9]*) ;; *) [ "$2" -ge $((_r0 + 2)) ] && return 2 ;; esac
+    fi
+    sleep 2; _i=$((_i + 1))
+  done
+  return 1
+}
+[ $UPDATE = 1 ] || note "Its first start sets up its database before it answers: some minutes on a small server."
+_up=0
+run "Waiting for it to answer" until_up || _up=$?
+if [ $_up != 0 ]; then
   # What it was doing, at the end of the log (fail shows its last lines): the database's, then its own.
   { $DOCKER compose ps -a; $DOCKER compose logs --no-color --tail 20 db; $DOCKER compose logs --no-color --tail 30 report; } >>"$LOG" 2>&1 || true
+  if [ "$(ct_is report '{{.State.OOMKilled}}' || true)" = true ] || [ "$(ct_is db '{{.State.OOMKilled}}' || true)" = true ]; then
+    fail "Pental Report ran out of memory as it started." "It needs about 1 GB of memory${MEM_MB:+ (this computer has $MEM_MB MB)}: free some, or use a larger server, then run this again."
+  fi
+  [ $_up = 2 ] && fail "Pental Report stopped as it started." "See what it said: cd $DIR && $DOCKER compose logs --tail 50 report"
   fail "Pental Report did not answer on port $PORT." "See what it is doing: cd $DIR && $DOCKER compose logs --tail 50 report"
 fi
 step "Pental Report is running"
@@ -693,11 +778,29 @@ if [ $SHARE = 1 ]; then
   TS_PORT=443
   NOW=$($TS_SUDO $TS serve status --json 2>/dev/null || true)
   if printf '%s' "$NOW" | grep -q '"443"' && ! printf '%s' "$NOW" | grep -q "127.0.0.1:$PORT"; then TS_PORT=8443; fi
+  # (2348) A new tailnet's HTTPS certificates are off, and sharing needs them:
+  # said first, with where to turn them on. Tailscale's own command shows a
+  # link that turns them on, and waits; with no terminal to show it on, this
+  # stops and says how, rather than waiting on no one.
+  ts_https() { $TS_SUDO $TS status --json 2>/dev/null | tr -d '\n' | grep -Eq '"CertDomains": *\[ *"'; }
+  if ! ts_https; then
+    note "HTTPS certificates are off on your tailnet, and sharing it needs them."
+    note "Turn them on at https://login.tailscale.com/admin/dns (HTTPS Certificates), or at the link Tailscale shows next."
+    { [ -t 1 ] || ( : < /dev/tty ) 2>/dev/null; } \
+      || fail "HTTPS certificates are off on your tailnet." "Turn them on at https://login.tailscale.com/admin/dns (HTTPS Certificates)," "then run this installer again with --tailscale."
+  fi
   # In the open, not in the log: the first time, Tailscale may show a link to
   # turn sharing on for the tailnet, and waits until it is.
   note "Sharing it on your tailnet. If Tailscale shows a link to turn on HTTPS, open it and say yes."
-  $TS_SUDO $TS serve --bg --https=$TS_PORT "http://127.0.0.1:$PORT" \
-    || fail "Tailscale could not share it." "Turn on HTTPS for your tailnet (Tailscale's admin console, DNS, HTTPS Certificates)," "then run this installer again with --tailscale. On Linux, run it as root or with sudo."
+  if ! $TS_SUDO $TS serve --bg --https=$TS_PORT "http://127.0.0.1:$PORT"; then
+    # (2348) serve --bg is Tailscale 1.52's (October 2023): an older one is said as such.
+    _tv=$($TS_SUDO $TS version 2>/dev/null | head -n 1 | tr -d ' \r')
+    case "$_tv" in
+      1.[0-9]|1.[0-9].*|1.[1-4][0-9]|1.[1-4][0-9].*|1.5[01]|1.5[01].*)
+        fail "Tailscale $_tv is too old to share it: 1.52 or later is needed." "Update it (on Linux: sudo tailscale update), then run this installer again with --tailscale." ;;
+    esac
+    fail "Tailscale could not share it." "Turn on HTTPS for your tailnet (Tailscale's admin console, DNS, HTTPS Certificates)," "then run this installer again with --tailscale. On Linux, run it as root or with sudo."
+  fi
   NAME=$(ts_get DNSName); NAME=${NAME%.}
   [ -n "$NAME" ] || fail "Tailscale did not say this computer's name on your tailnet." "Check Tailscale is signed in (tailscale status), then run this again."
   ADDR="https://$NAME"; [ "$TS_PORT" = 443 ] || ADDR="$ADDR:$TS_PORT"

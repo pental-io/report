@@ -198,7 +198,7 @@ svg{width:1em;height:1em;vertical-align:middle;flex-shrink:0}
 .bc-edit:hover,.bc-edit:focus-visible{color:var(--accent);opacity:1}
 .bc-edit svg{width:13px;height:13px}
 .page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem}.page-title{font-family:var(--font-display);font-size:1.4rem;font-weight:700}.page-sub{color:var(--text);font-size:0.95rem;margin-top:0.25rem}
-.btn{display:inline-flex;align-items:center;gap:0.5rem;padding:0.7rem 1.2rem;font-family:var(--font-body);font-weight:700;font-size:0.9rem;border:none;cursor:pointer;text-decoration:none;transition:all 0.15s;border-radius:4px}.btn svg{width:16px;height:16px}.btn-primary{background:var(--accent);color:var(--white);transition:all 0.15s}.btn-primary:hover{background:var(--accent);filter:brightness(1.25)}.btn-secondary{background:#2a2a2e;color:var(--white);border:1px solid #3f3f46}.btn-secondary:hover{background:#3a3a3e;border-color:var(--gray)}.btn-ghost{background:transparent;color:var(--text);padding:0.5rem}.btn-ghost:hover{color:var(--white)}.btn-success{background:var(--green);color:var(--white)}.btn-danger{color:var(--red-text)!important}.btn-sm{padding:0.4rem 0.8rem;font-size:0.8rem}.btn-sm svg{width:14px;height:14px}.btn-table{padding:0.25rem 0.55rem;font-size:0.72rem;line-height:1.2;border-radius:4px}.btn-table svg{width:12px;height:12px}.btn:disabled{opacity:0.5;cursor:not-allowed}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;padding:0.7rem 1.2rem;font-family:var(--font-body);font-weight:700;font-size:0.9rem;border:none;cursor:pointer;text-decoration:none;transition:all 0.15s;border-radius:4px}.btn svg{width:16px;height:16px}.btn-primary{background:var(--accent);color:var(--white);transition:all 0.15s}.btn-primary:hover{background:var(--accent);filter:brightness(1.25)}.btn-secondary{background:#2a2a2e;color:var(--white);border:1px solid #3f3f46}.btn-secondary:hover{background:#3a3a3e;border-color:var(--gray)}.btn-ghost{background:transparent;color:var(--text);padding:0.5rem}.btn-ghost:hover{color:var(--white)}.btn-success{background:var(--green);color:var(--white)}.btn-danger{color:var(--red-text)!important}.btn-sm{padding:0.4rem 0.8rem;font-size:0.8rem}.btn-sm svg{width:14px;height:14px}.btn-table{padding:0.25rem 0.55rem;font-size:0.72rem;line-height:1.2;border-radius:4px}.btn-table svg{width:12px;height:12px}.btn:disabled{opacity:0.5;cursor:not-allowed}
 .card{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
 /* 1419: A CARD CLIPS ITS CONTENTS, which is right for a table and wrong for a
    menu that opens out of one. A card containing an open filter panel stops
@@ -886,6 +886,17 @@ mark.qa-sugg.active{box-shadow:inset 0 -1.15em 0 rgba(var(--notification-color-r
 .qa-cmt-done{color:var(--gray);font-size:0.7rem;display:inline-flex;align-items:center;gap:0.25rem}
 .qa-cmt-done svg{width:12px;height:12px}
 .qa-quote{border-left:2px solid rgba(59,130,246,0.55);padding:0.15rem 0 0.15rem 0.5rem;margin:0 0 0.4rem;color:var(--gray);font-size:0.72rem;font-style:italic;overflow-wrap:anywhere}
+/* 2331: the words either side of where it is marked, quieter than the words themselves, and one no longer in the text said so. */
+.qa-quote .qa-ctx{opacity:0.7}
+.qa-quote .qa-ctx-q{font-style:normal;font-weight:600;color:var(--text,inherit);box-shadow:inset 0 -0.42em 0 rgba(59,130,246,0.18);border-radius:2px;padding:0 0.08em}
+.qa-quote.qa-quote-lost{border-left-color:rgba(148,163,184,0.6)}
+.qa-quote .qa-quote-note{display:block;font-style:normal;font-size:0.68rem;margin-top:0.15rem;opacity:0.85}
+/* 2331: the words a comment is on, lit for a moment when its card is clicked. */
+mark.qa-anchor.qa-hit,mark.qa-sugg.qa-hit{animation:qaHit 1.5s ease}
+@keyframes qaHit{0%,40%{background:rgba(59,130,246,0.38)}100%{background:transparent}}
+[data-qa-field].qa-hit{animation:qaFieldHit 1.5s ease;border-radius:6px}
+@keyframes qaFieldHit{0%,40%{box-shadow:0 0 0 3px rgba(59,130,246,0.45)}100%{box-shadow:0 0 0 0 rgba(59,130,246,0)}}
+@media (prefers-reduced-motion:reduce){mark.qa-anchor.qa-hit,mark.qa-sugg.qa-hit{animation:none;background:rgba(59,130,246,0.3)}[data-qa-field].qa-hit{animation:none;outline:2px solid var(--blue);outline-offset:2px}}
 /* 1686: a quoted passage is shown whole. It stopped at three lines with the
    rest of the sentence unreadable, and nothing in an open finding scrolls on
    its own (477), so it is not a window either. */
@@ -5566,11 +5577,11 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
 .modal-content,.modal-content > .finding-modal-body{scrollbar-color:color-mix(in srgb,var(--gray) 38%,transparent) transparent}
 .modal-content::-webkit-scrollbar-track,.modal-content > .finding-modal-body::-webkit-scrollbar-track{background:transparent}
 .modal-content::-webkit-scrollbar-thumb,.modal-content > .finding-modal-body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--gray) 38%,transparent)}
-.modal-header{padding:1.1rem 1.75rem;gap:0.75rem;border-radius:14px 14px 0 0;background:linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0) 85%),var(--card)}
+.modal-header{padding:1rem 1.5rem;gap:0.75rem;border-radius:14px 14px 0 0;background:linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0) 85%),var(--card)}
 [data-theme="light"] .modal-header{background:var(--card)}
 .modal-title{font-size:1rem;letter-spacing:0.01em}
-.modal-body{padding:1.5rem 1.75rem}
-.modal-footer{padding:0.9rem 1.75rem;border-radius:0 0 14px 14px;background:color-mix(in srgb,var(--card) 95%,var(--white))}
+.modal-body{padding:1.25rem 1.5rem}
+.modal-footer{padding:0.8rem 1.5rem;border-radius:0 0 14px 14px;background:color-mix(in srgb,var(--card) 95%,var(--white))}
 .modal-close,.modal-header .btn-close,[data-theme="light"] .modal-close,[data-theme="light"] .modal-header .btn-close{width:34px;height:34px;flex:none;background:var(--hover);border-color:transparent;color:var(--gray);font-size:1.3rem;transition:background 0.15s,color 0.15s,border-color 0.15s}
 .modal-close:hover,.modal-header .btn-close:hover,[data-theme="light"] .modal-close:hover,[data-theme="light"] .modal-header .btn-close:hover{background:color-mix(in srgb,var(--white) 12%,transparent);border-color:var(--border);color:var(--white)}
 .modal-close:focus-visible,.modal-header .btn-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -5624,7 +5635,8 @@ body.sg-sorting,body.sg-sorting *{cursor:grabbing!important;user-select:none!imp
 @media(hover:none){.m-kbd{display:none}}
 @media(max-width:900px){
   .m-foot-l{flex:1 1 100%}
-  .m-foot-l:not(:has(> .btn)):has(> .m-saved:empty){display:none}
+  /* 2347: hidden only when it holds nothing but an empty note; it hid a new finding's Client Visible switch */
+  .m-foot-l:not(:has(> :not(.m-saved:empty))){display:none}
   .modal-footer .m-foot-l .btn{flex:0 0 auto}
   /* 2201: what a draft still needs has a line of its own under Delete and
      Client Visible (2069 put the switch there), wrapped, where beside them it
@@ -7689,6 +7701,18 @@ input.sc-el-name:hover,input.sc-el-name:focus{border-color:var(--border);outline
 .it-ev-note{display:flex;align-items:flex-start;gap:0.45rem;margin:0 0 0.5rem;font-size:0.8rem;color:var(--gray);line-height:1.45}
 .it-ev-note > svg{width:14px;height:14px;flex-shrink:0;margin-top:0.1rem;color:var(--notification-color,#f97316)}
 .it-ev-k{display:inline-block;font-size:0.7rem;font-weight:700;padding:0.05rem 0.4rem;margin-right:0.2rem;border:1px solid var(--border);border-radius:999px;color:var(--gray)}
+/* 2318 (#999): the engagement's AI Pentester */
+.pta-now{display:flex;flex-wrap:wrap;align-items:baseline;gap:0.5rem;margin:0 0 0.7rem;line-height:1.5}
+.pta-acct{margin:0 0 0.8rem}
+.pta-ok{margin:0 0 1rem;padding:0.6rem 0.75rem;border:1px solid rgba(var(--notification-color-rgb,249,115,22),0.4);border-radius:8px;background:rgba(var(--notification-color-rgb,249,115,22),0.06)}
+.pta-ok-row{padding:0.5rem 0;border-top:1px solid var(--border)}
+.pta-ok .form-label + .pta-ok-row{border-top:0}
+.pta-why{margin:0.25rem 0 0.5rem;white-space:pre-wrap;line-height:1.5}
+.pta-steps{margin-top:0.4rem}
+.pta-step-x > td{background:var(--bg)}
+.pta-step{padding:0.4rem 0.2rem}
+.pta-sum p{margin:0 0 0.6rem;line-height:1.55}
+.pta-form{margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border)}
 /* 2223 (#874 phase 3a): the ways in offered, the firm's additions, Nessus's codes, the Tester VPN */
 .it-check-2{align-items:flex-start}
 .it-check-2 > input{margin-top:0.2rem}
@@ -7854,6 +7878,12 @@ input.sc-el-name:hover,input.sc-el-name:focus{border-color:var(--border);outline
 .form-textarea.grc-policy{font-size:0.9rem;line-height:1.55}
 .grc-ul{margin:0.3rem 0 0.5rem;padding-left:1.2rem;font-size:0.88rem;line-height:1.5}
 .grc-sub{margin:0.75rem 0}
+/* 2317: GRC's daily checks: what a run found, opened on a click; Check Now at the card's right */
+.grc-found{margin:0.25rem 0;font-size:0.8rem;line-height:1.45}
+.grc-found summary{cursor:pointer;color:var(--muted)}
+.grc-found ul{margin:0.3rem 0 0 1.1rem;padding:0}
+.grc-found li{overflow-wrap:anywhere}
+.grc-checks .card-header{justify-content:space-between}
 .grc-chip{display:inline-flex;align-items:center;gap:0.2rem;padding:0.05rem 0.45rem;border:1px solid var(--border);border-radius:999px;font-size:0.75rem;white-space:nowrap}
 .grc-chip-x{padding:0 0.15rem;border:none;background:none;color:var(--gray);font:inherit;line-height:1;cursor:pointer}
 .grc-chip-x:hover{color:var(--red-text)}
@@ -8317,7 +8347,67 @@ body.nt-dragging iframe{pointer-events:none}
 .hp-cvp a{color:var(--accent)}
 .hp-cvp .hp-chip-x{position:absolute;top:0.4rem;right:0.4rem}
 .hp-msg{display:flex;flex-direction:column;gap:0.35rem;max-width:100%}
+/* 2339: a finding's versions, beside it as it is now (app.js _fvPaint) */
+.fv-overlay{position:fixed;inset:0;z-index:1150;display:flex;align-items:center;justify-content:center;padding:1.25rem;background:rgba(0,0,0,0.72)}
+.fv-box{width:min(68rem,100%);max-height:calc(100vh - 2.5rem);display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 24px 60px -20px rgba(0,0,0,0.6);overflow:hidden}
+.fv-head{display:flex;align-items:center;gap:0.6rem;padding:0.85rem 1rem;border-bottom:1px solid var(--border)}
+.fv-title{margin:0;font-size:1rem;font-weight:700;color:var(--white)}
+.fv-sub{flex:1;min-width:0;color:var(--gray);font-size:0.82rem;overflow-wrap:anywhere}
+.fv-body{display:flex;min-height:0;flex:1}
+.fv-body > p{padding:1.25rem 1rem;margin:0;color:var(--gray);font-size:0.86rem;line-height:1.55}
+.fv-vers{list-style:none;margin:0;padding:0.5rem;width:16rem;flex:none;overflow:auto;border-right:1px solid var(--border)}
+.fv-ver{display:flex;flex-direction:column;gap:0.15rem;width:100%;text-align:left;padding:0.5rem 0.6rem;border:1px solid transparent;border-radius:9px;background:none;color:var(--text);font:inherit;cursor:pointer}
+.fv-ver:hover{background:var(--hover)}
+.fv-ver.is-on{border-color:rgba(var(--accent-rgb),0.5);background:rgba(var(--accent-rgb),0.08)}
+.fv-ver:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fv-ver-n{font-size:0.82rem;font-weight:600;color:var(--white);overflow-wrap:anywhere}
+.fv-ver-w{font-size:0.72rem;color:var(--gray)}
+.fv-cmp{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto;padding:0.75rem 1rem}
+.fv-cmp-head{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.6rem;font-size:0.82rem;color:var(--gray)}
+.fv-all{display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer}
+.fv-table{width:100%;border-collapse:collapse;font-size:0.82rem;table-layout:fixed}
+.fv-table th,.fv-table td{border-bottom:1px solid var(--border);padding:0.5rem 0.55rem;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.fv-table thead th{font-size:0.72rem;font-weight:700;color:var(--gray)}
+.fv-table tbody th{width:9rem;font-weight:600;color:var(--white)}
+.fv-table tr.is-diff td{background:rgba(var(--accent-rgb),0.05)}
+.fv-table tr.is-diff th{box-shadow:inset 3px 0 0 var(--accent)}
+.fv-table img{max-width:100%;height:auto}
+.fv-rich p{margin:0 0 0.4rem}
+.fv-ev + .fv-ev{margin-top:0.5rem;padding-top:0.5rem;border-top:1px dashed var(--border)}
+.fv-list{margin:0;padding-left:1.1rem}
+.fv-none{color:var(--gray);font-style:italic}
+.fv-acts{display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.9rem}
+.fv-del{color:var(--red-text,#ef4444)}
+@media (max-width:760px){.fv-body{flex-direction:column}.fv-vers{width:auto;max-height:11rem;border-right:0;border-bottom:1px solid var(--border)}.fv-table tbody th{width:6rem}}
 .hp-me{align-items:flex-end}
+/* 2337: a message of theirs: its versions and Edit under it, edited where it is; and the messages waiting to go (app.js _hpMeBarHtml, _hpEditHtml, _hpQueueHtml) */
+.hp-me-bar{display:flex;align-items:center;justify-content:flex-end;gap:0.2rem;min-height:1.6rem;color:var(--gray)}
+.hp-me-edit,.hp-ver-btn{display:inline-flex;align-items:center;justify-content:center;width:1.6rem;height:1.6rem;padding:0;border:0;border-radius:6px;background:none;color:var(--gray);cursor:pointer}
+.hp-me-edit svg,.hp-ver-btn svg{width:0.85rem;height:0.85rem}
+.hp-me-edit:hover,.hp-ver-btn:hover:not(:disabled){background:var(--hover);color:var(--white)}
+.hp-me-edit:focus-visible,.hp-ver-btn:focus-visible,.hp-q-btn:focus-visible,.hp-q-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hp-ver-btn:disabled{opacity:0.35;cursor:default}
+.hp-ver-btn.is-prev svg{transform:rotate(180deg)}
+.hp-ver{display:inline-flex;align-items:center;gap:0.1rem}
+.hp-ver-n{font-size:0.72rem;font-variant-numeric:tabular-nums;min-width:2.4rem;text-align:center}
+.hp-edit{width:min(100%,34rem);display:flex;flex-direction:column;gap:0.45rem;padding:0.6rem;border:1px solid rgba(var(--accent-rgb),0.45);border-radius:12px;background:rgba(var(--accent-rgb),0.06);box-sizing:border-box}
+.hp-edit-in{width:100%;box-sizing:border-box;resize:none;min-height:2.6rem;max-height:14rem;padding:0.5rem 0.65rem;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;font-size:0.86rem;line-height:1.5}
+.hp-edit-in:focus{outline:none;border-color:var(--accent)}
+.hp-edit-note{font-size:0.74rem;color:var(--gray);line-height:1.45}
+.hp-edit-acts{display:flex;justify-content:flex-end;gap:0.4rem}
+.hp-queue{display:flex;flex-direction:column;gap:0.3rem;padding:0.5rem 0.9rem 0}
+.hp-queue[hidden]{display:none}
+.hp-q{display:flex;align-items:center;gap:0.4rem;padding:0.35rem 0.4rem 0.35rem 0.6rem;border:1px dashed rgba(var(--accent-rgb),0.45);border-radius:9px;background:rgba(var(--accent-rgb),0.05);font-size:0.8rem}
+.hp-q-tag{flex:none;font-size:0.7rem;font-weight:700;color:var(--accent)}
+.hp-q-t{flex:1;min-width:0;max-height:6rem;overflow:auto;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.hp-q-btn{flex:none;padding:0.2rem 0.5rem;border:1px solid var(--border);border-radius:6px;background:none;color:var(--text);font:inherit;font-size:0.74rem;cursor:pointer}
+.hp-q-btn:hover{background:var(--hover)}
+.hp-q-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;padding:0;border:0;border-radius:50%;background:none;color:var(--gray);cursor:pointer}
+.hp-q-x svg{width:0.75rem;height:0.75rem}
+.hp-q-x:hover{background:var(--hover);color:var(--text)}
+.nt-pane-hp .hp-queue{width:100%;max-width:49rem;margin:0 auto;padding-left:1.5rem;padding-right:1.5rem;box-sizing:border-box}
+.nt-pane-hp .hp-me .hp-edit{max-width:78%}
+@container ntp (max-width:46rem){.nt-pane-hp .hp-queue{padding-left:1rem;padding-right:1rem}}
 .hp-bubble{max-width:88%;padding:0.55rem 0.75rem;border-radius:12px;font-size:0.86rem;line-height:1.55;overflow-wrap:anywhere}
 .hp-me .hp-bubble{background:rgba(var(--accent-rgb),0.16);color:var(--white);border-bottom-right-radius:4px}
 .hp-ai .hp-bubble{max-width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:4px}
@@ -8404,7 +8494,24 @@ body.nt-dragging iframe{pointer-events:none}
 .hp-fv-head{display:flex;align-items:center;gap:0.75rem;justify-content:space-between}
 .hp-fv-head .confirm-title{overflow-wrap:anywhere}
 .hp-fv-body{flex:1 1 auto;min-height:0;overflow:auto;margin-top:0.75rem}
-.hp-fv-text{margin:0;padding:0.8rem 0.9rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-family:var(--font-mono);font-size:0.78rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-fv-box{text-align:left}
+/* 2333: pasted text as it was written: from the left, its spacing and lines kept, scrolling sideways; Wrap lines for prose. */
+.hp-fv-text{margin:0;padding:0.8rem 0.9rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-family:var(--font-mono);font-size:0.78rem;line-height:1.5;text-align:left;white-space:pre;overflow:auto;tab-size:8;max-height:calc(100vh - 12rem)}
+.hp-fv-text.is-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-fv-bar{display:flex;align-items:center;gap:0.75rem;margin:0 0 0.5rem;font-size:0.78rem;color:var(--gray)}
+.hp-fv-meta{flex:1 1 auto}
+.hp-fv-wrap{display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;user-select:none}
+/* 2333: a picture in the helper drawn as itself, its name under it. */
+.hp-file.hp-file-pic{flex-direction:column;max-width:min(13rem,100%)}
+.hp-file.hp-file-pic .hp-file-open{flex-direction:column;align-items:stretch;gap:0;padding:0}
+.hp-file-shot{display:block;width:100%;max-height:9rem;background:var(--card);overflow:hidden;border-bottom:1px solid var(--border)}
+.hp-file-shot img{display:block;width:100%;max-height:9rem;object-fit:contain}
+.hp-file.hp-file-pic .hp-file-ic{display:none}
+.hp-file.hp-file-pic .hp-file-t{padding:0.35rem 0.55rem}
+.hp-files-sent .hp-file.hp-file-pic{max-width:min(16rem,100%)}
+.hp-files-sent .hp-file-shot,.hp-files-sent .hp-file-shot img{max-height:12rem}
+.hp-file.hp-file-pic .hp-file-x{position:absolute;top:0.3rem;right:0.3rem;width:1.6rem;height:1.6rem;border:0;background:rgba(0,0,0,0.55);color:#fff;border-radius:50%}
+.hp-file.hp-file-pic{position:relative}
 .hp-fv-img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:6px}
 @media (max-width:640px){.nt-pane-hp .hp-files{padding-left:1rem;padding-right:1rem}}
 .hp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.25rem 0.75rem;padding:0.45rem 0.9rem 0.6rem;font-size:0.7rem;color:var(--gray);border-top:1px solid var(--border)}
@@ -8655,3 +8762,62 @@ body.has-hp .toast-container:not(.in-wizard){bottom:5.25rem}
 .nt-dock-btn.has-pic .hp-pic{width:1.45rem;height:1.45rem}
 .nt-icon-l{display:inline-flex;align-items:center;gap:0.6rem}
 .nt-icon-l .nt-cust-ic{min-width:1.9rem}
+
+/* 2340: dates set later, on the engagement and proposal forms (_datesLaterHtml). */
+.dl-later{display:inline-flex;align-items:center;gap:0.4rem;font-size:0.82rem;cursor:pointer;margin:0 0 0.5rem}
+.dl-note{margin-top:0.25rem;font-size:0.72rem;color:var(--gray)}
+.dl-tbc{color:var(--gray)}
+.dl-dates[hidden],.dl-note[hidden]{display:none}
+
+/* 2345 (v62.81): [stated] Arian, 19 December 2026, of the Start Testing question: "on everything, do a thorough audit
+   and improveve alignment and more space efficiency. this is an example but might be more areas like it". Its words
+   were set in the middle and its buttons at the right, Cancel's word sat left of Cancel's middle (a button wider than
+   its word kept the word at its left: .btn now centres what it holds), and a 52 px sign stood alone above the title.
+   A question now reads from the left as every other dialog does: its sign beside its title, its words under the
+   title, its buttons at the right below them, the frame smaller all round. The meeting's questions likewise. */
+.confirm-dialog-modern{text-align:left;padding:1.25rem 1.35rem 1.1rem}
+.confirm-dialog-modern .confirm-message{margin-bottom:1.1rem}
+.confirm-dialog-modern:has(> .confirm-icon),.mtg-dialog{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:0.8rem;align-items:center;max-width:440px}
+.confirm-dialog-modern:has(> .confirm-icon) > *,.mtg-dialog > *{grid-column:1 / -1}
+.confirm-dialog-modern:has(> .confirm-icon) > .confirm-icon,.mtg-dialog > .mtg-dialog-icon{grid-column:1;width:38px;height:38px;margin:0}
+.confirm-dialog-modern .confirm-icon svg,.mtg-dialog-icon svg{width:19px;height:19px}
+.confirm-dialog-modern:has(> .confirm-icon) > .confirm-title,.mtg-dialog > .mtg-dialog-title{grid-column:2;margin:0}
+.confirm-dialog-modern:has(> .confirm-icon) > .confirm-message,.mtg-dialog > .mtg-dialog-msg{grid-column:2;margin:0.3rem 0 0}
+.confirm-dialog-modern:has(> .confirm-icon) > .confirm-actions,.mtg-dialog > .mtg-dialog-btns{margin-top:1.1rem}
+.mtg-dialog{text-align:left;padding:1.25rem 1.35rem 1.1rem;border-radius:14px}
+.mtg-dialog > .mtg-dialog-btns{justify-content:flex-end;gap:0.5rem}
+.mtg-dialog > .mtg-dialog-detail{margin-top:0.9rem}
+/* (the middle answer, "<verb>, don't email", a button with an edge like the two beside it, not a word floating between them) */
+.confirm-dialog-modern .confirm-actions .btn-ghost,.mtg-dialog-btns .btn-ghost{background:transparent;border:1px solid var(--accent);color:var(--text)}
+.confirm-dialog-modern .confirm-actions .btn-ghost:hover,.mtg-dialog-btns .btn-ghost:hover{background:rgba(var(--accent-rgb),0.08)}
+/* (the prompt: its box straight under its words) */
+.cf-prompt .confirm-message{margin-bottom:0.6rem}
+/* the small forms (renderModal's _mCls) no wider than they need, on a screen wide enough to show a dialog, not a sheet */
+@media (min-width:901px){.modal-content.modal-sm{max-width:560px}}
+/* the tracker's labels as every other form's (.pf-label): they were the body's own size */
+.trk-form .form-group > label{font-size:0.82rem;font-weight:700;letter-spacing:0.01em}
+/* a dialog with nothing to list says so from the left, as its words and buttons are set (it stood in the middle, its Close at the right) */
+.modal-body > .empty:only-child{text-align:left;padding:0.25rem 0}
+/* 2347 (v62.83): A DIALOG'S BUTTONS FILL THEIR ROW, where they sat at its right with empty space to their left. Asked
+   of the Start Testing question as 2345 draws it: the buttons to use up the space, in every dialog; pages stay as they
+   are. The buttons share the row's width equally, none narrower than its words: the questions, the prompt and the
+   meeting's questions from 601 px (below it they already filled their row), every dialog's footer from 901 px (below
+   it a dialog is a sheet whose footer already filled its row, and stays as it was). */
+@media (min-width:601px){
+  .confirm-dialog-modern .confirm-actions .btn,.mtg-dialog-btns .btn{flex:1 1 0;min-width:auto}
+}
+@media (min-width:901px){
+  .modal-footer > .btn,.modal-footer > button{flex:1 1 0;white-space:nowrap}
+  /* (a footer's own group of buttons lays them in the row with the rest, over the group's own inline flex: the
+     proposal's Decline and download, Cancel and Sign) */
+  .modal-footer > div:not(.m-foot-l):has(> .btn,> button){display:contents !important}
+  .modal-footer > div:not(.m-foot-l):has(> .btn,> button) > :is(.btn,button){flex:1 1 0;white-space:nowrap}
+  /* (a text button, with no edge to show its width, stays as wide as its words beside buttons that fill: Delete,
+     Decline, Test connection; a footer of text buttons alone fills with them) */
+  .modal-footer:has(.btn:not(.btn-ghost)) > .btn-ghost,.modal-footer:has(.btn:not(.btn-ghost)) > div:not(.m-foot-l) > .btn-ghost{flex:0 0 auto}
+  /* (an empty spacer takes no room: the meeting's, the tracker's) */
+  .modal-footer > :is(div,span):empty{display:none}
+  /* (the editor's own group, Delete, Client Visible and what is saved, only as wide as what it holds) */
+  .m-foot-l{flex:0 1 auto;margin-right:0}
+  .m-foot-l:not(:has(> :not(.m-saved:empty))){display:none}
+}

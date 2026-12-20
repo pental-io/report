@@ -2148,6 +2148,26 @@ function _assScanPhaseValue() {
   return v;
 }
 window._assScanPhaseValue = _assScanPhaseValue;
+var _DATES_TBC = 'To be confirmed';
+function _datesTbc(d) { return d ? fmtDate(d) : _DATES_TBC; }
+function _datesSaid(x) {
+  if (!x || !x.start_date) return _DATES_TBC;
+  return fmtDate(x.start_date) + (x.end_date ? ' - ' + fmtDate(x.end_date) : '');
+}
+function _datesLaterHtml(pre, on) {
+  return '<label class="dl-later"><input type="checkbox" id="' + pre + 'DatesLater"' + (on ? ' checked' : '') + ' onchange="_datesLaterToggle(this)"> Set Dates Later</label>';
+}
+function _datesLaterOn() {
+  var el = document.getElementById('aDatesLater') || document.getElementById('pDatesLater');
+  return !!(el && el.checked);
+}
+function _datesLaterToggle(el) {
+  var sec = el && el.closest ? el.closest('.proposal-section') : null;
+  if (!sec) return;
+  sec.querySelectorAll('.dl-dates').forEach(function (d) { d.hidden = !!el.checked; });
+  sec.querySelectorAll('.dl-note').forEach(function (d) { d.hidden = !el.checked; });
+}
+window._datesLaterToggle = _datesLaterToggle;
 function _getPhasesSummary() {
   var phases = window._proposalPhases || [];
   var totalDays = 0;
@@ -2189,8 +2209,9 @@ function _getPhasesSummary() {
     totalDays: totalDays,
     totalCost: totalDays * _effRate,
     effectiveDayRate: _effRate,
-    startDate: startEl ? startEl.value : '',
-    endDate: endEl ? endEl.value : '',
+    startDate: startEl && !_datesLaterOn() ? startEl.value : '',
+    endDate: endEl && !_datesLaterOn() ? endEl.value : '',
+    datesLater: _datesLaterOn(),
     combinedScope: phases.map(function(ph, idx) { return (document.getElementById('phScope_' + idx) || {}).value || ph.scope || ''; }).filter(Boolean).join('\n'),
     type: phases.length > 1 ? phases.map(function(ph) { return ph.type || 'Assessment'; }).join(', ') : (phases[0] ? phases[0].type : 'Security Assessment')
   };
@@ -4211,9 +4232,52 @@ function _fontChoice(group, key) {
   return list[0];
 }
 function _fontKey(group, col) {
-  var v = (S.data.settings || {})[col] || (window._dbBranding || {})[col] || '';
+
+  var st = S.data.settings || {};
+  var v = (Object.prototype.hasOwnProperty.call(st, col) ? st[col] : (window._dbBranding || {})[col]) || '';
   return _fontChoice(group, v).k;
 }
+function _fontsHref(entries) {
+  var fams = (entries || []).filter(function(e) { return e && e.google; }).map(function(e) { return 'family=' + e.google; });
+  return fams.length ? 'https://fonts.googleapis.com/css2?' + fams.join('&') + '&display=swap' : '';
+}
+function _fontsInUse() {
+  return [_fontChoice('display', _fontKey('display', 'font_display')), _fontChoice('body', _fontKey('body', 'font_body')), _fontChoice('mono', _fontKey('mono', 'font_mono'))];
+}
+function _fontCopy() {
+  var f = _fontsInUse();
+  return { font_css: { display: f[0].css, body: f[1].css, mono: f[2].css }, font_href: _fontsHref(f) };
+}
+function _fontFacesOf(c) {
+  var spec = String((c && c.google) || '');
+  if (!spec) return [];
+  var fam = spec.split(':')[0].replace(/\+/g, ' ');
+  var m = /wght@([\d;]+)/.exec(spec);
+  return (m ? m[1].split(';') : ['400']).filter(Boolean).map(function (w) { return w + ' 1em "' + fam + '"'; });
+}
+function _fontsReady(capMs) {
+  return new Promise(function (resolve) {
+    var done = false, t = null;
+    var finish = function (ok) { if (done) return; done = true; if (t) clearTimeout(t); resolve(!!ok); };
+    t = setTimeout(function () { finish(false); }, capMs || 2000);
+    try {
+      if (!document.fonts || typeof document.fonts.load !== 'function') return finish(false);
+      var faces = [];
+      _fontsInUse().forEach(function (c) { faces = faces.concat(_fontFacesOf(c)); });
+      if (!faces.length) return finish(true);
+      var load = function () {
+        Promise.all(faces.map(function (f) { return document.fonts.load(f).catch(function () { return []; }); }))
+          .then(function () { finish(true); }, function () { finish(false); });
+      };
+      var link = document.getElementById('pental-fonts');
+      if (!link || link.getAttribute('data-state') === 'ok') return load();
+      if (link.getAttribute('data-state') === 'failed') return finish(false);
+      link.addEventListener('load', load);
+      link.addEventListener('error', function () { finish(false); });
+    } catch (e) { finish(false); }
+  });
+}
+window._fontsReady = _fontsReady;
 function applyFonts() {
   try {
     var d = _fontChoice('display', _fontKey('display', 'font_display'));
@@ -4620,6 +4684,7 @@ function applyBranding(){
   applyThemeColors(); applyFonts();
 
   var _cacheObj = {company_name:s.company_name||'',company_email:s.company_email||'',accent_color:ac,theme_mode:mode,severity_colors:sc,has_logo:!!(s.logo_url),logo_url_light:s.logo_url_light||'',has_favicon:!!(_favSrc),login_title:s.login_title||'',login_subtitle:s.login_subtitle||'',login_support_email:s.login_support_email||'',login_show_logo:s.login_show_logo!==false,login_show_company_name:s.login_show_company_name!==false,login_show_title:s.login_show_title!==false,sso_google_enabled:s.sso_google_enabled!==false,sso_microsoft_enabled:s.sso_microsoft_enabled!==false,login_button_text:s.login_button_text||'',login_custom_text:s.login_custom_text||'',portal_title:s.portal_title||'',theme_dark:s.theme_dark||null,theme_light:s.theme_light||null};
+  try { Object.assign(_cacheObj, _fontCopy()); } catch (e) {}
   if (s.favicon_url) {
     _cacheObj.favicon_url = s.favicon_url;
   }
@@ -9423,12 +9488,12 @@ function promptAsync(message, opts) {
     overlay.id = 'promptOverlay';
     overlay.className = 'confirm-overlay';
     overlay.innerHTML =
-      '<div class="confirm-dialog confirm-dialog-modern" style="text-align:left">' +
+      '<div class="confirm-dialog confirm-dialog-modern cf-prompt" style="text-align:left">' +
         '<div class="confirm-title">' + esc(o.title || 'Edit') + '</div>' +
         (message ? '<div class="confirm-message">' + sanitizeHtml(message) + '</div>' : '') +
         (o.multiline
-          ? '<textarea class="form-textarea" id="promptInput" rows="' + (o.rows || 4) + '" style="margin-top:0.5rem">' + esc(o.value || '') + '</textarea>'
-          : '<input class="form-input" id="promptInput" style="margin-top:0.5rem" value="' + esc(o.value || '') + '">') +
+          ? '<textarea class="form-textarea" id="promptInput" rows="' + (o.rows || 4) + '">' + esc(o.value || '') + '</textarea>'
+          : '<input class="form-input" id="promptInput" value="' + esc(o.value || '') + '">') +
         '<div class="confirm-actions">' +
           '<button class="btn btn-secondary" onclick="_promptCancel()">' + esc(o.cancelText || 'Cancel') + '</button>' +
           '<button class="btn btn-primary" onclick="_promptSubmit()">' + esc(o.confirmText || 'Save') + '</button>' +
@@ -11452,6 +11517,7 @@ async function _coSave(table, id, payload, opts) {
     return _lfAfterSave(table, id, payload, { ok: true, wrote: [], dropped: keys, conflicts: [] });
   }
 
+  try { if (typeof _verBefore === 'function') await _verBefore(table, id, mineChanged, payload, _coRowOf(table, id), o.verWhy); } catch (e) {}
   if (_coVersioned(table, base)) {
     var rc = await _coSaveCas(table, id, payload, mineChanged, untouched, base, o, doWrite);
     if (!rc.noversion) return _lfAfterSave(table, id, payload, rc);
@@ -11561,6 +11627,8 @@ async function _coUpdate(table, id, fn, opts) {
     if (out.refuse) return { ok: false, refused: out.refuse, already: !!out.already, row: row };
     var patch = out.patch || null;
     if (!patch || !Object.keys(patch).length) return { ok: true, nothing: true, row: row };
+
+    if (attempt === 0 || o.verWhy) { try { if (typeof _verBefore === 'function') { await _verBefore(table, id, Object.keys(patch), patch, row, attempt === 0 ? o.verWhy : 'none'); } } catch (e) {} }
     var cas = (versioned() && _coHas(row, 'row_version')) ? { version: row.row_version } : undefined;
     var w = _coWritten(await api(table, 'update', patch, { id: id }, cas), table);
     if (w.kind === 'noversion') { attempt--; row = await _coCurrentRow(table, id, o.cols); fromPage = false; continue; }
@@ -21398,7 +21466,7 @@ async function loadAllData() {
     var _bootPics = null;
     try { _bootPics = _storageImagesReady(_bootPicturePaths(), 2000); } catch (e) { _bootPics = null; }
 
-    return Promise.all([_logoDecoded(_logoSrc, 2000), _bootPics, (typeof _e2eHoldKeys === 'function') ? _e2eHoldKeys() : null]).then(function () {
+    return Promise.all([_logoDecoded(_logoSrc, 2000), _bootPics, (typeof _e2eHoldKeys === 'function') ? _e2eHoldKeys() : null, _fontsReady(2000)]).then(function () {
       if (S._bootReady) return;
       S._bootReady = true;
       try { if (typeof render === 'function') render(true); } catch (e) {}
@@ -22056,7 +22124,7 @@ async function _loadAllDataInner() {
   + ',self_scan_default_cooldown_hours,self_scan_window_start,self_scan_window_end'
   + ',self_scan_notify,self_scan_report';
 
-  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons';
+  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,ai_pentest_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons';
 
   var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons' : _settingsCols_staff);
 
@@ -24084,7 +24152,8 @@ async function loadBrandingFromDB() {
 
       window._dbBranding = brand;
 
-      try { await _logoDecoded(_resolveLogoSrc(), 2500); } catch (e) {}
+      try { applyFonts(); } catch (e) {}
+      try { await Promise.all([_logoDecoded(_resolveLogoSrc(), 2500), _fontsReady(2500)]); } catch (e) {}
       window._brandingResolved = true;
 
       try { _logoKeep(brand.logo_url, ''); _logoKeep(brand.logo_url_light, 'light_'); } catch (e) {}
@@ -24127,6 +24196,7 @@ async function loadBrandingFromDB() {
       else if (brand.company_name) document.title = brand.company_name + ' Portal';
 
       var cacheObj = Object.assign({}, brand);
+      try { Object.assign(cacheObj, _fontCopy()); } catch (e) {}
       cacheObj.has_logo = !!(brand.logo_url);
       cacheObj.has_favicon = !!(brand.favicon_url);
 
@@ -25737,6 +25807,8 @@ function _doRender() {
   try { if (typeof _fdKeepBefore === 'function') _fdKeepBefore(); } catch (e) {}
   try { if (typeof _ntKeepBefore === 'function') _ntKeepBefore(); } catch (e) {}
   var _editSnap = (typeof _qaEditorSnapshot === 'function') ? _qaEditorSnapshot() : null;
+
+  var _ehSnap = (typeof _ehBefore === 'function') ? _ehBefore() : null;
   if (_editSnap) {
 
     try { window.__qaPendingEditor = _editSnap; } catch (e) {}
@@ -25938,6 +26010,8 @@ function _doRender() {
 
   try { _qaRelight(); } catch (e) {}
 
+  try { _qaQuoteContexts(); } catch (e) {}
+
   try { _qaStickSync(); } catch (e) {}
 
   try { _floatAfterDraw(); } catch (e) {}
@@ -26046,6 +26120,8 @@ function _doRender() {
   } catch (e) {}
 
   try { if (typeof _carryIntoDialog === 'function') _carryIntoDialog(); } catch (e) {}
+
+  try { if (_ehSnap && typeof _ehAfter === 'function') _ehAfter(_ehSnap); } catch (e) {}
 
   try { if (typeof _e2eDress === 'function' && typeof E2E !== 'undefined' && E2E.on && (E2E.waiting || E2E.lockedN)) _e2eDress(document.getElementById('app')); } catch (e) {}
   try { if (typeof _pageWatch === 'function') _pageWatch(); } catch (e) {}
@@ -29042,6 +29118,8 @@ var _FEATURE_MODULES = [
 
     { key: 'internal_testing_enabled', label: 'Internal Testing', desc: 'Test a client\u2019s internal network remotely: a testing appliance for each engagement, built on a tester\u2019s PC, runs inside their network and connects out to your firm\u2019s own hub, through which the engagement\u2019s testers reach it. Set up in Settings, Internal Testing.', def: false, beta: true, needsCol: '2025120510' },
 
+    { key: 'ai_pentest_enabled',   label: 'AI Pentesting', desc: 'AI tests an engagement\u2019s internal network by itself through its testing appliance: it finds the live hosts, scans and enumerates them with the appliance\u2019s tools, reads what each step showed and drafts each finding for your testers to review. Anything intrusive (guessing a password, Kerberoasting, a command of its own) waits for one of the engagement\u2019s testers to approve it. It works inside the targets they list, inside the engagement\u2019s scope, its dates and your testing hours, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of asks a month you set. It is off on each engagement until one of its testers turns it on, and they can pause it at any point. Needs Internal Testing.', def: false, beta: true, needsCol: '2025121344', needsVer: 2025121344 },
+
     { key: 'tester_vpn_enabled',   label: 'Tester VPN', desc: 'A VPN for each of your testers through your firm\u2019s own hub, made and watched on a page of its own: all of their traffic goes out from the hub\u2019s address, so a client can allow one fixed IP for your testing. Each tester downloads theirs from My Profile. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120512' },
 
     { key: 'soc_enabled',          label: 'SOC', desc: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac), a sensor of its own on their network (their devices\u2019 syslog, and Suricata with Proofpoint\u2019s Emerging Threats Open rules and your own on a mirror port of their switch) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
@@ -29079,11 +29157,12 @@ var _MOD_GO = {
   grc_enabled: ['grc', 'Its settings'],
   purple_enabled: ['purple', 'Its settings'],
   phishing_enabled: ['phishing', 'Its settings'],
-  ai_phishing_enabled: ['phishing', 'Its prompts, under Phishing'],
-  ai_soc_enabled: ['soc', 'Its limit and prompts, under SOC'],
-  ai_grc_enabled: ['grc', 'Its limit and prompts, under GRC'],
-  ai_purple_enabled: ['purple', 'Its limit and prompts, under Purple Team'],
+  ai_phishing_enabled: ['ai', 'Its model and prompts, under AI'],
+  ai_soc_enabled: ['ai', 'Its model and prompts, under AI'],
+  ai_grc_enabled: ['ai', 'Its model and prompts, under AI'],
+  ai_purple_enabled: ['ai', 'Its model and prompts, under AI'],
   internal_testing_enabled: ['internal', 'Its settings'],
+  ai_pentest_enabled: ['ai', 'Its model and prompts, under AI'],
   trackers_enabled: ['@clients', 'Open Clients'],
 };
 function _modNoCol(m) {
@@ -34995,7 +35074,7 @@ function renderAssessmentTable(list, isC, opts) {
       + '</td>';
     var _now = new Date(); _now.setHours(0,0,0,0);
     var _isActive = a.start_date && a.end_date && new Date(a.start_date + 'T00:00:00') <= _now && new Date(a.end_date + 'T23:59:59') >= _now;
-    h += '<td style="font-size:0.75rem;white-space:nowrap;' + (_isActive ? 'color:var(--accent);font-weight:600' : 'color:var(--gray)') + '">' + (a.start_date ? fmtDate(a.start_date) : '-') + '<br>' + (a.end_date ? fmtDate(a.end_date) : '-') + '</td>';
+    h += '<td style="font-size:0.75rem;white-space:nowrap;' + (_isActive ? 'color:var(--accent);font-weight:600' : 'color:var(--gray)') + '">' + (a.start_date ? fmtDate(a.start_date) + '<br>' + (a.end_date ? fmtDate(a.end_date) : '-') : _DATES_TBC) + '</td>';
     h += '<td>' + renderMergedStatus(a, isC) + '</td>';
     if (_colFindings) h += '<td>' + af.length + '</td>';
 
@@ -35059,6 +35138,7 @@ function renderAssessmentTable(list, isC, opts) {
     var _mNow = new Date(); _mNow.setHours(0,0,0,0);
     var _mActive = a.start_date && a.end_date && new Date(a.start_date + 'T00:00:00') <= _mNow && new Date(a.end_date + 'T23:59:59') >= _mNow;
     if (a.start_date) h += '<span style="font-size:0.75rem;' + (_mActive ? 'color:var(--accent);font-weight:600' : 'color:var(--gray)') + '">' + fmtDate(a.start_date) + (a.end_date ? ' - ' + fmtDate(a.end_date) : '') + '</span>';
+    else h += '<span style="font-size:0.75rem;color:var(--gray)">' + _DATES_TBC + '</span>';
     h += '</div>';
     h += '<div class="mob-card-badges">' + renderMergedStatus(a, isC) + _credPill(a, isC);
     if (af.length) h += ' <span class="badge" style="font-size:0.7rem">' + af.length + ' finding' + (af.length !== 1 ? 's' : '') + '</span>';
@@ -35663,9 +35743,9 @@ function renderAssessmentDetail() {
 
   if (!isClient && canEdit()) {
 
-    h += '<p class="page-sub" style="margin-bottom:0">' + esc(clName) + ' &bull; <span style="white-space:nowrap"><input type="date" class="form-input date-picker" value="' + (a.start_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'start_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"> - <input type="date" class="form-input date-picker" value="' + (a.end_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'end_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"></span>' + _leadChip + '</p>';
+    h += '<p class="page-sub" style="margin-bottom:0">' + esc(clName) + ' &bull; ' + (a.start_date ? '' : '<span class="dl-tbc">' + _DATES_TBC + ':</span> ') + '<span style="white-space:nowrap"><input type="date" class="form-input date-picker" value="' + (a.start_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'start_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"> - <input type="date" class="form-input date-picker" value="' + (a.end_date || '') + '" onchange="_updateAssessmentDate(\'' + a.id + '\',\'end_date\',this.value)" style="display:inline;width:auto;padding:0.15rem 0.4rem;font-size:0.8rem;border:1px solid transparent;background:transparent;color:var(--gray);cursor:pointer" onfocus="this.style.borderColor=\'var(--accent)\';this.style.background=\'var(--bg)\'" onblur="this.style.borderColor=\'transparent\';this.style.background=\'transparent\'"></span>' + _leadChip + '</p>';
   } else {
-    h += '<p class="page-sub" style="margin-bottom:0">' + (isClient ? '' : esc(clName) + ' &bull; ') + esc(fmtDate(a.start_date)) + ' - ' + esc(fmtDate(a.end_date)) + _leadChip + '</p>';
+    h += '<p class="page-sub" style="margin-bottom:0">' + (isClient ? '' : esc(clName) + ' &bull; ') + esc(_datesSaid(a)) + _leadChip + '</p>';
   }
 
   if (!isClient) h += _assAutomationNoteHtml(a);
@@ -36131,6 +36211,8 @@ function renderAssessmentDetail() {
   if (!isClient) { try { h += _docCtlCardHtml(a); } catch (e) { try { console.warn('[history] its card was not drawn', e); } catch (e2) {} } }
 
   try { h += _itEngCardHtml(a, isClient); } catch (e) { try { console.warn('[internal testing] its card was not drawn', e); } catch (e2) {} }
+
+  try { h += _ptaEngCardHtml(a, isClient); } catch (e) { try { console.warn('[ai pentesting] its card was not drawn', e); } catch (e2) {} }
 
   try { h += _purEngCardHtml(a, isClient); } catch (e) { try { console.warn('[purple team] its card was not drawn', e); } catch (e2) {} }
 
@@ -37602,6 +37684,14 @@ function _fdSwitches(f) {
   var h = _draftSwitchHtml(f, { cls: 'fd-switch' });
   return h;
 }
+function _fdVisibleSwitchHtml(f, o) {
+  o = o || {};
+  var stop = o.stop ? 'event.stopPropagation();' : '';
+  return '<label class="tpl-toggle fd-switch" title="Whether the client sees this finding in their portal."' + (o.stop ? ' onclick="event.stopPropagation()"' : '') + '>'
+    + '<input type="checkbox" data-fd-visible' + (f.client_visible ? ' checked' : '')
+    + ' onchange="' + stop + 'toggleFindingVisibility(\'' + esc(f.id) + '\',\'' + esc(f.assessment_id) + '\',this.checked,\'' + esc(f.severity || '') + '\')"><span class="tpl-toggle-track"></span><span class="fd-switch-label">Client Visible</span></label>';
+}
+window._fdVisibleSwitchHtml = _fdVisibleSwitchHtml;
 function renderFindingDetail() {
   if (_isPendingDetailRestore('finding-detail')) return _renderRestorePlaceholder();
   var f = S.currentFinding;
@@ -37657,6 +37747,10 @@ function renderFindingDetail() {
     h += '<span class="badge badge-gray" title="Brought in from another platform">Imported</span>';
   }
 
+  if (!isClient && f.source === 'ai_pentest') {
+    h += '<span class="badge badge-gray" title="Drafted by the engagement\u2019s AI Pentester from what one of its steps showed">AI Pentester</span>';
+  }
+
   var _facts = [];
   var _pushFact = function (label, value, html, key) {
     if (!value && isClient) return;
@@ -37698,6 +37792,7 @@ function renderFindingDetail() {
   if (_fdEdits && !(typeof _isScanFinding === 'function' && _isScanFinding(f))) h += _fdSwitches(f);
 
   if (_fdEdits) h += '<button class="btn btn-ghost btn-sm" onclick="_fdEditLeave();openM(\'finding\',\'' + f.id + '\',\'' + f.assessment_id + '\')" style="font-size:0.75rem" title="Open this finding in the full editor">' + IC.edit + ' Full Editor</button>';
+  if (_fdEdits && _fvOn()) h += '<button class="btn btn-ghost btn-sm fv-open" onclick="_fvOpen(' + jsArg(f.id) + ')" style="font-size:0.75rem" title="This finding’s earlier versions, beside it as it is now">' + IC.versions + ' Versions</button>';
   if (canEdit() && _libUseOn()) h += '<button class="btn btn-ghost btn-sm" onclick="addToKB(\'' + f.id + '\')" style="font-size:0.75rem">' + IC.library + ' Library</button>';
 
   if (!(typeof _isScanFinding === 'function' && _isScanFinding(f)) && _canExportFindingsDoc()) {
@@ -38618,7 +38713,7 @@ async function _fdGenCommit(run, s) {
     if (!wrote.length) return { refuse: 'same', already: true };
     if (cfx) patch.custom_fields = cfx;
     return { patch: patch };
-  });
+  }, { verWhy: 'ai' });
   if (r.ok || r.refused === 'same') {
     s.cols = {};
     if (r.ok) wrote.forEach(function (col) { s.cols[col] = { was: run.cur[col], now: cols[col] }; });
@@ -39696,14 +39791,349 @@ function _scSplit(t, own) {
     .map(function (s) { return (own ? s : s.replace(_SC_BULLET, '')).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
 }
 function _scSame(a, b) {
-  var x = (a || []).map(function (s) { return String(s).replace(/\s+/g, ' ').trim(); });
-  var y = (b || []).map(function (s) { return String(s).replace(/\s+/g, ' ').trim(); });
+
+  var nz = function (s) { return String(s).replace(/\s+/g, ' ').trim().replace(/ :/g, ':'); };
+  var x = (a || []).map(nz);
+  var y = (b || []).map(nz);
   if (x.length !== y.length) return false;
   for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
   return true;
 }
 function _scListHtml(lines) {
   return (lines && lines.length) ? '<ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '';
+}
+var _SCT_MARK_RE = /^sct_(own|[0-9a-f]{12})_(\d{1,4})(?:_(\d+))?$/;
+var _SC_LAYOUTS = ['bullets', 'commas', 'table'];
+function _scLayoutOf(tpl) { var v = tpl && tpl.scope_layout; return _SC_LAYOUTS.indexOf(v) >= 0 ? v : 'bullets'; }
+function _scNameKey(s) { return String(s == null ? '' : s).replace(/[\s ]+/g, ' ').trim().toLowerCase(); }
+function _scNamesOf(a, phases) {
+  var o = {};
+  var add = function (s) { var k = _scNameKey(s); if (k) o[k] = true; };
+  (phases || []).forEach(function (p) { if (p) add(p.type); });
+  if (a) add(a.type);
+  try { _scKinds().forEach(add); } catch (e) {}
+  return o;
+}
+function _scLabel(line, names) {
+  var s = String(line == null ? '' : line).replace(/[\s ]+/g, ' ').trim();
+  var m = /^([A-Za-z][^:\/\\]{0,79}?) ?: ?$/.exec(s);
+  if (m) return { label: m[1].trim(), rest: '' };
+  m = /^([A-Za-z][^:\/\\]{0,79}?) ?: (\S.*)$/.exec(s);
+  if (m && names && names[_scNameKey(m[1])]) return { label: m[1].trim(), rest: m[2].trim() };
+  return null;
+}
+function _scPhaseGroup(name, lines, mk, names) {
+  var g = { title: { text: String(name || 'Assessment'), mk: '', n: -1 }, rows: [] };
+  (lines || []).forEach(function (s, n) {
+    var lb = _scLabel(s, names);
+    if (!lb) { g.rows.push({ text: s, mk: mk, n: n }); return; }
+    if (n === 0 && _scNameKey(lb.label) === _scNameKey(name)) g.title = { text: lb.label, mk: mk, n: n, alone: !lb.rest };
+    else g.rows.push({ text: lb.label, mk: mk, n: n, sub: true, alone: !lb.rest });
+    if (lb.rest) g.rows.push({ text: lb.rest, mk: mk, n: n });
+  });
+  return g;
+}
+function _scOwnGroups(items, mk, names) {
+  var out = [], cur = null;
+  (items || []).forEach(function (s, n) {
+    var lb = _scLabel(s, names);
+    if (lb) {
+      cur = { title: { text: lb.label, mk: mk, n: n, alone: !lb.rest }, rows: [] };
+      out.push(cur);
+      if (lb.rest) cur.rows.push({ text: lb.rest, mk: mk, n: n });
+      return;
+    }
+    if (!cur) { cur = { title: null, rows: [] }; out.push(cur); }
+    cur.rows.push({ text: s, mk: mk, n: n });
+  });
+  return out;
+}
+function _scGroupsTitled(groups) {
+  return (groups || []).some(function (g) { return !!g.title || g.rows.some(function (r) { return r.sub; }); });
+}
+function _scGroupText(r, title) {
+  if (!r) return '';
+  if (!r.mk || r.n < 0) return String(r.text == null ? '' : r.text);
+  return (title || r.sub) ? _pntlScalar('sct_' + r.mk + '_' + r.n, r.text) + (r.alone ? _scFence(r.mk, r.n, '') : '') : _scFence(r.mk, r.n, r.text);
+}
+function _scLoops(xml) {
+  var x = String(xml || ''), re = /<w:p\b[\s\S]*?<\/w:p>/g, m, ps = [];
+  while ((m = re.exec(x))) {
+    var t = (m[0].match(/<w:t(?:\s[^>]*)?>[^<]*<\/w:t>/g) || []).map(function (s) { return s.replace(/<[^>]+>/g, ''); }).join('');
+    ps.push({ at: m.index, t: _rtUnesc(t) });
+  }
+  var cellOf = function (at) {
+    var o = Math.max(x.lastIndexOf('<w:tc>', at), x.lastIndexOf('<w:tc ', at));
+    return o > x.lastIndexOf('</w:tc>', at) ? o : -1;
+  };
+  var rowOf = function (at) {
+    var o = Math.max(x.lastIndexOf('<w:tr>', at), x.lastIndexOf('<w:tr ', at));
+    return o > x.lastIndexOf('</w:tr>', at) ? o : -1;
+  };
+
+  var TAG = /[\{\u27E6]\s*([#^\/]?)\s*(scope_items|scope_phases|phase_type)\s*[\}\u27E7]/g, tags = [];
+  ps.forEach(function (p, i) { var q; TAG.lastIndex = 0; while ((q = TAG.exec(p.t))) tags.push({ p: i, op: q[1], name: q[2], at: q.index, end: q.index + q[0].length }); });
+  var kind = { top: '', nested: '' }, bad = {}, any = {}, stack = [], other = false;
+  var phases = function (g) {
+    if (g.op !== '/') { stack.push({ op: g.op, list: false, names: 0 }); return; }
+    var s = stack.pop();
+    if (s && s.op === '#' && (!s.list || s.names > 1)) other = true;
+  };
+  for (var k = 0; k < tags.length; k++) {
+    var g = tags[k];
+    if (g.name === 'phase_type') {
+      if (!g.op) for (var s0 = stack.length - 1; s0 >= 0; s0--) if (stack[s0].op === '#') { stack[s0].names++; break; }
+      continue;
+    }
+    if (g.name === 'scope_phases') { if (g.op) phases(g); continue; }
+    if (g.op !== '#') continue;
+    var inPh = null;
+    for (var s = stack.length - 1; s >= 0; s--) if (stack[s].op === '#') { inPh = stack[s]; break; }
+    var b = inPh ? 'nested' : 'top';
+    if (inPh) inPh.list = true;
+    any[b] = true;
+    var c = k + 1;
+    while (c < tags.length && !(tags[c].name === 'scope_items' && tags[c].op === '/')) c++;
+    if (c >= tags.length || tags[c].p === g.p) { bad[b] = true; k = c; continue; }
+    var i = g.p, j = tags[c].p, inner = ps[i].t.slice(g.end) + '\n';
+    for (var n = i + 1; n < j; n++) inner += ps[n].t + '\n';
+    inner += ps[j].t.slice(0, tags[c].at);
+    var here = '';
+    if (!(b === 'top' ? /[\{\u27E6]\s*phase\s*[\}\u27E7]/ : /[\{\u27E6]\s*phase(?:_type)?\s*[\}\u27E7]/).test(inner)) {
+      var ci = cellOf(ps[i].at), cj = cellOf(ps[j].at);
+      here = ci === cj ? 'para' : (rowOf(ps[i].at) >= 0 && rowOf(ps[i].at) === rowOf(ps[j].at) ? 'row' : '');
+    }
+    if (!here) bad[b] = true;
+    else if (here === 'row' || !kind[b]) kind[b] = here;
+    for (var z = k + 1; z < c; z++) if (tags[z].name === 'scope_phases' && tags[z].op) phases(tags[z]);
+    k = c;
+  }
+  return { top: any.top && !bad.top ? kind.top : '', nested: any.nested && !bad.nested && !other ? kind.nested : '' };
+}
+var _SC_LAY_A = '\uE020', _SC_LAY_Z = '\uE021';
+function _scLayoutData(zip, data) {
+  var sc = data && data._sc;
+  if (!sc || !Array.isArray(sc.groups) || !sc.groups.length) return;
+  var f = zip && zip.file('word/document.xml');
+  if (!f) return;
+  var loops = _scLoops(f.asText());
+  if (!loops.top && !loops.nested) return;
+  var want = _SC_LAYOUTS.indexOf(sc.layout) >= 0 ? sc.layout : 'bullets';
+  var mark = function (k) { return _SC_LAY_A + k + _SC_LAY_Z; };
+
+  var rowsOf = function (g, lay, out) {
+    var line = [];
+    var flush = function () { if (line.length) out.push({ item: mark('L') + line.join(', ') }); line = []; };
+    g.rows.forEach(function (r) {
+      if (r.sub) { flush(); out.push({ item: mark('S') + _scGroupText(r, true) }); return; }
+      if (lay === 'commas') line.push(_scGroupText(r)); else out.push({ item: mark('I') + _scGroupText(r) });
+    });
+    flush();
+  };
+  var laid = '';
+
+  var lay = want;
+  if (lay === 'table' && loops.top !== 'para') lay = 'bullets';
+  if (loops.top && Array.isArray(data.scope_items) && (lay !== 'bullets' || _scGroupsTitled(sc.groups))) {
+    var out = [];
+    if (lay === 'table') out.push({ item: mark('X') });
+    else sc.groups.forEach(function (g) {
+      if (g.title) out.push({ item: mark('T') + _scGroupText(g.title, true) });
+      rowsOf(g, lay, out);
+    });
+    data.scope_items = out;
+    laid = lay;
+  }
+
+  var ents = data.scope_phases, byE = sc.phases;
+  var layN = want;
+  if (layN === 'table' && loops.nested !== 'para') layN = 'bullets';
+  if (loops.nested && Array.isArray(ents) && ents.length && Array.isArray(byE)) {
+    var titled = ents.some(function (e, i) {
+      return (byE[i] || []).some(function (g) { return (g.title && (g.title.mk || !(e && e.phase_type))) || g.rows.some(function (r) { return r.sub; }); });
+    });
+    if (layN === 'table') {
+      data.scope_phases = [{ phase_type: '', scope_items: [{ item: mark('X') }] }];
+      laid = 'table';
+    } else if (layN !== 'bullets' || titled) {
+      ents.forEach(function (e, i) {
+        var gs = byE[i];
+        if (!e || !Array.isArray(gs) || !gs.length) return;
+        var its = [];
+        gs.forEach(function (g) {
+          if (g.title && !e.phase_type) its.push({ item: mark('T') + _scGroupText(g.title, true) });
+          else if (g.title && g.title.mk) e.phase_type = _scGroupText(g.title, true);
+          rowsOf(g, layN, its);
+        });
+        e.scope_items = its;
+      });
+      laid = laid || layN;
+    }
+  }
+  if (laid) data._scLaid = laid;
+}
+var _SC_PPR_ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd',
+  'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd',
+  'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment',
+  'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'];
+function _scKids(inner) {
+  var s = String(inner || ''), out = [], i = 0;
+  while (i < s.length) {
+    var lt = s.indexOf('<', i);
+    if (lt < 0) break;
+    var m = /^<([A-Za-z0-9]+:([A-Za-z0-9]+))\b[^>]*?(\/?)>/.exec(s.slice(lt));
+    if (!m) { i = lt + 1; continue; }
+    var end = lt + m[0].length;
+    if (!m[3]) {
+      var close = s.indexOf('</' + m[1] + '>', end);
+      end = close < 0 ? s.length : close + m[1].length + 3;
+    }
+    out.push({ name: m[2], ns: m[1], xml: s.slice(lt, end) });
+    i = end;
+  }
+  return out;
+}
+function _scPprXml(kids) {
+  var known = [], other = [];
+  kids.forEach(function (k) { (k.ns.indexOf('w:') === 0 && _SC_PPR_ORDER.indexOf(k.name) >= 0 ? known : other).push(k); });
+  known.sort(function (p, q) { return _SC_PPR_ORDER.indexOf(p.name) - _SC_PPR_ORDER.indexOf(q.name); });
+  var at = known.length;
+  for (var i = 0; i < known.length; i++) if (_SC_PPR_ORDER.indexOf(known[i].name) >= _SC_PPR_ORDER.indexOf('rPr')) { at = i; break; }
+  return known.slice(0, at).concat(other).concat(known.slice(at)).map(function (k) { return k.xml; }).join('');
+}
+function _scAttr(xml, name) { var m = new RegExp('\\bw:' + name + '="(-?\\d+)"').exec(String(xml || '')); return m ? parseInt(m[1], 10) : null; }
+function _scBulletAt(kids, numXml) {
+  var by = {};
+  kids.forEach(function (k) { if (!by[k.name]) by[k.name] = k.xml; });
+  var lvl = '';
+  if (by.numPr && numXml) {
+    var val = function (xml, el) { var q = new RegExp('<w:' + el + '\\b[^>]*\\bw:val="(\\d+)"').exec(String(xml || '')); return q ? parseInt(q[1], 10) : null; };
+    var id = val(by.numPr, 'numId'), il = val(by.numPr, 'ilvl') || 0;
+    var num = id == null ? null : new RegExp('<w:num\\b[^>]*w:numId="' + id + '"[^>]*>([\\s\\S]*?)</w:num>').exec(numXml);
+    var abs = num ? val(num[1], 'abstractNumId') : null;
+    var over = num ? new RegExp('<w:lvlOverride\\b[^>]*w:ilvl="' + il + '"[^>]*>[\\s\\S]*?<w:lvl\\b[\\s\\S]*?</w:lvl>').exec(num[1]) : null;
+    var absX = abs == null ? null : new RegExp('<w:abstractNum\\b[^>]*w:abstractNumId="' + abs + '"[^>]*>([\\s\\S]*?)</w:abstractNum>').exec(numXml);
+    var lv = over ? over[0] : (absX ? new RegExp('<w:lvl\\b[^>]*w:ilvl="' + il + '"[^>]*>[\\s\\S]*?</w:lvl>').exec(absX[1]) : null);
+    var li = lv ? /<w:ind\b[^>]*\/>/.exec(lv[0] || lv) : null;
+    lvl = li ? li[0] : '';
+  }
+  var own = by.ind || '';
+  var left = _scAttr(own, 'left'); if (left == null) left = _scAttr(own, 'start');
+  if (left == null) left = _scAttr(lvl, 'left'); if (left == null) left = _scAttr(lvl, 'start');
+  var hang = _scAttr(own, 'hanging');
+  if (hang == null && _scAttr(own, 'firstLine') != null) hang = -_scAttr(own, 'firstLine');
+  if (hang == null) hang = _scAttr(lvl, 'hanging');
+  if (hang == null && _scAttr(lvl, 'firstLine') != null) hang = -_scAttr(lvl, 'firstLine');
+  return Math.max(0, (left || 0) - (hang || 0));
+}
+var _SC_RPR_ORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint',
+  'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd',
+  'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange'];
+function _scRprWith(rPr, add) {
+  var inner = /<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(rPr || '');
+  var drop = add === 'i' ? { 'w:i': 1, 'w:iCs': 1 } : { 'w:b': 1, 'w:bCs': 1 };
+  var kids = _scKids(inner ? inner[1] : '').filter(function (k) { return !drop[k.ns]; });
+  if (add === 'i') kids.push({ name: 'i', ns: 'w:i', xml: '<w:i/>' }, { name: 'iCs', ns: 'w:iCs', xml: '<w:iCs/>' });
+  else kids.push({ name: 'b', ns: 'w:b', xml: '<w:b/>' }, { name: 'bCs', ns: 'w:bCs', xml: '<w:bCs/>' });
+  var ord = function (k) { var i = k.ns.indexOf('w:') === 0 ? _SC_RPR_ORDER.indexOf(k.name) : -1; return i < 0 ? _SC_RPR_ORDER.length - 1.5 : i; };
+  kids = kids.map(function (k, i) { return { k: k, i: i }; }).sort(function (p, q) { return (ord(p.k) - ord(q.k)) || (p.i - q.i); }).map(function (x) { return x.k; });
+  return '<w:rPr>' + kids.map(function (k) { return k.xml; }).join('') + '</w:rPr>';
+}
+function _scRunsWith(p, add) {
+  return p.replace(/<w:r>|<w:r\s[^>]*>/g, function (open) { return open + '\uE022'; })
+    .replace(/\uE022(<w:rPr>[\s\S]*?<\/w:rPr>)?/g, function (m, rPr) { return _scRprWith(rPr || '', add); });
+}
+function _scRprOf(p, at) {
+  var from = 0;
+  if (at != null && at >= 0) from = Math.max(0, p.lastIndexOf('<w:r>', at), p.lastIndexOf('<w:r ', at));
+  var r = /<w:r(?:\s[^>]*)?>(?:\s*)(<w:rPr>[\s\S]*?<\/w:rPr>)?/.exec(p.slice(from));
+  return (r && r[1]) || '';
+}
+var _SC_GLYPHS = String.fromCharCode(8226, 183, 9642, 9702, 9679);
+var _SC_GLYPH = new RegExp('[' + _SC_GLYPHS + ']'), _SC_NOT_GLYPH = new RegExp('[^\\s\\-\\*' + _SC_GLYPHS + ']');
+function _scNoBulletText(p) {
+  var at = p.indexOf(_SC_LAY_A);
+  if (at < 0) return p;
+  var re = /(<w:t(?:\s[^>]*)?>)([^<]*)/g, m, parts = [], words = '';
+  while ((m = re.exec(p)) && m.index < at) {
+    var s0 = m.index + m[1].length, e0 = Math.min(s0 + m[2].length, at);
+    if (e0 > s0) { parts.push([s0, e0]); words += p.slice(s0, e0); }
+  }
+  if (!_SC_GLYPH.test(words) || _SC_NOT_GLYPH.test(words)) return p;
+  for (var i = parts.length - 1; i >= 0; i--) p = p.slice(0, parts[i][0]) + p.slice(parts[i][1]);
+  return p;
+}
+var _SC_TBL_LINE = 'D0D5DD', _SC_TBL_HEAD = 'F2F4F7';
+function _scTableXml(sc, rPr) {
+  var cellP = function (text, add, last) {
+    var r = add ? _scRprWith(rPr, add) : rPr;
+    return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (last ? '0' : '40') + '"/><w:ind w:left="0" w:right="0" w:firstLine="0"/>' + (r ? r.replace(/^<w:rPr>/, '<w:rPr>') : '') + '</w:pPr>'
+      + (text === '' ? '' : '<w:r>' + r + '<w:t xml:space="preserve">' + _xmlEsc(text) + '</w:t></w:r>') + '</w:p>';
+  };
+  var cell = function (w, inner, head) {
+    return '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="pct"/>' + (head ? '<w:shd w:val="clear" w:color="auto" w:fill="' + _SC_TBL_HEAD + '"/>' : '') + '</w:tcPr>' + inner + '</w:tc>';
+  };
+  var side = function (s) { return '<w:' + s + ' w:val="single" w:sz="4" w:space="0" w:color="' + _SC_TBL_LINE + '"/>'; };
+  var x = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(side).join('') + '</w:tblBorders>'
+    + '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="70" w:type="dxa"/><w:left w:w="115" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="115" w:type="dxa"/></w:tblCellMar>'
+    + '<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>'
+    + '<w:tblGrid><w:gridCol w:w="3150"/><w:gridCol w:w="5850"/></w:tblGrid>';
+  x += '<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' + cell(1750, cellP('Phase', 'b', true), true) + cell(3250, cellP('Targets', 'b', true), true) + '</w:tr>';
+  (sc.groups || []).forEach(function (g) {
+    var left = g.title ? _scGroupText(g.title, true) : String(sc.name || '');
+    var rows = g.rows.length ? g.rows : [{ text: '', mk: '', n: -1 }];
+    var right = rows.map(function (r, i) { return cellP(_scGroupText(r), r.sub ? 'i' : '', i === rows.length - 1); }).join('');
+    x += '<w:tr>' + cell(1750, cellP(left, 'b', true)) + cell(3250, right) + '</w:tr>';
+  });
+  return x + '</w:tbl>';
+}
+function _scLayoutDocx(zip, data) {
+  var f = zip && zip.file('word/document.xml');
+  if (!f || !data || !data._scLaid) return;
+  var x = f.asText();
+  if (x.indexOf(_SC_LAY_A) < 0) return;
+  var nf = zip.file('word/numbering.xml'), numXml = nf ? nf.asText() : '';
+  var lastEnd = -1, mk = new RegExp(_SC_LAY_A + '([TSLXI])' + _SC_LAY_Z, 'g');
+  x = x.replace(/<w:p\b[\s\S]*?<\/w:p>/g, function (p, at) {
+    var m = /\uE020([TSLXI])\uE021/.exec(p);
+    if (!m) return p;
+    var kind = m[1], first = lastEnd < 0 || x.slice(lastEnd, at).replace(/<w:(?:bookmarkStart|bookmarkEnd|proofErr)\b[^>]*\/>|\s/g, '') !== '';
+    lastEnd = at + p.length;
+    var valRpr = _scRprOf(p, p.indexOf(_SC_LAY_A));
+    if (kind === 'T' || kind === 'S' || kind === 'L') p = _scNoBulletText(p);
+    p = p.replace(mk, '');
+    if (kind === 'I') return p;
+    if (kind === 'X') {
+      var tx = '';
+      try { tx = _scTableXml(data._sc, valRpr); } catch (e) { tx = ''; console.warn('[DOCX] the scope\u2019s table:', e && e.message); }
+
+      if (tx) return tx + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>';
+
+      var plain = ((data._sc && data._sc.groups) || []).map(function (g) {
+        return (g.title ? g.title.text + ': ' : '') + g.rows.filter(function (r) { return !r.sub; }).map(function (r) { return r.text; }).join(', ');
+      }).join('; ');
+      return p.replace(/(<w:t(?:\s[^>]*)?>)[^<]*(<\/w:t>)/, function (m0, o, c) { return o + _xmlEsc(_pntlUnfenced(plain)) + c; });
+    }
+    var pm = /^<w:p\b[^>]*>\s*<w:pPr>([\s\S]*?)<\/w:pPr>/.exec(p);
+    var kids = _scKids(pm ? pm[1] : '');
+    var X = _scBulletAt(kids, numXml);
+    var keep = kids.filter(function (k) { return !(k.ns === 'w:numPr' || k.ns === 'w:ind' || (kind !== 'L' && (k.ns === 'w:keepNext' || k.ns === 'w:spacing' || k.ns === 'w:contextualSpacing'))); });
+    var sp = kids.filter(function (k) { return k.ns === 'w:spacing'; })[0];
+    var after = sp ? _scAttr(sp.xml, 'after') : null;
+    keep.push({ name: 'ind', ns: 'w:ind', xml: '<w:ind w:left="' + X + '" w:firstLine="0"/>' });
+    if (kind !== 'L') {
+      keep.push({ name: 'keepNext', ns: 'w:keepNext', xml: '<w:keepNext/>' });
+      keep.push({ name: 'spacing', ns: 'w:spacing', xml: '<w:spacing w:before="' + (first ? 0 : (kind === 'T' ? 200 : 80)) + '" w:after="' + (kind === 'T' ? Math.min(after == null ? 60 : after, 60) : 40) + '"/>' });
+      keep.push({ name: 'contextualSpacing', ns: 'w:contextualSpacing', xml: '<w:contextualSpacing w:val="0"/>' });
+    }
+    var pPr = '<w:pPr>' + _scPprXml(keep) + '</w:pPr>';
+    p = pm ? p.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/, pPr) : p.replace(/^(<w:p\b[^>]*>)/, '$1' + pPr);
+    if (kind === 'T') p = _scRunsWith(p, 'b');
+    else if (kind === 'S') p = _scRunsWith(p, 'i');
+    return p;
+  });
+
+  zip.file('word/document.xml', x.replace(mk, ''));
 }
 function _scNow(a) {
   var st = _apxScopeNow(a), out = [];
@@ -39726,12 +40156,28 @@ function _scFileRead(docXml) {
   var x = String(docXml == null ? '' : docXml), out = { by: {}, any: false }, spans = {};
   try { spans = _pntlRegionSpans(x); } catch (e) { return out; }
   var by = {};
+
+  var tit = [], itm = {};
   Object.keys(spans).forEach(function (nm) {
-    var m = _SC_MARK_RE.exec(nm);
+    var m = _SC_MARK_RE.exec(nm), title = false;
+    if (!m) { m = _SCT_MARK_RE.exec(nm); title = !!m; }
     if (!m) return;
     var pl = m[3] ? parseInt(m[3], 10) : 1;
+    var e = { start: spans[nm].start, end: spans[nm].end, n: parseInt(m[2], 10), title: title, pl: pl };
+    if (title) { tit.push({ k: m[1], e: e }); return; }
+    (itm[m[1]] = itm[m[1]] || []).push(e);
     by[m[1]] = by[m[1]] || {};
-    (by[m[1]][pl] = by[m[1]][pl] || []).push({ start: spans[nm].start, end: spans[nm].end });
+    (by[m[1]][pl] = by[m[1]][pl] || []).push(e);
+  });
+  tit.forEach(function (t) {
+    var near = null, back = null;
+    (itm[t.k] || []).forEach(function (e) {
+      if (e.start > t.e.start) { if (!near || e.start < near.start) near = e; }
+      else if (!back || e.start > back.start) back = e;
+    });
+    var pl = near ? near.pl : back ? back.pl : t.e.pl;
+    by[t.k] = by[t.k] || {};
+    (by[t.k][pl] = by[t.k][pl] || []).push(t.e);
   });
   var paraAt = function (pos) {
     var s = Math.max(x.lastIndexOf('<w:p>', pos), x.lastIndexOf('<w:p ', pos));
@@ -39774,9 +40220,16 @@ function _scFileRead(docXml) {
         if (!p) { bad = true; return; }
         var end = Math.min(mk.end, p.end - 6);
         var last = paras[paras.length - 1];
-        if (last && last.start === p.start) last.mEnd = Math.max(last.mEnd, end);
-        else paras.push({ start: p.start, end: p.end, mStart: mk.start, mEnd: Math.max(end, mk.start), marked: true });
+
+        var q = (last && last.start === p.start) ? last : null;
+        if (!q) { q = { start: p.start, end: p.end, mStart: -1, mEnd: -1, marked: true, its: [], title: null }; paras.push(q); }
+        if (mk.title) { if (!q.title) q.title = { n: mk.n, start: mk.start, end: Math.max(end, mk.start) }; return; }
+        if (q.mStart < 0) q.mStart = mk.start;
+        q.mEnd = Math.max(q.mEnd, end, mk.start);
+        q.its.push({ n: mk.n, start: mk.start, end: Math.max(end, mk.start) });
       });
+
+      paras.forEach(function (q) { if (q.mStart < 0 && q.title) { q.mStart = q.title.start; q.mEnd = q.title.end; } });
       if (bad || !paras.length) return;
       var first = paras[0], lastP = paras[paras.length - 1], run = paras, listed = false;
       var between = x.slice(first.start, lastP.end);
@@ -39806,11 +40259,12 @@ function _scFileRead(docXml) {
         }
       }
 
-      var mk2 = run.filter(function (p) { return p.marked; });
-      var pre = mk2.map(function (p) { return flat(txt(x.slice(p.start, p.mStart))); });
+      var mk2 = run.filter(function (p) { return p.marked && !(p.title && !p.its.length); });
+      var pre = mk2.map(function (p) { return flat(txt(x.slice(p.title ? p.title.end : p.start, p.mStart))); });
       var tail = mk2.map(function (p) { return flat(txt(x.slice(p.mEnd, p.end))); });
       var fPre, fSuf;
       if (mk2.length >= 2) { fPre = major(pre); fSuf = major(tail); }
+      else if (!mk2.length) { fPre = ''; fSuf = ''; }
       else {
         fPre = pre[0];
 
@@ -39818,23 +40272,45 @@ function _scFileRead(docXml) {
         var more = own ? /^\s*[\n,;]/.test(raw0) : /^[ \t]*\n/.test(raw0);
         fSuf = (more || (!pre[0].trim() && !/^[\s.,;:!?)\]]*$/.test(raw0))) ? '' : tail[0];
       }
-      var lines = [];
+
+      var lines = [], tl = null;
+      var endT = function () { if (tl) { lines.push(tl.text + ':'); tl = null; } };
+      var cut = function (s) { return _scSplit(s, true).map(function (l) { return own ? l : l.replace(_SC_BULLET, '').trim(); }).filter(Boolean); };
       run.forEach(function (p) {
-        var t;
+        var t, got = null, firstN = null;
+        if (p.marked && p.title) {
+          endT();
+          var tt = flat(txt(x.slice(p.title.start, p.title.end))).trim();
+          if (tt) tl = { text: tt, n: p.title.n };
+          if (!p.its.length) return;
+        }
         if (p.marked) {
-          var before = txt(x.slice(p.start, p.mStart)), after = txt(x.slice(p.mEnd, p.end));
+          var before = txt(x.slice(p.title ? p.title.end : p.start, p.mStart)), after = txt(x.slice(p.mEnd, p.end));
           if (flat(before) === fPre) before = '';
           else if (fPre && flat(before).indexOf(fPre) === 0) before = flat(before).slice(fPre.length);
           if (flat(after) === fSuf) after = '';
           else if (fSuf && flat(after).slice(-fSuf.length) === fSuf) after = flat(after).slice(0, -fSuf.length);
           t = before + txt(x.slice(p.mStart, p.mEnd)) + after;
+          firstN = (p.its.length && !String(before).trim()) ? p.its[0].n : null;
+          var gap = function (i) { return txt(x.slice(p.its[i - 1].end, p.its[i].start)); };
+          if (p.its.length > 1 && /^\s*[,;]\s*$/.test(gap(1))) {
+            var exact = p.its.every(function (it, i) { return !i || /^\s*[,;]\s*$/.test(gap(i)); });
+            got = exact ? cut(before).concat(p.its.map(function (it) { return flat(txt(x.slice(it.start, it.end))).trim(); }).filter(Boolean), cut(after)) : cut(t);
+          }
         } else {
           t = txt(x.slice(p.start, p.end));
           if (fPre && flat(t).indexOf(fPre) === 0) t = flat(t).slice(fPre.length);
           if (fSuf && flat(t).slice(-fSuf.length) === fSuf) t = flat(t).slice(0, -fSuf.length);
         }
-        _scSplit(t, own).forEach(function (l) { lines.push(l); });
+        (got || _scSplit(t, own)).forEach(function (l, i) {
+          if (tl) {
+            if (i === 0 && firstN != null && firstN === tl.n) { lines.push(tl.text + ': ' + l); tl = null; return; }
+            endT();
+          }
+          lines.push(l);
+        });
       });
+      endT();
       places.push({ place: pl, lines: lines });
     });
     if (places.length) { out.by[k] = places; out.any = true; }
@@ -43142,12 +43618,13 @@ function renderKbLinkModal() {
   var f = (S.data.findings || []).find(function (x) { return x.id === S._libLinkFinding; }) || {};
 
   var h = '<div class="modal-overlay" onclick="if(_backdropPress(event,this))closeM()"><div class="modal-content">';
-  h += '<div class="modal-header"><h2 class="modal-title">Explain this with your own write-up</h2>'
+
+  h += '<div class="modal-header"><div class="pf-head"><h2 class="modal-title">Explain this with your own write-up</h2>'
+    + '<div class="pf-sub">The scanner called this <strong>' + esc(f.title || '') + '</strong>. '
+    + 'Pick the library entry that describes it, and Pental will use your wording for it from now on: '
+    + 'on this finding and on every future scan that reports it.</div></div>'
     + '<button class="btn-close" onclick="closeM()">&times;</button></div>';
   h += '<div class="modal-body">';
-  h += '<p class="sub-text" style="margin-top:0">The scanner called this <strong>' + esc(f.title || '') + '</strong>. '
-    + 'Pick the library entry that describes it, and Pental will use your wording for it from now on '
-    + '— on this finding and on every future scan that reports it.</p>';
 
   h += '<input class="form-input" id="kbLinkQ" placeholder="Search the library"'
     + ' oninput="_libLinkFilter(this.value)" value="' + esc(S._libLinkQ || '') + '" style="margin-bottom:0.6rem">';
@@ -43177,7 +43654,7 @@ function _libLinkListHtml(q) {
   }
   var h = '';
   list.forEach(function (k) {
-    h += '<button class="btn btn-ghost" style="display:block;width:100%;text-align:left;margin-bottom:0.25rem"'
+    h += '<button class="btn btn-ghost" style="display:block;width:100%;text-align:left;margin-bottom:0.25rem;padding:0.55rem 1rem"'
       + ' onclick="_ssApplyKbLink(\'' + esc(k.id) + '\')">' + esc(k.title || 'Untitled') + '</button>';
   });
   return h;
@@ -46000,7 +46477,8 @@ async function duplicateAssessment(id) {
       } catch (e) { newJobCode = null; }
     }
     var days = a.test_days || 5;
-    var start = _isoDay(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+
+    var start = a.start_date ? _isoDay(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)) : null;
 
     var row = {
       client_id: a.client_id,
@@ -46009,7 +46487,7 @@ async function duplicateAssessment(id) {
       scope: a.scope || '',
       test_days: days,
       start_date: start,
-      end_date: calculateEndDate(start, Math.ceil(days)),
+      end_date: start ? calculateEndDate(start, Math.ceil(days)) : null,
 
       status: 'draft',
       test_perspective: a.test_perspective || 'unauthenticated',
@@ -46279,7 +46757,7 @@ function renderCalendarPage(mode) {
         if (_idsOn('assessment')) h += '<td class="mono refcode" style="border-left:3px solid var(--notification-color)">' + esc(_uaCode || '-') + '</td>';
         h += '<td class="clickable" onclick="viewAssessment(\'' + a.id + '\')"><strong>' + esc(a.name) + '</strong></td>';
         h += '<td>' + esc(clName) + '</td>';
-        h += '<td class="mono small-text">' + fmtDate(a.start_date) + (a.end_date ? ' - ' + fmtDate(a.end_date) : '') + '</td>';
+        h += '<td class="mono small-text">' + esc(_datesSaid(a)) + '</td>';
         h += '<td><select class="form-select inline-select" id="assign_' + a.id + '" style="font-size:0.8rem;padding:4px">';
         h += '<option value="">Select...</option>';
         testers.forEach(function(t) {
@@ -47454,6 +47932,11 @@ function _genEmpty(o) {
 }
 function _genLive(el) { return !!(el && el.isConnected); }
 function _genTarget(el, mref) {
+  var t = _genTargetOf(el, mref);
+  if (t) { try { _verAiMark(t); } catch (e) {} }
+  return t;
+}
+function _genTargetOf(el, mref) {
   if (!el) return null;
   if (el.isConnected) return el;
 
@@ -55408,7 +55891,7 @@ function renderSettings__portal() {
 
   h += '</div></div>';
 
-  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aiHelperCardHtml(s); h += _ntFirmCardHtml(); }
+  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aipCardsHtml(); h += _aiHelperCardHtml(s); h += _ntFirmCardHtml(); }
   h += '</div>';
   }
 
@@ -58327,6 +58810,8 @@ var defaultTemplates = {
     finding_style: 'cards',
     finding_header_style: 'banner',
 
+    scope_layout: 'bullets',
+
     footer_left: '',
     footer_center: 'CLIENT CONFIDENTIAL',
     footer_right: '',
@@ -59330,6 +59815,8 @@ var _TPL_WORD = { report: {}, proposal: {}, attestation: {} };
     text_no_artifacts: ['artifacts_text'],
 
     header_color: ['radar_chart_image', 'show_radar_chart'],
+
+    scope_layout: ['scope_items'],
   });
 
   var sev = function (t) { return Object.keys(t).some(function (k) { return /^severity/.test(k); }); };
@@ -59393,7 +59880,7 @@ function _tplShows(type, key, used) {
   if (typeof w === 'function') return w(used);
   return w.some(function (t) { return !!used[t]; });
 }
-var _TPL_WORD_TAB = { header_color: 'style', header_text_color: 'style', accent_color: 'style',
+var _TPL_WORD_TAB = { header_color: 'style', header_text_color: 'style', accent_color: 'style', scope_layout: 'style',
   sm_body: 'style', sm_codeBlock: 'style', sm_inlineCode: 'style', sm_h1: 'style', sm_h2: 'style', sm_h3: 'style', sm_h4: 'style', sm_caption: 'style' };
 function _tplWordFilter(type, html, used, tab) {
   var box = document.createElement('div');
@@ -59758,8 +60245,8 @@ function _vhNowRows(a, o) {
   var tpl = (typeof _rdFileWith === 'function' ? _rdFileWith((meta && meta.id) || '', function () { return getTemplate('report'); }) : getTemplate('report')) || {};
   var findings = (typeof _docFindings === 'function') ? _docFindings(a.id, 'report') : (getAssessmentFindings(a.id) || []);
   var leadName = getTesterName(a.lead_id) || 'Tester';
-  var qp = _qaReviewer(a);
-  return { rows: _vhRows(tpl), ctx: _vhDocxCtx(a, findings, leadName, _teamNames(_qaNamedIds(a)).join('\n') || (qp && qp.name) || '') };
+
+  return { rows: _vhRows(tpl), ctx: _vhDocxCtx(a, findings, leadName, _teamNames(_vhQaIds(a)).join('\n')) };
 }
 function _vhQaNow(a, o) {
   var now = _vhNowRows(a, o);
@@ -60400,6 +60887,11 @@ function _renderStyleTab(tpl, word) {
   h += '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end">';
   h += _tplS('finding_header_style', 'Style', tpl.finding_header_style || 'banner', [{v:'banner',l:'Full-width colour banner'},{v:'line',l:'Left accent line'},{v:'minimal',l:'Text only (no background)'}]);
   h += '</div>';
+
+  h += _tplH('Scope', 'Each phase\u2019s name is a title, with its targets listed under it');
+  h += '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end">';
+  h += _tplS('scope_layout', 'Targets', _scLayoutOf(tpl), [{ v: 'bullets', l: 'Bullets, one target each' }, { v: 'commas', l: 'Commas, on one line' }, { v: 'table', l: 'Table, a row per phase' }]);
+  h += '</div>';
   if (word) h += _tplStylesHtml((S.modal && S.modal.editType) || 'report');
   return h;
 }
@@ -60538,6 +61030,7 @@ function saveTemplateFromEditor(type, dry) {
     config.heading_font_size = num('heading_font_size', 14);
     config.subheading_font_size = num('subheading_font_size', 12);
     config.finding_header_style = val('finding_header_style');
+    config.scope_layout = _scLayoutOf({ scope_layout: val('scope_layout') });
 
     var _editedSev = {
       critical: val('sev_critical') || '',
@@ -61336,7 +61829,9 @@ function renderModal() {
 
   var _mCls = ({ exec: ' modal-xl', execsummary: ' modal-xl', retestsummary: ' modal-xl', customsummary: ' modal-xl', phasesum: ' modal-xl',
     appendix: ' modal-xl', editnotes: ' modal-xl', editcaveats: ' modal-xl',
-    editscope: ' modal-lg', editphasescope: ' modal-lg', loaeditor: ' modal-lg', proposal: ' modal-lg', proposalview: ' modal-lg', invoice: ' modal-lg' })[m.type] || '';
+    editscope: ' modal-lg', editphasescope: ' modal-lg', loaeditor: ' modal-lg', proposal: ' modal-lg', proposalview: ' modal-lg', invoice: ' modal-lg',
+
+    renameassessment: ' modal-sm', useremail: ' modal-sm', userrole: ' modal-sm', assigntester: ' modal-sm', addartifact: ' modal-sm', qacomment: ' modal-sm', feedback: ' modal-sm' })[m.type] || '';
   return '<div class="modal-overlay"><div class="modal-content' + _mCls + '">' + content + '</div></div>';
 }
 function renderKBModal() {
@@ -63335,13 +63830,18 @@ function renderAssessmentModal() {
   h += '<div id="phaseTotals" style="margin-top:0.5rem;font-size:0.85rem;color:var(--text);text-align:right"></div>';
   h += '</div>';
 
+  var _aLater = !!(a && a.id && !a.start_date);
   h += '<div class="proposal-section"><h4>Dates</h4>';
+  h += _datesLaterHtml('a', _aLater);
+  h += '<div class="dl-dates"' + (_aLater ? ' hidden' : '') + '>';
   h += '<div class="form-row"><div class="form-group"><label class="form-label">' + IC.cal + ' Start Date</label>';
   h += '<div class="date-picker-wrap"><input type="date" class="form-input date-picker" id="aStart" value="' + defaultStart + '" onchange="_updatePhaseTotals()"></div></div>';
   h += '<div class="form-group"><label class="form-label">' + IC.cal + ' End Date</label>';
   h += '<div class="date-picker-wrap"><input type="date" class="form-input date-picker" id="aEnd" value="' + defaultEnd + '"' + (a && a.end_date ? ' data-end-saved="1"' : '') + '></div></div></div>';
 
   h += '<p class="hint" style="margin-top:0.25rem;font-size:0.72rem;color:var(--gray)">End date is auto-calculated from total days. You can override it without affecting the days.</p>';
+  h += '</div>';
+  h += '<p class="hint dl-note"' + (_aLater ? '' : ' hidden') + '>Saved with no dates, and read as To be confirmed. It does not start by itself until they are set: set them here or on the engagement when they are known.</p>';
   h += '</div>';
 
   h += _aBillingHtml(a);
@@ -63494,9 +63994,11 @@ async function saveAssessment() {
     var leadId = leadEl ? (leadEl.value || null) : null;
     var notesHtml = (document.getElementById('aNotes') || {}).innerHTML || '';
 
-    if (!startDate) { toast('Please select a start date', 'error'); return; }
-    if (!endDate) { toast('Please select an end date', 'error'); return; }
-    if (new Date(endDate) < new Date(startDate)) { toast('End date must be on or after start date', 'error'); return; }
+    if (!phaseSummary.datesLater) {
+      if (!startDate) { toast('Please select a start date, or tick Set Dates Later', 'error'); return; }
+      if (!endDate) { toast('Please select an end date, or tick Set Dates Later', 'error'); return; }
+      if (new Date(endDate) < new Date(startDate)) { toast('End date must be on or after start date', 'error'); return; }
+    }
 
     var startTime = null, endTime = null;
 
@@ -63532,8 +64034,8 @@ async function saveAssessment() {
       type: ptype,
       scope: scope,
       test_days: days,
-      start_date: startDate,
-      end_date: endDate,
+      start_date: startDate || null,
+      end_date: endDate || null,
       start_time: startTime,
       end_time: endTime,
       test_perspective: perspective,
@@ -63628,7 +64130,7 @@ async function saveAssessment() {
         result = await supabaseClient.from('assessments').insert(data).select();
         if (result.error) {
 
-          var minData = { client_id: clientId, name: name, type: ptype, status: status, start_date: startDate, end_date: endDate };
+          var minData = { client_id: clientId, name: name, type: ptype, status: status, start_date: startDate || null, end_date: endDate || null };
           if (leadId) minData.lead_id = leadId;
           if (data.job_code) minData.job_code = data.job_code;
           if (data.report_template) minData.report_template = data.report_template;
@@ -64018,6 +64520,15 @@ function _teamAuthorIds(a, findings) {
   return ids.filter(function (x) { return _teamRoleOf(x) !== 'client'; });
 }
 window._teamAuthorIds = _teamAuthorIds;
+function _vhQaIds(a) {
+  if (!a) return [];
+  var mine = [a.lead_id].concat((typeof _aTesters === 'function' ? _aTesters(a) : a.tester_ids) || []).filter(Boolean);
+  var not = function (id) { return !!id && mine.indexOf(id) < 0; };
+  var ids = (_qaNamedIds(a) || []).filter(not);
+  if (!ids.length) { var one = _qaReviewerId(a); if (not(one)) ids = [one]; }
+  return ids;
+}
+window._vhQaIds = _vhQaIds;
 function _teamNames(ids) {
   return (ids || []).map(function (x) { return getTesterName(x) || ''; }).filter(Boolean);
 }
@@ -64614,6 +65125,263 @@ window.addEventListener('beforeunload', function (e) {
   if (_SV.p && (_SV.p.dirty || _SV.p.saving)) { try { _svSave(); } catch (x) {} e.preventDefault(); e.returnValue = ''; }
 });
 Object.assign(window, { _svToggle: _svToggle, _svShow: _svShow, _svBack: _svBack, _svTyped: _svTyped, _svNew: _svNew, _svUse: _svUse, _svDelete: _svDelete });
+var _FV_MIN = 2025121351;
+var _FV_FIELDS = ['title', 'severity', 'cvss', 'cvss_vector', 'cwe', 'attack', 'category', 'phase', 'affected_hosts', 'assets',
+  'description', 'impact', 'remediation', 'evidence', 'refs', 'custom_fields'];
+var _VER_SECTIONS = ['exec_summary', 'retest_summary', 'scope', 'caveats', 'notes'];
+var _VER_SESSION_MS = 30 * 60000;
+var _VER = { sess: {}, ai: {} };
+var _FV = { fid: null, aid: null, rows: null, pick: '', all: false, busy: false };
+function _fvOn() { return _svMay() && _SV.on !== false && _dbAtLeast(_FV_MIN); }
+function _verWho() { return _svFirst(S.profile && S.profile.id); }
+function _verSessNew(k) {
+  var s = _VER.sess[k], now = Date.now(), m = S.modal || null;
+  var fresh = !s || s.m !== m || now - s.at > _VER_SESSION_MS;
+  _VER.sess[k] = { m: m, at: now };
+  return fresh;
+}
+function _verAiMark(el) {
+  try {
+    if (!el || !_svMay()) return;
+    var m = S.modal;
+    if (m && m.type === 'finding' && m.id) { _VER.ai['f:' + m.id] = Date.now(); return; }
+    if (!m && S.currentFinding && S._fdEdit && S._fdEdit.id === S.currentFinding.id) { _VER.ai['f:' + S.currentFinding.id] = Date.now(); return; }
+    var key = _svKeyOf(el), aid = key ? _svAid() : '';
+    if (key && aid) _VER.ai['a:' + aid + ':' + key] = Date.now();
+  } catch (e) {}
+}
+function _fvSnap(row) {
+  var o = {};
+  _FV_FIELDS.forEach(function (k) { if (row && Object.prototype.hasOwnProperty.call(row, k)) o[k] = _coCopy(row[k]); });
+  return o;
+}
+function _verLockedAny(v) { return typeof _E2E_LOCKED === 'string' && JSON.stringify(v == null ? '' : v).indexOf(_E2E_LOCKED) >= 0; }
+function _verStamp(what) { return String(what).slice(0, 90) + ', ' + _svWhen(new Date()); }
+function _verName(w, fresh, who) {
+  if (w === 'word') return 'Before the Word upload';
+  if (w === 'move') return 'Before its words were moved for the report';
+  if (w === 'ai') return fresh ? 'Before ' + who + '’s edits and the AI’s' : 'Before the AI wrote it';
+  return 'Before ' + who + '’s edits';
+}
+async function _verKeep(aid, section, body, name) {
+  if (!aid || !supabaseClient || _SV.on === false) return null;
+  try {
+    var b = section.indexOf('finding:') === 0 ? body : await uploadHtmlImages(body, aid, 'versions', 'section_versions');
+    var r = await supabaseClient.from('section_versions').insert({ assessment_id: aid, section: section, name: String(name).slice(0, 120), body: b, kept: true }).select(_SV_COLS);
+    if (r.error) { console.warn('[versions] not kept:', section, _errMsg(r.error)); return null; }
+    var row = r.data && r.data[0];
+    if (row) {
+      _svPut(aid, row);
+      try { _svBarsPaint(); } catch (e) {}
+      if (_FV.fid && section === 'finding:' + _FV.fid && _FV.rows) { _FV.rows = [row].concat(_FV.rows.filter(function (x) { return x.id !== row.id; })); _fvPaint(); }
+    }
+    return row || null;
+  } catch (e) { console.warn('[versions] not kept:', section, e && e.message); return null; }
+}
+async function _verBefore(table, id, keys, payload, row, why) {
+  if (!row || !_svMay() || _SV.on === false || why === 'none') return;
+  var who = _verWho();
+  if (table === 'findings') {
+    if (!_fvOn() || !(keys || []).some(function (k) { return _FV_FIELDS.indexOf(k) >= 0; })) return;
+    var ai = _VER.ai['f:' + id]; delete _VER.ai['f:' + id];
+    var w = why || (ai ? 'ai' : '');
+    var fresh = _verSessNew('f:' + id);
+    if (!w && !fresh) return;
+    var snap = _fvSnap(row);
+    if (_verLockedAny(snap)) return;
+    await _verKeep(row.assessment_id, 'finding:' + id, JSON.stringify(snap), _verStamp(_verName(w, fresh, who)));
+    return;
+  }
+  if (table !== 'assessments') return;
+  var secs = [];
+  _VER_SECTIONS.forEach(function (c) { if ((keys || []).indexOf(c) >= 0 && !_coSame(payload[c], row[c])) secs.push({ key: c, was: row[c] }); });
+  if ((keys || []).indexOf('summary_sections') >= 0) {
+    var was = {}, now = {};
+    try { was = _smParseVals(row) || {}; } catch (e) { was = {}; }
+    try { now = typeof payload.summary_sections === 'string' ? JSON.parse(payload.summary_sections) : (payload.summary_sections || {}); } catch (e) { now = {}; }
+    Object.keys(now || {}).forEach(function (k) { if (typeof now[k] === 'string' && !_coSame(now[k], was[k])) secs.push({ key: 'summary_sections:' + k, was: was[k] }); });
+  }
+  for (var i = 0; i < secs.length; i++) {
+    var x = secs[i];
+    var aiS = _VER.ai['a:' + id + ':' + x.key]; delete _VER.ai['a:' + id + ':' + x.key];
+    var ws = why || (aiS ? 'ai' : '');
+    var freshS = _verSessNew('a:' + id + ':' + x.key);
+    if ((!ws && !freshS) || typeof x.was !== 'string' || !_svHasWords(x.was) || _svLocked(x.was)) continue;
+    await _verKeep(id, x.key, x.was, _verStamp(_verName(ws, freshS, who)));
+  }
+}
+async function _fvPicsLeft(fid, paths) {
+  if (!paths || !paths.length || _SV.on === false || !supabaseClient) return paths || [];
+  var r;
+  try { r = await supabaseClient.from('section_versions').select('body').eq('section', 'finding:' + fid); } catch (e) { r = { error: e }; }
+  if (!r || r.error) return [];
+  var named = {};
+  (r.data || []).forEach(function (v) { var b; try { b = JSON.parse(v.body || '{}'); } catch (e) { b = String(v.body || ''); } _fvPicsIn(b, named); });
+  return paths.filter(function (p) { return !named[p]; });
+}
+function _fvPicsIn(x, named) {
+  if (typeof x === 'string') {
+    var t = x.trim();
+    if (t.charAt(0) === '[' || t.charAt(0) === '{') { try { _fvPicsIn(JSON.parse(t), named); } catch (e) {} }
+    x.replace(/(?:src="storage:|data-sp=")([^"]+)"/g, function (m, p) { named[p] = 1; return m; });
+    if (x.indexOf('storage:') === 0) named[x.slice(8)] = 1;
+    return;
+  }
+  if (Array.isArray(x)) { x.forEach(function (y) { _fvPicsIn(y, named); }); return; }
+  if (x && typeof x === 'object') {
+    if (typeof x.storagePath === 'string') named[x.storagePath] = 1;
+    Object.keys(x).forEach(function (k) { _fvPicsIn(x[k], named); });
+  }
+}
+function _fvLabel(k) {
+  var own = ({ title: 'Title', severity: 'Severity', cvss: 'CVSS score', cvss_vector: 'CVSS vector', cwe: 'CWE', attack: 'ATT&CK', category: 'Category', phase: 'Phase',
+    affected_hosts: 'Affected assets', assets: 'Linked assets', description: 'Description', impact: 'Impact', remediation: 'Remediation', evidence: 'Evidence', refs: 'References' })[k];
+
+  try { var q = k === 'refs' ? 'references' : k === 'affected_hosts' ? 'affected_assets' : k; var l = k === 'assets' ? '' : _ffLabel(q); if (l && l !== q && l !== k) return l; } catch (e) {}
+  return own || k;
+}
+function _fvRowsOf(was, now) {
+  var out = [];
+  _FV_FIELDS.forEach(function (k) {
+    if (k === 'custom_fields') return;
+    if (!Object.prototype.hasOwnProperty.call(was, k) && !Object.prototype.hasOwnProperty.call(now, k)) return;
+    out.push({ k: k, label: _fvLabel(k), was: was[k], now: now[k] });
+  });
+  var cw = _qaObj(was.custom_fields), cn = _qaObj(now.custom_fields), defs = {};
+  try { (_ffCustomEnabled() || []).forEach(function (d) { if (d && d.id) defs[d.id] = d.label || d.name || d.id; }); } catch (e) {}
+  Object.keys(Object.assign({}, cn, cw)).forEach(function (id) { out.push({ k: 'cf:' + id, label: defs[id] || 'Your field', was: cw[id], now: cn[id] }); });
+  return out.map(function (r) { r.same = _coSame(r.was == null ? '' : r.was, r.now == null ? '' : r.now); return r; });
+}
+function _fvValHtml(k, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '<span class="fv-none">Nothing</span>';
+  if (k === 'evidence') {
+    var bl = [];
+    try { bl = _evBlocks(v) || []; } catch (e) { bl = []; }
+    if (!bl.length) return '<span class="fv-none">Nothing</span>';
+    return bl.map(function (b) { var h = typeof b === 'string' ? b : (b && (b.html || b.content || b.text)) || ''; return '<div class="fv-ev">' + sanitizeHtml(_rewriteStorageSrc(String(h))) + '</div>'; }).join('');
+  }
+  if (Array.isArray(v)) return '<ul class="fv-list">' + v.map(function (x) { var t = x && typeof x === 'object' ? (x.name || x.title || x.url || x.host || x.value || JSON.stringify(x)) : x; return '<li>' + esc(String(t)) + '</li>'; }).join('') + '</ul>';
+  if (typeof v === 'object') return esc(JSON.stringify(v));
+  var t = String(v);
+  return /<[a-z][\s\S]*>/i.test(t) ? '<div class="fv-rich">' + sanitizeHtml(_rewriteStorageSrc(t)) + '</div>' : esc(t);
+}
+function _fvParse(row) { try { var o = JSON.parse(String(row && row.body || '')); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } }
+async function _fvOpen(fid) {
+  var f = (S.data.findings || []).find(function (x) { return x.id === fid; });
+  if (!f || !_fvOn()) return;
+  _FV = { fid: fid, aid: f.assessment_id, rows: null, pick: '', all: false, busy: false };
+  _fvPaint();
+  var r;
+  try { r = await supabaseClient.from('section_versions').select(_SV_COLS).eq('assessment_id', f.assessment_id).eq('section', 'finding:' + fid).order('created_at', { ascending: false }); } catch (e) { r = { error: e }; }
+  if (_FV.fid !== fid) return;
+  _FV.rows = (r && !r.error && r.data) || [];
+  if (r && r.error) _FV.err = _errMsg(r.error) || 'they could not be read just now';
+  _FV.pick = _FV.rows[0] ? _FV.rows[0].id : '';
+  _fvPaint();
+}
+function _fvClose() { var o = document.getElementById('fvOverlay'); if (o) o.remove(); _FV = { fid: null, aid: null, rows: null, pick: '', all: false, busy: false }; }
+function _fvKey(e) { if (e.key === 'Escape' && document.getElementById('fvOverlay')) { e.preventDefault(); e.stopPropagation(); _fvClose(); } }
+function _fvPaint() {
+  if (!_FV.fid) return;
+  var o = document.getElementById('fvOverlay');
+  if (!o) {
+    o = document.createElement('div');
+    o.id = 'fvOverlay'; o.className = 'fv-overlay';
+    o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'fvTitle');
+    o.addEventListener('keydown', _fvKey);
+    o.addEventListener('mousedown', function (e) { if (e.target === o) _fvClose(); });
+    document.body.appendChild(o);
+  }
+  var f = (S.data.findings || []).find(function (x) { return x.id === _FV.fid; }) || {};
+  var h = '<div class="fv-box"><div class="fv-head"><h2 id="fvTitle" class="fv-title">Versions of This Finding</h2><span class="fv-sub">' + esc(f.title || 'Untitled') + '</span>'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="_fvKeepNow()"' + (_FV.busy ? ' disabled' : '') + '>Keep a Version Now</button>'
+    + '<button type="button" class="btn-close" onclick="_fvClose()" aria-label="Close" title="Close">&times;</button></div>';
+  if (!_FV.rows) h += '<div class="fv-body"><p class="fv-wait">Reading its versions…</p></div>';
+  else if (!_FV.rows.length) h += '<div class="fv-body"><p class="fv-empty">' + (_FV.err ? 'Its versions could not be read: ' + esc(_FV.err) + '.' : 'No versions yet. One is kept by itself before each person’s first save of an editing session, before a Word upload or the AI writes over it, and before a version is put back; Keep a Version Now keeps one as it is.') + '</p></div>';
+  else {
+    var pick = _FV.rows.find(function (x) { return x.id === _FV.pick; }) || _FV.rows[0];
+    h += '<div class="fv-body"><ul class="fv-vers" role="listbox" aria-label="Its versions">' + _FV.rows.map(function (v) {
+      var on = v.id === pick.id;
+      return '<li role="option" aria-selected="' + on + '"><button type="button" class="fv-ver' + (on ? ' is-on' : '') + '" onclick="_fvPick(' + jsArg(v.id) + ')">'
+        + '<span class="fv-ver-n">' + esc(v.name || 'Untitled version') + '</span><span class="fv-ver-w">' + (v.kept ? 'Kept by itself' : esc(_svFirst(v.made_by)) + '’s') + ', ' + esc(_svWhen(v.created_at)) + '</span></button></li>';
+    }).join('') + '</ul>';
+    var was = _fvParse(pick);
+    if (!was) h += '<div class="fv-cmp"><p class="fv-empty">' + (_svLocked(pick.body) ? 'This version cannot be opened in this browser yet.' : 'This version cannot be read.') + '</p></div>';
+    else {
+      var rows = _fvRowsOf(was, _fvSnap(f)), diff = rows.filter(function (r) { return !r.same; });
+      var shown = _FV.all ? rows : diff;
+      h += '<div class="fv-cmp"><div class="fv-cmp-head"><span>' + (diff.length ? diff.length + ' field' + (diff.length === 1 ? '' : 's') + ' differ from the finding now' : 'The same as the finding now') + '</span>'
+        + '<label class="fv-all"><input type="checkbox" onchange="_FV.all=this.checked;_fvPaint()"' + (_FV.all ? ' checked' : '') + '> Show every field</label></div>'
+        + '<table class="fv-table"><thead><tr><th scope="col">Field</th><th scope="col">This version</th><th scope="col">Now</th></tr></thead><tbody>'
+        + shown.map(function (r) {
+          var k = r.k.indexOf('cf:') === 0 ? 'custom' : r.k;
+          return '<tr' + (r.same ? '' : ' class="is-diff"') + '><th scope="row">' + esc(r.label) + '</th><td>' + _fvValHtml(k, r.was) + '</td><td>' + _fvValHtml(k, r.now) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+        + '<div class="fv-acts"><button type="button" class="btn btn-ghost btn-sm fv-del" onclick="_fvDelete()"' + (_FV.busy ? ' disabled' : '') + '>Delete</button>'
+        + '<button type="button" class="btn btn-primary btn-sm" onclick="_fvRestore()"' + (_FV.busy || !diff.length ? ' disabled' : '') + '>Restore This Version</button></div></div>';
+    }
+    h += '</div>';
+  }
+  o.innerHTML = h + '</div>';
+  try { if (typeof resolveStorageImages === 'function') resolveStorageImages(o); } catch (e) {}
+  if (!o.contains(document.activeElement)) { var first = o.querySelector('.fv-ver.is-on') || o.querySelector('.btn-close'); if (first) try { first.focus({ preventScroll: true }); } catch (e) {} }
+}
+function _fvPick(id) { _FV.pick = id; _fvPaint(); }
+async function _fvKeepNow() {
+  var f = (S.data.findings || []).find(function (x) { return x.id === _FV.fid; });
+  if (!f || _FV.busy) return;
+  var snap = _fvSnap(f);
+  if (_verLockedAny(snap)) { toast('This finding cannot be opened in this browser yet, so no version of it can be kept here', 'error'); return; }
+  _FV.busy = true; _fvPaint();
+  try {
+    var r = await supabaseClient.from('section_versions').insert({ assessment_id: f.assessment_id, section: 'finding:' + f.id, name: (_verWho() + '’s version, ' + _svWhen(new Date())).slice(0, 120), body: JSON.stringify(snap) }).select(_SV_COLS);
+    if (r.error) throw r.error;
+    var row = r.data && r.data[0];
+    if (row && _FV.rows) { _FV.rows.unshift(row); _FV.pick = row.id; }
+    toast('Kept a version of this finding', 'success');
+  } catch (e) {
+    toast(/fifty/i.test(_errMsg(e) || '') ? 'A finding keeps fifty versions: delete one first' : 'The version could not be kept: ' + (_errMsg(e) || 'try again'), 'error');
+  } finally { _FV.busy = false; _fvPaint(); }
+}
+async function _fvRestore() {
+  var v = (_FV.rows || []).find(function (x) { return x.id === _FV.pick; }), was = _fvParse(v), fid = _FV.fid;
+  var f = (S.data.findings || []).find(function (x) { return x.id === fid; });
+  if (!v || !was || !f || _FV.busy) return;
+  var open = S.modal && S.modal.type === 'finding' && S.modal.id === fid;
+  if (!(await confirmAsync('Put “' + (v.name || 'this version') + '” back as the finding? What it says now is kept as a version first.' + (open ? ' Anything not saved in the open dialog is left out.' : ''), { title: 'Restore This Version?', confirmText: 'Restore' }))) return;
+  if (_FV.fid !== fid) return;
+  _FV.busy = true; _fvPaint();
+  try {
+    var cur = _fvSnap(f);
+    if (_verLockedAny(cur)) throw new Error('this finding cannot be opened in this browser yet');
+    var kept = await _verKeep(f.assessment_id, 'finding:' + fid, JSON.stringify(cur), _verStamp('In use until'));
+    if (!kept) throw new Error('what it says now could not be kept first, so nothing was changed');
+    var res = await _coUpdate('findings', fid, function (row) {
+      var patch = {};
+      _FV_FIELDS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(was, k) && Object.prototype.hasOwnProperty.call(row, k) && !_coSame(row[k], was[k])) patch[k] = _coCopy(was[k]); });
+      return Object.keys(patch).length ? { patch: patch } : null;
+    }, { verWhy: 'none' });
+    if (!res.ok) throw new Error(res.deleted ? 'the finding has been deleted' : res.refused === '' ? 'your account cannot change it' : 'it could not be saved');
+    toast('“' + (v.name || 'The version') + '” is the finding again', 'success');
+    _fvClose();
+    if (open) { try { _coRelease && _coRelease('findings', fid); } catch (e) {} closeM(); openM('finding', fid, f.assessment_id); }
+    else { try { var nf = (S.data.findings || []).find(function (x) { return x.id === fid; }); if (S.currentFinding && S.currentFinding.id === fid && nf) S.currentFinding = nf; } catch (e) {} render(); }
+  } catch (e) {
+    toast('Not restored: ' + ((e && e.message) || 'try again'), 'error');
+    _FV.busy = false; _fvPaint();
+  }
+}
+async function _fvDelete() {
+  var v = (_FV.rows || []).find(function (x) { return x.id === _FV.pick; });
+  if (!v || _FV.busy) return;
+  if (!(await confirmAsync('Delete the version “' + (v.name || 'Untitled version') + '”? The finding and its other versions stay.', { title: 'Delete This Version?', confirmText: 'Delete', variant: 'danger' }))) return;
+  var r = await supabaseClient.from('section_versions').delete().eq('id', v.id);
+  if (r.error) { toast('Not deleted: ' + _errMsg(r.error), 'error'); return; }
+  _FV.rows = (_FV.rows || []).filter(function (x) { return x.id !== v.id; });
+  _FV.pick = _FV.rows[0] ? _FV.rows[0].id : '';
+  _fvPaint();
+}
+Object.assign(window, { _fvOpen: _fvOpen, _fvClose: _fvClose, _fvPick: _fvPick, _fvKeepNow: _fvKeepNow, _fvRestore: _fvRestore, _fvDelete: _fvDelete });
 function renderExecSummaryModal() {
   var m = S.modal;
   var a = (S.data.assessments || []).find(function(x) { return x.id === m.id; });
@@ -68520,7 +69288,7 @@ async function _rtMoveFindings(a, mf, A, from) {
         });
         if (cv) patch.custom_fields = cv;
         return { patch: patch };
-      });
+      }, { verWhy: 'move' });
     } catch (e) { console.warn('[report] a finding’s words were not moved', e); }
     if (!r || !r.ok) left++;
   }
@@ -71747,6 +72515,7 @@ function renderFindingModal() {
 
   var h = '<div class="modal-header"><h2 class="modal-title">' + t + '</h2>'
     + (fi ? _coPeerSlot('findings', fi.id) : '')
+    + (fi && _fvOn() ? '<button type="button" class="btn btn-ghost btn-sm fv-open" onclick="_fvOpen(' + jsArg(fi.id) + ')" title="This finding’s earlier versions, beside it as it is now">' + IC.versions + ' Versions</button>' : '')
     + '<button class="btn-close" onclick="closeM()" title="Close">&times;</button></div>';
   h += '<div class="modal-body finding-modal-body">';
 
@@ -72628,6 +73397,8 @@ async function saveFinding(id, aid, _opts) {
       var _removedPaths = _newPaths
         ? _oldPaths.filter(function(p) { return _newPaths.indexOf(p) < 0; })
         : [];
+
+      if (_removedPaths.length && id) _removedPaths = await _fvPicsLeft(id, _removedPaths);
       if (_removedPaths.length) {
         try { supabaseClient.storage.from('assessment-files').remove(_removedPaths); } catch(e) { }
         _imgUpForget(_removedPaths);
@@ -76803,6 +77574,277 @@ clearFormatCmd = _edUndoable(clearFormatCmd);
 window.clearFormatCmd = clearFormatCmd;
 blockCmd = _edUndoable(blockCmd);
 window.blockCmd = blockCmd;
+var _EH = { map: (typeof WeakMap === 'function') ? new WeakMap() : null, quiet: 0, gest: null, drawn: null };
+var _EH_MAX = 100;
+var _EH_OBS = { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true };
+var _EH_TYPING = /^(insertText|insertCompositionText|insertReplacementText|insertParagraph|insertLineBreak|deleteContentBackward|deleteContentForward|deleteWordBackward|deleteWordForward|deleteSoftLineBackward|deleteSoftLineForward|deleteHardLineBackward|deleteHardLineForward|deleteEntireSoftLine)$/;
+var _EH_UI_ATTR = /^(contenteditable|spellcheck|data-placeholder|aria-.+|tabindex|draggable|autocorrect|autocapitalize)$/;
+function _ehEditorOf(n) {
+  while (n && n.nodeType !== 1) n = n.parentNode;
+  var ed = n && n.closest ? n.closest('.rich-editor') : null;
+  return ed && ed.isContentEditable ? ed : null;
+}
+function _ehBarEditor(t) {
+  try {
+    if (!t || !t.closest) return null;
+    var tb = t.closest('.editor-toolbar');
+    if (tb) {
+      var n = tb.nextElementSibling;
+      while (n && !(n.classList && n.classList.contains('rich-editor'))) n = n.nextElementSibling;
+      if (n && n.isContentEditable) return n;
+    }
+    if (typeof _TBM !== 'undefined' && _TBM.el && _TBM.el.contains(t)) return _TBM.ed || null;
+    if (typeof _TB !== 'undefined' && _TB.bar && _TB.bar.contains(t)) { var cur = _tbCurrent(); return cur && cur.table ? _tbEditorOf(cur.table) : null; }
+  } catch (e) {}
+  return null;
+}
+function _ehCopy(ed) {
+  var f = document.createDocumentFragment();
+  Array.prototype.forEach.call(ed.childNodes, function (n) { f.appendChild(n.cloneNode(true)); });
+  Array.prototype.forEach.call(f.querySelectorAll('.tb-sel'), function (x) { x.classList.remove('tb-sel'); if (!x.className) x.removeAttribute('class'); });
+  try {
+    var w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT), t, gone = [];
+    while ((t = w.nextNode())) if (t.data === '​') gone.push(t);
+    gone.forEach(function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
+  } catch (e) {}
+  return f;
+}
+function _ehState(ed) { return { nodes: _ehCopy(ed), sel: _edSelPath(ed) }; }
+function _ehHtml(f) { var d = document.createElement('div'); d.appendChild(f.cloneNode(true)); return d.innerHTML; }
+function _ehCtx() {
+  try {
+    var u = (S.user && S.user.id) || '', m = S.modal;
+    return {
+      m: m ? 'm:' + u + ':' + m.type + ':' + (m.id == null ? '' : m.id) : '',
+      p: 'p:' + u + ':' + (S.page || '') + ':' + ((S.currentFinding && S.currentFinding.id) || '') + ':' + ((S.currentAssessment && S.currentAssessment.id) || '')
+        + ':' + ((S._fdEdit && (S._fdEdit.id + '.' + S._fdEdit.key)) || '')
+    };
+  } catch (e) { return { m: '', p: '' }; }
+}
+function _ehInDialog(ed) { return !!(ed && ed.closest && ed.closest('.modal-overlay')); }
+function _ehWatch(h) {
+  try { if (h.mo) h.mo.disconnect(); } catch (e) {}
+  try { h.mo = new MutationObserver(function (recs) { _ehBatch(h, recs); }); h.mo.observe(h.el, _EH_OBS); } catch (e) { h.mo = null; }
+}
+function _ehOf(ed, make) {
+  if (!_EH.map || !ed) return null;
+  var h = _EH.map.get(ed) || null;
+  if (h || make === false) return h;
+  h = { el: ed, undo: [], redo: [], group: null, input: null, last: _ehState(ed), mo: null };
+  _ehWatch(h);
+  _EH.map.set(ed, h);
+  return h;
+}
+function _ehFlush(h) {
+  try { if (h && h.mo) { var r = h.mo.takeRecords(); if (r.length) _ehBatch(h, r); } } catch (e) {}
+}
+function _ehMine(h) {
+  var a = document.activeElement;
+  if (a && (a === h.el || h.el.contains(a))) return true;
+
+  if (a && a !== document.body && _ehEditorOf(a)) return false;
+  return !!(_EH.gest && _EH.gest.ed === h.el && Date.now() - _EH.gest.at < 1500);
+}
+function _ehRelevant(recs) {
+  for (var i = 0; i < recs.length; i++) {
+    var r = recs[i];
+    if (r.type !== 'attributes') return true;
+    var a = r.attributeName || '';
+    if (_EH_UI_ATTR.test(a)) continue;
+    if (a === 'class') {
+
+      var was = String(r.oldValue || '').split(/\s+/).filter(function (c) { return c && c !== 'tb-sel'; }).sort().join(' ');
+      var now = String((r.target && r.target.getAttribute && r.target.getAttribute('class')) || '').split(/\s+/).filter(function (c) { return c && c !== 'tb-sel'; }).sort().join(' ');
+      if (was === now) continue;
+    }
+    return true;
+  }
+  return false;
+}
+function _ehBatch(h, recs) {
+  if (!h || !h.el || !h.el.isConnected) return;
+  if (_EH.quiet) { h.last = _ehState(h.el); return; }
+  if (!_ehRelevant(recs)) return;
+  var now = Date.now();
+  var inp = (h.input && now - h.input.at < 250) ? h.input : null;
+  h.input = null;
+  var kind = inp ? (_EH_TYPING.test(inp.type) ? 'type' : 'edit') : 'tool';
+  if (kind === 'tool') {
+    var st = _ehState(h.el);
+
+    if (h.last && _ehHtml(st.nodes) === _ehHtml(h.last.nodes)) { h.last = st; return; }
+    if (!_ehMine(h)) { h.undo = []; h.redo = []; h.group = null; h.last = st; return; }
+  }
+  var g = h.group;
+  var cont = !!g && !g.moved && ((kind === 'type' && g.kind === 'type')
+    || (kind === 'tool' && g.kind === 'tool' && now - g.at < 1000 && !(_EH.gest && _EH.gest.at > g.start)));
+  if (cont) g.at = now;
+  else {
+    h.undo.push(h.last);
+    if (h.undo.length > _EH_MAX) h.undo.shift();
+    h.group = { kind: kind, at: now, start: now, moved: false };
+  }
+  h.redo = [];
+  h.last = _ehState(h.el);
+}
+function _ehStep(h, redo) {
+  _ehFlush(h);
+  var from = redo ? h.redo : h.undo, to = redo ? h.undo : h.redo;
+  if (!from.length) return false;
+  var m = from.pop();
+  to.push(_ehState(h.el));
+  _ehPut(h, m);
+  h.group = null;
+  return true;
+}
+function _ehPut(h, m) {
+  var ed = h.el;
+  _EH.quiet++;
+  try {
+    try { if (typeof _imgResizeHide === 'function') _imgResizeHide(); } catch (e) {}
+    try { if (typeof _TB !== 'undefined' && _TB.sel && typeof _tbSelClear === 'function') { _tbSelClear(); if (typeof _tbBarPlace === 'function') _tbBarPlace(); } } catch (e) {}
+    try { if (typeof _edOut !== 'undefined' && _edOut && typeof _edOutDrop === 'function') _edOutDrop(); } catch (e) {}
+    while (ed.firstChild) ed.removeChild(ed.firstChild);
+    ed.appendChild(m.nodes.cloneNode(true));
+    try { ed.focus({ preventScroll: true }); } catch (e) { try { ed.focus(); } catch (e2) {} }
+    if (m.sel) _edSelPut(ed, m.sel); else _edCaretTo(ed, true);
+
+    try { ed.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    try { if (h.mo) h.mo.takeRecords(); } catch (e) {}
+  } finally { _EH.quiet--; }
+  h.last = _ehState(ed);
+  try { if (typeof _edReveal === 'function') _edReveal(ed); } catch (e) {}
+}
+function _ehApxFirst(ed) {
+  try {
+    var u = (typeof _apxUndoNow !== 'undefined') ? _apxUndoNow : null;
+    if (!u) return false;
+    var aed = (u.ed && u.ed.isConnected) ? u.ed : document.getElementById(u.edId);
+    return !!aed && aed === ed && ed.innerHTML === u.after;
+  } catch (e) { return false; }
+}
+function _ehKey(e) {
+  if (!e || e.defaultPrevented || e.isComposing || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+  var k = /^[a-z]$/i.test(e.key || '') ? String(e.key).toLowerCase() : (e.code === 'KeyZ' ? 'z' : e.code === 'KeyY' ? 'y' : '');
+  if (k !== 'z' && !(k === 'y' && !e.shiftKey)) return;
+  var redo = k === 'y' || e.shiftKey;
+  var ed = _ehEditorOf(e.target);
+  if (!ed) return;
+  if (!redo && _ehApxFirst(ed)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (typeof _edAiBusy === 'function' && _edAiBusy(ed)) { toast('AI is still writing here. Undo once it is done.', 'info'); return; }
+  var h = _ehOf(ed);
+  if (h) _ehStep(h, redo);
+}
+function _ehBefore() {
+  var out = [];
+  try {
+    if (!_EH.map) return out;
+    var act = document.activeElement, d = _EH.drawn;
+    Array.prototype.forEach.call(document.querySelectorAll('.rich-editor[contenteditable="true"][id]'), function (ed) {
+      var h = _ehOf(ed, false);
+      if (!h) return;
+      _ehFlush(h);
+      out.push({ h: h, id: ed.id, html: ed.innerHTML, text: ed.textContent, ctx: d ? (_ehInDialog(ed) ? d.m : d.p) : null,
+        focus: !!act && (act === ed || ed.contains(act)), sel: _edSelPath(ed), top: ed.scrollTop });
+    });
+  } catch (e) {}
+  return out;
+}
+function _ehAfter(snap) {
+  var now = _ehCtx();
+  _EH.drawn = now;
+  if (!snap || !snap.length) return;
+  snap.forEach(function (s) {
+    try {
+      var h = s.h, ed = document.getElementById(s.id);
+      if (!ed || !ed.isContentEditable || !(ed.classList && ed.classList.contains('rich-editor'))) return;
+      if (ed === h.el) { try { if (h.mo) h.mo.takeRecords(); } catch (e) {} h.last = _ehState(ed); return; }
+      var dlg = _ehInDialog(ed);
+      if (s.ctx == null || s.ctx !== (dlg ? now.m : now.p)) return;
+      if (ed.innerHTML !== s.html && ed.textContent !== s.text) return;
+
+      var had = _EH.map.get(ed);
+      if (had && had !== h) {
+        if (had.undo.length || had.redo.length) return;
+        try { if (had.mo) had.mo.disconnect(); } catch (e) {}
+      }
+      h.el = ed;
+      _ehWatch(h);
+      _EH.map.set(ed, h);
+      var act = document.activeElement;
+      if (s.focus && (dlg || !S.modal) && (!act || act === document.body || act === document.documentElement)) {
+        try { ed.focus({ preventScroll: true }); } catch (e) {}
+        if (s.sel) _edSelPut(ed, s.sel);
+      }
+      if (s.top) { try { ed.scrollTop = s.top; } catch (e) {} }
+      try { if (h.mo) h.mo.takeRecords(); } catch (e) {}
+      h.last = _ehState(ed);
+    } catch (e) {}
+  });
+}
+window._ehOf = _ehOf;
+window._ehStep = _ehStep;
+(function () {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || window._pntlHistoryBound) return;
+  window._pntlHistoryBound = true;
+
+  window.addEventListener('keydown', _ehKey, true);
+
+  var gesture = function (e) {
+    var t = e.target, ed = _ehEditorOf(t) || _ehBarEditor(t);
+    _EH.gest = { ed: ed || null, at: Date.now() };
+    if (!ed) return;
+    var h = _ehOf(ed);
+    if (h) _ehFlush(h);
+  };
+  window.addEventListener('pointerdown', gesture, true);
+  window.addEventListener('paste', gesture, true);
+  window.addEventListener('drop', gesture, true);
+  window.addEventListener('cut', gesture, true);
+  window.addEventListener('keydown', function (e) {
+    if (/^(Shift|Control|Alt|Meta|AltGraph|CapsLock)$/.test(e.key || '')) return;
+    gesture(e);
+  }, true);
+  window.addEventListener('beforeinput', function (e) {
+    var ed = _ehEditorOf(e.target);
+    if (!ed) return;
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+      e.preventDefault();
+      if (typeof _edAiBusy === 'function' && _edAiBusy(ed)) return;
+      var hh = _ehOf(ed);
+      if (hh) _ehStep(hh, e.inputType === 'historyRedo');
+      return;
+    }
+    var h = _ehOf(ed);
+    if (!h) return;
+    _ehFlush(h);
+    h.input = { type: e.inputType || '', at: Date.now() };
+  }, true);
+
+  document.addEventListener('focusin', function (e) {
+    var ed = _ehEditorOf(e.target);
+    if (!ed) return;
+    var h = _ehOf(ed);
+    if (!h) return;
+    try { if (h.mo) h.mo.takeRecords(); } catch (x) {}
+    h.last = _ehState(ed);
+  });
+
+  document.addEventListener('selectionchange', function () {
+    try {
+      var s = window.getSelection();
+      if (!s || !s.rangeCount) return;
+      var ed = _ehEditorOf(s.getRangeAt(0).startContainer);
+      var h = ed ? _ehOf(ed, false) : null;
+      if (!h || !h.last) return;
+      _ehFlush(h);
+      var at = _edSelPath(ed);
+      if (JSON.stringify(at) !== JSON.stringify(h.last.sel)) { if (h.group) h.group.moved = true; h.last.sel = at; }
+    } catch (e) {}
+  });
+})();
 function _edListTab(ed, back) {
   var at = _edCaretEl();
   var li = at && at.closest ? at.closest('li') : null;
@@ -77214,7 +78256,7 @@ function _pntlMergeRpr(rPr, style) {
 
   return '<w:rPr>' + add + body + '</w:rPr>';
 }
-var _PNTL_EVERY_PLACE = /^f_[0-9a-f]{8,16}_status$|^qa_r[nte]$|^d_(?:report|deliv)$|^al_[A-Za-z0-9_]{1,27}$|^sc_(?:own|[0-9a-f]{12})_\d{1,4}$/;
+var _PNTL_EVERY_PLACE = /^f_[0-9a-f]{8,16}_status$|^qa_r[nte]$|^d_(?:report|deliv)$|^al_[A-Za-z0-9_]{1,27}$|^sct?_(?:own|[0-9a-f]{12})_\d{1,4}$/;
 function _pntlApplyScalarBookmarks(docXml, startId, rename) {
   var id = startId || 900000;
   var fieldAt = {}, extra = {};
@@ -77939,6 +78981,11 @@ function _pntlCommentQuote(docXml, id) {
   var em = eRe.exec(docXml.slice(sm.index));
   if (!em) return '';
   var inner = docXml.slice(sm.index + sm[0].length, sm.index + em.index);
+
+  inner = String(inner)
+    .replace(/<w:(del|moveFrom)\b[^>]*\/>/g, '')
+    .replace(/<w:(del|moveFrom)\b[^>]*>[\s\S]*?<\/w:\1>/g, '')
+    .replace(/<w:(delText|instrText|delInstrText)\b[^>]*>[\s\S]*?<\/w:\1>/g, '');
   var t = String(inner)
     .replace(/<w:tab\b[^>]*\/?>/g, ' ')
     .replace(/<w:br\b[^>]*\/?>/g, ' ')
@@ -79948,7 +80995,7 @@ async function _syncApply(assessmentId, accepted, zip) {
           if (cfv) p.custom_fields = cfv;
           if (rts.length) Object.assign(p, _syncRetestPatch(row, rts));
           return Object.keys(p).length ? { patch: p } : null;
-        });
+        }, { verWhy: 'word' });
         if (!fr.ok) {
           if (fr.deleted) _syncLeft.push({ what: '"' + (it.label || 'a finding') + '"', why: 'deleted' });
           else toast('Could not update "' + (it.label || 'a finding') + '"', 'error');
@@ -80110,7 +81157,7 @@ async function _syncApply(assessmentId, accepted, zip) {
     _secLeft.forEach(function (x) {
       x.it._left = true;
       _syncLeft.push({ what: x.it.label || (typeof _smLabel === 'function' ? _rtWith(assessmentId, function () { return _smLabel(x.it.col || x.it.id); }) : 'A section') });
-    });
+    }, { verWhy: 'word' });
     applied += _secKept;
     _apxLeft.forEach(function (x) {
       x.ch._left = true;
@@ -82203,7 +83250,7 @@ function _rtOwner(mark) {
   if (mark === 's_retest') return 'summary';
   if (/^(?:d_vhqa|p_vhqa|d_vhrel)(?:_\d+)?$/.test(mark)) return 'history';
   if (/^d_/.test(mark)) return 'date';
-  if (/^sc_(?:own|[0-9a-f]{12})_\d/.test(mark) || (_rtScopeMk && _rtScopeMk[mark.replace(/^(al_[A-Za-z0-9_]+?)_\d+$/, '$1')]) || (_rtScopeMk && _rtScopeMk[mark])) return 'scope';
+  if (/^sct?_(?:own|[0-9a-f]{12})_\d/.test(mark) || (_rtScopeMk && _rtScopeMk[mark.replace(/^(al_[A-Za-z0-9_]+?)_\d+$/, '$1')]) || (_rtScopeMk && _rtScopeMk[mark])) return 'scope';
   return '';
 }
 function _rtSig(x, el, names) {
@@ -89965,9 +91012,10 @@ function _setGoTo(tab, id) {
     S.settingsTab = tab;
     S._settingsSearchVal = '';
     render();
-    setTimeout(function () {
+    setTimeout(function look(n) {
       var el = document.getElementById(id);
-      if (!el) return;
+
+      if (!el) { n = n || 0; if (n < 20) setTimeout(function () { look(n + 1); }, 150); return; }
       var still = false;
       try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
       try { el.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); } catch (e) {}
@@ -94113,7 +95161,7 @@ function _senderFrom(profile) {
 function _emailDates(a, b) {
   var x = fmtDate(a), y = fmtDate(b);
   if (x && y) return x + ' to ' + y;
-  return x || y || '';
+  return x || y || _DATES_TBC;
 }
 function _severityWord(sev) {
   var s = String(sev || 'high').toLowerCase();
@@ -94125,7 +95173,7 @@ async function notifyTestStarted(assessment) {
   var lead = _getLeadTester(assessment);
   var m = _kitMail('test_started', {
     assessment_name: assessment.name || '', type: _displayType(assessment) || 'Security assessment',
-    start_date: fmtDate(assessment.start_date), end_date: fmtDate(assessment.end_date)
+    start_date: _datesTbc(assessment.start_date), end_date: _datesTbc(assessment.end_date)
   }, { signer: lead });
   await queueEmail(_ce, m.subject, m.html, 'test_started', assessment.id, _senderFrom(lead), null, null, m.named);
 }
@@ -94152,7 +95200,7 @@ async function notifyTesterAssigned(assessment, testerProfile) {
   var m = _kitMail('tester_assigned', {
     assessment_name: assessment.name || '', client_name: client ? client.name : '',
     type: _displayType(assessment) || 'Security assessment',
-    start_date: fmtDate(assessment.start_date), end_date: fmtDate(assessment.end_date),
+    start_date: _datesTbc(assessment.start_date), end_date: _datesTbc(assessment.end_date),
     dates: _emailDates(assessment.start_date, assessment.end_date)
   });
   await queueEmail(testerProfile.email, m.subject, m.html, 'tester_assigned', assessment.id, null, null, null, m.named);
@@ -95330,7 +96378,7 @@ async function submitCredentials(assessmentId) {
         var client = (S.data.clients || []).find(function(c) { return c.id === a.client_id; });
         var m = _kitMail('credentials_submitted', {
           assessment_name: a.name || '', client_name: (client && client.name) || 'The client',
-          credential_label: 'credentials', start_date: fmtDate(a.start_date)
+          credential_label: 'credentials', start_date: _datesTbc(a.start_date)
         });
         await queueEmail(tester.email, m.subject, m.html, 'credentials_submitted', assessmentId, null, null, null, m.named);
       }
@@ -97925,12 +98973,7 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
     return getTesterName(uid) || '';
   }).filter(Boolean);
 
-  var qaReviewerName = 'QA Reviewer';
-  var qaProfile = _qaReviewer(a);
-  if (qaProfile && qaProfile.name) qaReviewerName = qaProfile.name;
-
-  var _qaNm = _teamNames(_qaNamedIds(a));
-  if (_qaNm.length) qaReviewerName = _qaNm.join('\n');
+  var qaReviewerName = _teamNames(_vhQaIds(a)).join('\n');
 
   var qaReviewDate = '';
   var qaComments = (S.data.qa_comments || []).filter(function(c) { return c.assessment_id === a.id; });
@@ -98046,52 +99089,112 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
     doc.text(scopeIntroLines, mg, y);
     y += scopeIntroLines.length * 4.5 + 4;
 
+    var _scNm = _scNamesOf(a, _scopePhases), _scGs = [], _scLay = _scLayoutOf(tpl), _scFont = tpl.body_font || 'helvetica';
     if (_hasPhaseScope) {
-      _scopePhases.forEach(function(ph, _scI) {
-        _titleAbove('lab', 9);
-        checkPage(14);
-        doc.setFont(tpl.body_font || 'helvetica', 'bold');
-        doc.setFontSize(9);
-        doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
-        doc.text(ph.type || 'Assessment', mg + 2, y);
-        y += 5;
-        doc.setFont(tpl.body_font || 'helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
-        if (ph.scope) {
-          var phItems = ph.scope.split(/\n/).map(function(s) { return s.replace(/^[\s\-\*\u2022]+/, '').trim(); }).filter(Boolean);
-          var _scK = (_scPdf && phItems.length) ? _scPdf.phase(_scI) : null;
-          if (_scK != null) phItems = [_scPdf.say(_scK)];
-          var _scLk = _scK != null ? _scPdf.link(_scK) : null;
-          phItems.forEach(function(item) {
-            checkPage(6);
-            doc.text('\u2022', mg + 5, y);
-            var iL = doc.splitTextToSize(item, cw - 12);
-            var _iy = y;
-            iL.forEach(function(line) { doc.text(line, mg + 10, y); y += 4.5; });
-            if (_scLk) _pdfLinksDraw(doc, _rbRep(1), iL, _pdfSayLinks(_APX_SCOPE_SAYS, _scLk.id, _scLk.link), mg + 10, _iy, 4.5, darkGray);
-            y += 1;
-          });
-        }
-        y += 1;
+      _scopePhases.forEach(function (ph, _scI) {
+        var phItems = _scopeLinesOf(ph && ph.scope);
+        if (!phItems.length) return;
+        var _scK = _scPdf ? _scPdf.phase(_scI) : null;
+        if (_scK != null) _scGs.push({ title: { text: ph.type || 'Assessment' }, rows: [{ text: _scPdf.say(_scK), say: true, link: _scPdf.link(_scK) }] });
+        else _scGs.push(_scPhaseGroup(ph.type || 'Assessment', phItems, '', _scNm));
       });
     } else {
-      var scopeItems = _pdfScopeText.split(/\n/).map(function(s) { return s.replace(/^[\s\-\*\u2022]+/, '').trim(); }).filter(Boolean);
-      var _scWl = (_scPdf && _scPdf.whole && scopeItems.length) ? _scPdf.link('') : null;
-      if (_scPdf && _scPdf.whole && scopeItems.length) scopeItems = [_scPdf.say('')];
-      scopeItems.forEach(function(item) {
-        checkPage(6);
-        doc.text('\u2022', mg + 5, y);
-        var itemLines = doc.splitTextToSize(item, cw - 12);
-        var _iy = y;
-        itemLines.forEach(function(line) {
-          doc.text(line, mg + 10, y);
-          y += 4.5;
-        });
-        if (_scWl) _pdfLinksDraw(doc, _rbRep(1), itemLines, _pdfSayLinks(_APX_SCOPE_SAYS, _scWl.id, _scWl.link), mg + 10, _iy, 4.5, darkGray);
-        y += 1;
-      });
+      var _scOwn = _pdfScopeText.split(/\n/).map(function(s) { return s.replace(/^[\s\-\*•]+/, '').trim(); }).filter(Boolean);
+      if (_scPdf && _scPdf.whole && _scOwn.length) _scGs = [{ title: null, rows: [{ text: _scPdf.say(''), say: true, link: _scPdf.link('') }] }];
+      else _scGs = _scOwnGroups(_scOwn, '', _scNm);
     }
+    var _scLinkAt = function (r, lines, x, y0, only) {
+      if (r && r.say && r.link) _pdfLinksDraw(doc, _rbRep(1), lines, _pdfSayLinks(_APX_SCOPE_SAYS, r.link.id, r.link.link), x, y0, 4.5, darkGray, only);
+    };
+    var _scTitle = function (text, sub) {
+      _titleAbove('lab', 9);
+      checkPage(14);
+      doc.setFont(_scFont, sub ? 'italic' : 'bold');
+      doc.setFontSize(9);
+      if (sub) doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+      else doc.setTextColor(accentRgb[0], accentRgb[1], accentRgb[2]);
+      var tL = doc.splitTextToSize(String(text || ''), cw - 4);
+      tL.forEach(function (ln, i) { doc.text(ln, mg + 2, y); y += i === tL.length - 1 ? 5 : 4.5; });
+      doc.setFont(_scFont, 'normal');
+      doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+    };
+    var _scBullet = function (r) {
+      checkPage(6);
+      doc.setFont(_scFont, 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+      doc.text('•', mg + 5, y);
+      var iL = doc.splitTextToSize(String(r.text || ''), cw - 12);
+      var _iy = y;
+      iL.forEach(function (line) { doc.text(line, mg + 10, y); y += 4.5; });
+      _scLinkAt(r, iL, mg + 10, _iy);
+      y += 1;
+    };
+    var _scCommas = function (rows) {
+      doc.setFont(_scFont, 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+      var cL = doc.splitTextToSize(rows.map(function (r) { return String(r.text || ''); }).join(', '), cw - 4);
+      cL.forEach(function (ln, i) { checkPage(6); doc.text(ln, mg + 2, y); if (rows.length === 1) _scLinkAt(rows[0], cL, mg + 2, y, i); y += 4.5; });
+      y += 1;
+    };
+
+    var _scTable = function (gs) {
+      var colL = cw * 0.35, colR = cw - colL, px = 2.5, lh = 4.5, pad = 2.2, hh = 7;
+      var line = function () { doc.setDrawColor(208, 213, 221); doc.setLineWidth(0.2); };
+      var head = function () {
+        checkPage(hh + lh + 2 * pad + 2);
+        doc.setFillColor(242, 244, 247);
+        doc.rect(mg, y, cw, hh, 'F');
+        line(); doc.rect(mg, y, cw, hh, 'S'); doc.line(mg + colL, y, mg + colL, y + hh);
+        doc.setFont(_scFont, 'bold'); doc.setFontSize(9); doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+        doc.text('Phase', mg + px, y + 4.7);
+        doc.text('Targets', mg + colL + px, y + 4.7);
+        y += hh;
+      };
+      y -= 3;
+      head();
+      gs.forEach(function (g) {
+        doc.setFontSize(9);
+        doc.setFont(_scFont, 'bold');
+        var left = doc.splitTextToSize(g.title ? String(g.title.text || '') : String((_scopePhases && _scopePhases[0] && _scopePhases[0].type) || a.type || 'Assessment'), colL - px * 2);
+        var right = [];
+        (g.rows.length ? g.rows : [{ text: '' }]).forEach(function (r) {
+          doc.setFont(_scFont, r.sub ? 'italic' : 'normal');
+          var rl = doc.splitTextToSize(String(r.text || ''), colR - px * 2);
+          rl.forEach(function (ln, i) { right.push({ t: ln, r: r, all: rl, i: i }); });
+        });
+        var n = Math.max(left.length, right.length), at = 0;
+        while (at < n) {
+          var room = Math.floor((ph - 14 - y - 2 * pad) / lh);
+          if (room < 1 || (at === 0 && room < Math.min(n, 2))) { newPage(); head(); continue; }
+          var take = Math.min(n - at, room), h = take * lh + 2 * pad;
+          line(); doc.rect(mg, y, cw, h, 'S'); doc.line(mg + colL, y, mg + colL, y + h);
+          doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
+          for (var k = 0; k < take; k++) {
+            var yy = y + pad + 3.2 + k * lh;
+            if (left[at + k] !== undefined) { doc.setFont(_scFont, 'bold'); doc.text(left[at + k], mg + px, yy); }
+            var rr = right[at + k];
+            if (rr) { doc.setFont(_scFont, rr.r.sub ? 'italic' : 'normal'); doc.text(rr.t, mg + colL + px, yy); _scLinkAt(rr.r, rr.all, mg + colL + px, yy, rr.i); }
+          }
+          y += h;
+          at += take;
+        }
+      });
+      y += 3;
+    };
+    if (_scLay === 'table') _scTable(_scGs);
+    else _scGs.forEach(function (g) {
+      if (g.title) _scTitle(g.title.text);
+      var run = [];
+      var flush = function () { if (run.length) { _scCommas(run); run = []; } };
+      g.rows.forEach(function (r) {
+        if (r.sub) { flush(); _scTitle(r.text, true); return; }
+        if (_scLay === 'commas') run.push(r); else _scBullet(r);
+      });
+      flush();
+      if (g.title) y += 1;
+    });
 
     var _rptIP = (S.data.settings || {}).public_ip;
 
@@ -102664,6 +103767,67 @@ function _apxLoopParts(zip, data) {
     zip.file('word/document.xml', xml);
   } catch (e) { console.warn('[Render] the appendix loop was filled as written:', e && e.message); }
 }
+function _dropEmptyAppendix(zip, data) {
+  try {
+    var f = zip.file('word/document.xml'); if (!f) return 0;
+    var xml = f.asText();
+    var mb = /<w:body\b[^>]*>/.exec(xml); if (!mb) return 0;
+    var bOpen = mb.index + mb[0].length, bClose = xml.lastIndexOf('</w:body>');
+    if (bClose < bOpen) return 0;
+
+    var blocks = [], re = /<(\/?)w:(p|tbl|sdt)(?=[\s>\/])[^>]*>/g, m, depth = 0, start = -1, kind = '';
+    re.lastIndex = bOpen;
+    while ((m = re.exec(xml)) && m.index < bClose) {
+      var closing = m[1] === '/', self = /\/>$/.test(m[0]);
+      if (!closing) {
+        if (depth === 0) { start = m.index; kind = m[2]; }
+        if (self) { if (depth === 0) blocks.push({ k: kind, at: start, end: m.index + m[0].length }); continue; }
+        depth++;
+      } else if (depth > 0) {
+        depth--;
+        if (depth === 0) blocks.push({ k: kind, at: start, end: m.index + m[0].length });
+      }
+    }
+    if (!blocks.length) return 0;
+    var levelOf = _docxLevelOf(zip);
+    var textOf = function (x) { return (x.match(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g) || []).map(function (t) { return t.replace(/<[^>]*>/g, ''); }).join('').replace(/&nbsp;|\u00a0/g, ' ').trim(); };
+    blocks.forEach(function (b) {
+      b.x = xml.slice(b.at, b.end);
+      var st = b.k === 'p' ? ((/<w:pStyle w:val="([^"]+)"/.exec(b.x) || [])[1] || '') : '';
+      b.lvl = st && (/heading/i.test(st) || levelOf(st) < 5) ? levelOf(st) : null;
+      b.t = textOf(b.x);
+      b.thing = b.k === 'tbl' || /<w:sectPr\b|<w:drawing\b|<v:imagedata\b|<w:object\b|<w:pict\b|<m:oMath|<w:instrText\b|<w:fldSimple\b/.test(b.x)
+        || (b.lvl === null && b.t !== '');
+      b.brk = b.k === 'p' && b.lvl === null && !b.thing && /<w:br\b[^>]*w:type="page"/.test(b.x);
+    });
+    var named = ['appendix', 'appendices', data && data.heading_appendices, data && data.heading_engagement_appendices]
+      .map(function (n) { return String(n || '').trim().toLowerCase(); }).filter(Boolean);
+    var isApx = function (b) {
+      if (b.lvl === null) return false;
+      var t = b.t.replace(/[:.\s]+$/, '').toLowerCase();
+      return !!t && (named.indexOf(t) >= 0 || /^appendi(x|ces)\b/.test(t));
+    };
+    var cut = [];
+    for (var i = 0; i < blocks.length; i++) {
+      if (!isApx(blocks[i])) continue;
+      var j = i + 1, empty = true;
+      while (j < blocks.length && !(blocks[j].lvl !== null && blocks[j].lvl <= blocks[i].lvl)) {
+        if (blocks[j].thing) { empty = false; break; }
+        j++;
+      }
+      if (!empty) continue;
+      var from = i;
+
+      if (j >= blocks.length && i > 0 && blocks[i - 1].brk) from = i - 1;
+      cut.push({ at: blocks[from].at, end: blocks[j - 1].end });
+      i = j - 1;
+    }
+    if (!cut.length) return 0;
+    for (var c = cut.length - 1; c >= 0; c--) xml = xml.slice(0, cut[c].at) + xml.slice(cut[c].end);
+    zip.file('word/document.xml', xml);
+    return cut.length;
+  } catch (e) { console.warn('[Render] an empty appendix was left as it was:', e && e.message); return 0; }
+}
 function _dcrErrsOf(te) {
   return ((te && te.properties && te.properties.errors) || []).map(function (e) {
     var p = (e && e.properties) || {};
@@ -103061,9 +104225,17 @@ function _fillTemplateZipNow(templateBuf, data) {
   }
 
   try { if (typeof _ftDeriveLists === 'function') _ftDeriveLists(zip, data); } catch (e) { console.warn('[DOCX] named lists skipped:', e && e.message); }
+
+  try { _scLayoutData(zip, data); } catch (e) { console.warn('[DOCX] the scope listed as it was:', e && e.message); }
   data = _xmlSafeDeep(data);
   doc.render(data);
   var filledZip = doc.getZip();
+
+  try { _scLayoutDocx(filledZip, data); }
+  catch (e) {
+    console.warn('[DOCX] the scope laid out as a list:', e && e.message);
+    try { var _scF = filledZip.file('word/document.xml'); if (_scF) filledZip.file('word/document.xml', _scF.asText().replace(/\uE020[TSLXI]\uE021/g, '')); } catch (e2) {}
+  }
 
   if (Object.keys(_rcMap).length) {
     _injectRichContent(filledZip, _rcMap, _rcImgCache);
@@ -103113,6 +104285,8 @@ function _fillTemplateZipNow(templateBuf, data) {
   _fixInvisibleCellText(filledZip);
 
   try { _levelRowCells(filledZip); } catch (e) { console.warn('[Render] row levelling skipped:', e && e.message); }
+
+  _dropEmptyAppendix(filledZip, data);
 
   try {
     var _tocFile = filledZip.file('word/document.xml');
@@ -103699,9 +104873,38 @@ async function _loxPrepareBytes(bytes) {
     return zip.generate({ type: 'uint8array', compression: 'DEFLATE' });
   } catch (e) { return bytes; }
 }
+var _loxKept = [], _LOX_KEEP_N = 6, _LOX_KEEP_MS = 15 * 60 * 1000;
+async function _loxKeyOf(bytes) {
+  try {
+    if (!window.crypto || !crypto.subtle) return '';
+    var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    var parts = [];
+    if (typeof PizZip !== 'undefined') {
+      var z = new PizZip(u8);
+      Object.keys(z.files).sort().forEach(function (nm) {
+        var f = z.files[nm];
+        if (!f || f.dir) return;
+        parts.push(new TextEncoder().encode(nm + '\u0000'), f.asUint8Array(), new Uint8Array([0]));
+      });
+    } else parts.push(u8);
+    var len = parts.reduce(function (t, x) { return t + x.length; }, 0), all = new Uint8Array(len), at = 0;
+    parts.forEach(function (x) { all.set(x, at); at += x.length; });
+    var d = new Uint8Array(await crypto.subtle.digest('SHA-256', all));
+    return Array.prototype.map.call(d, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  } catch (e) { return ''; }
+}
+function _loxKeptFor(key) {
+  if (!key) return null;
+  var now = Date.now();
+  _loxKept = _loxKept.filter(function (k) { return now - k.at < _LOX_KEEP_MS; });
+  return _loxKept.filter(function (k) { return k.key === key; })[0] || null;
+}
 async function _loxConvert(bytes, opts) {
   opts = opts || {};
   var onProgress = opts.onProgress;
+  var _key = await _loxKeyOf(bytes);
+  var _had = _loxKeptFor(_key);
+  if (_had) return { blob: _had.blob, pages: _had.pages, engine: 'libreoffice', warnings: [], notes: [], kept: true };
   var port = await _loxBoot(onProgress);
   if (typeof onProgress === 'function') onProgress('convert', 0, 0);
   var id = 'c' + (++_loxSeq);
@@ -103723,9 +104926,11 @@ async function _loxConvert(bytes, opts) {
     var txt = new TextDecoder('latin1').decode(new Uint8Array(out));
     pages = (txt.match(/\/Type\s*\/Page[^s]/g) || []).length;
   } catch (e) {}
+  if (_key) { _loxKept = _loxKept.filter(function (k) { return k.key !== _key; }); _loxKept.unshift({ key: _key, blob: blob, pages: pages, at: Date.now() }); _loxKept.length = Math.min(_loxKept.length, _LOX_KEEP_N); }
   return { blob: blob, pages: pages, engine: 'libreoffice', warnings: [], notes: [] };
 }
 window._loxConvert = _loxConvert;
+window._loxKeyOf = _loxKeyOf;
 function _docxKeyOf(docType) { return docType === 'attestation' ? 'loa' : (docType || 'report'); }
 function _docxAutoPdfOn(docType) {
   try {
@@ -104608,7 +105813,7 @@ function _pvBtnHtml(call, o) {
   return '<button type="button" class="' + (o.cls || 'btn btn-secondary btn-sm') + ' pv-btn"'
     + ' onclick="' + (c.stop ? 'event.stopPropagation();' : '') + '_pvRun(function(){return ' + c.expr + '},this' + (o.kept ? ',1' : '') + ')"'
 
-    + ' onpointerdown="if(window._loxWarm)_loxWarm()"'
+    + ' onpointerdown="if(window._loxWarm)_loxWarm()" onpointerenter="if(window._loxWarm)_loxWarm()" onfocus="if(window._loxWarm)_loxWarm()"'
     + (o.style ? ' style="' + o.style + '"' : '')
     + ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + IC.eye + (o.icon ? '' : ' Preview') + '</button>';
 }
@@ -104720,7 +105925,11 @@ async function _pvDocx(host, data, id) {
   if (typeof _loxOn !== 'function' || !_loxOn()) throw new Error('the engine that lays out Word files is switched off here');
   var bytes = await _pvBytes(data);
   await _pdxEnsureLibs();
-  var res = await _loxConvert(bytes, {});
+
+  var res = await _loxConvert(bytes, { onProgress: function (stage) {
+    if (stage === 'engine' && !_loxPort) _pvSaying(id, 'Starting the engine that lays out Word files, the first time this session');
+    else if (stage === 'convert') _pvSaying(id, 'Laying out the pages');
+  } });
   if (_pvShown !== id) return;
   await _pvPdf(host, res.blob, id);
 }
@@ -104755,6 +105964,7 @@ async function _pvPdf(host, data, id) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     for (var i = 1; i <= doc.numPages; i++) {
       if (_pvShown !== id) return;
+      if (doc.numPages > 1) _pvSaying(id, 'Drawing page ' + i + ' of ' + doc.numPages);
       var page = await doc.getPage(i);
       var v1 = page.getViewport({ scale: 1 });
       var k = width / v1.width;
@@ -112013,12 +113223,7 @@ async function buildReportData(assessmentId, docType, _opts) {
   var leadName = getTesterName(a.lead_id) || 'Tester';
   var leadProfile = (S.data.users || []).find(function(u) { return u.id === a.lead_id; }) || {};
 
-  var qaName = '';
-  var qp = _qaReviewer(a);
-  if (qp) qaName = qp.name || '';
-
-  var _qaNm2 = _teamNames(_qaNamedIds(a));
-  if (_qaNm2.length) qaName = _qaNm2.join('\n');
+  var qaName = _teamNames(_vhQaIds(a)).join('\n');
   var _qaStood = !!(_opts && _opts.asStood && _opts.asStood.noReviewer);
   var _qaVals = _qaStood ? { qa_rn: '', qa_rt: '', qa_re: '' } : _qaReviewerVals(a);
 
@@ -112275,6 +113480,8 @@ async function buildReportData(assessmentId, docType, _opts) {
   var _scSeen = {};
   var _scMk = (phases || []).map(function (ph) { var k = _phSumKey(ph); if (!_scOn || _scSeen[k]) return ''; _scSeen[k] = true; return _pntlKey(k); });
 
+  var _scNames = _scNamesOf(a, phases), scGroups = [], _scByPh = {}, _scPhAt = [];
+
   var _scApx = null, _scopeN = 0, _scPhSays = {};
   try { _scApx = (_dxType === 'vuln_report' || (_opts && _opts.findingIds) || tpl.show_appendices === false) ? null : _apxScopeDoc(a); } catch (e) { _scApx = null; }
 
@@ -112298,6 +113505,8 @@ async function buildReportData(assessmentId, docType, _opts) {
         var phItems = ph.scope.split(/\n/).map(function(s) { return s.replace(/^[\s\-\*\u2022]+/, '').trim(); }).filter(Boolean);
         _scopeN += phItems.length;
         var _scSaid = !!(_scPhSays[phAt] && phItems.length);
+        if (_scSaid) scGroups.push(_scByPh[phAt] = { title: { text: ph.type || 'Assessment', mk: '', n: -1 }, rows: [{ text: _scPhSays[phAt], mk: '', n: -1, say: true }] });
+        else if (phItems.length) scGroups.push(_scByPh[phAt] = _scPhaseGroup(ph.type || 'Assessment', phItems, _scMk[phAt], _scNames));
         if (_scSaid) phItems = [_scPhSays[phAt]];
         phItems.forEach(function(item, scN) {
           scopeItems.push({ item: _scSaid ? item : _scFence(_scMk[phAt], scN, item), phase: ph.type || '' });
@@ -112317,8 +113526,12 @@ async function buildReportData(assessmentId, docType, _opts) {
     scopeText = _stripHtml(_rawScope);
     scopeItems = scopeText ? scopeText.split(/[\n,;]+/).filter(function(s) { return s.trim(); }).map(function(s, scN) { return { item: _scFence(_scOn ? 'own' : '', scN, s.trim()) }; }) : [];
     _scopeN = scopeItems.length;
+    var _scOwnItems = scopeText ? scopeText.split(/[\n,;]+/).filter(function (s) { return s.trim(); }).map(function (s) { return s.trim(); }) : [];
     if (_scApx && _scApx.whole && scopeItems.length) { scopeText = _scApx.say('', true); scopeItems = [{ item: scopeText }]; }
     else if (scopeItems.length && _scOn) scopeText = _scFenceText('own', scopeText);
+
+    scGroups = (_scApx && _scApx.whole && _scOwnItems.length) ? [{ title: null, rows: [{ text: scopeItems[0].item, mk: '', n: -1, say: true }] }]
+      : _scOwnGroups(_scOwnItems, _scOn ? 'own' : '', _scNames);
   }
 
   var phasesData = [];
@@ -112451,12 +113664,13 @@ async function buildReportData(assessmentId, docType, _opts) {
       var _scPer = phases.filter(function(ph) { return ph.scope; }).map(function(ph) {
         var items = ph.scope.split(/\n/).map(function(s) { return s.replace(/^[\s\-\*\u2022]+/, '').trim(); }).filter(Boolean);
         var _scAt = phases.indexOf(ph);
+        _scPhAt.push(_scAt);
         var _scS = items.length ? _scPhSays[_scAt] : '';
         if (_scS) items = [_scS];
         return { phase_type: ph.type || 'Assessment', scope_items: items.map(function(i, scN) { return { item: _scS ? i : _scFence(_scMk[_scAt], scN, i) }; }) };
       });
 
-      if (!_scPer.some(function (p) { return p.scope_items.length; }) && scopeItems.length) return [{ phase_type: '', scope_items: scopeItems.map(function (x) { return { item: x.item }; }) }];
+      if (!_scPer.some(function (p) { return p.scope_items.length; }) && scopeItems.length) { _scPhAt = [-1]; return [{ phase_type: '', scope_items: scopeItems.map(function (x) { return { item: x.item }; }) }]; }
       return _scPer;
     })(),
     has_scope_phases: _hasPhaseScope,
@@ -112680,6 +113894,11 @@ async function buildReportData(assessmentId, docType, _opts) {
 
     _smCustomEnabled().forEach(function (cs) { if (!_smPresetOf(cs.id)) data['has_custom_summary_' + cs.id] = false; });
     _injList.forEach(function (x) { if (/^\{custom_summary_/.test(x.token)) data['has_custom_summary_' + x.key] = true; });
+  }
+
+  if (data && typeof data === 'object') {
+    var _scPhG = (Array.isArray(data.scope_phases) ? data.scope_phases : []).map(function (e, i) { var at = _scPhAt[i]; return at === -1 ? scGroups : (at != null && _scByPh[at]) ? [_scByPh[at]] : []; });
+    data._sc = { layout: _scLayoutOf(tpl), groups: scGroups, name: (phases && phases[0] && phases[0].type) || a.type || 'Assessment', phases: _scPhG };
   }
 
   if (data && typeof data === 'object' && _dxType !== 'vuln_report') {
@@ -113411,6 +114630,11 @@ async function downloadReport(id, templateId, forceGenerate, clean) {
     await genReportDOCX(id, templateId || _rtMeta.id);
   }
   else await genPDF(id);
+}
+function _scKinds() {
+  try { _loadPhaseTypes(); } catch (e) {}
+  var k = (typeof _phaseTypes !== 'undefined' ? _phaseTypes : []).map(function (t) { return String((t && t.name) || t || '').trim(); }).filter(Boolean);
+  return k.length ? k : ['Web Application', 'Internal Infrastructure', 'External Infrastructure', 'Cloud', 'Mobile', 'Wireless'];
 }
 window._SM_DEFAULT_PROMPTS = window._SM_DEFAULT_PROMPTS || {};
 window._SM_DEFAULT_PROMPTS.scope_generate = "You are a senior penetration testing consultant scoping a security assessment for a client, from the notes of a scoping call or the answers to a scoping questionnaire. Work out what is to be tested and how long each test takes, as an experienced consultancy would quote it: the tests, each with its days and the reasoning for them; the days of each test split into the parts of it specific to this client; the options to offer where the client was offered a choice; the assumptions the quote rests on; the questions still open; and a brief for the proposal.\n\nState only what the notes, the answers or the instructions say. Where a detail is missing, leave it out and ask it as an open question; never fill one in. The instructions, where they are given, are to be followed; where they differ from the notes, the instructions win. British English, plain and specific.";

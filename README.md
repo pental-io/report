@@ -52,7 +52,7 @@ irm https://pental.io/report/install.ps1 | iex
 
 On Windows 10 version 22H2 or Windows 11 version 23H2 or later, 64-bit, with virtualisation turned on in the computer's firmware (the installer says so, and how, if it is off). Docker Desktop does not run on Windows Server: use a Linux server there.
 
-The installer checks Docker, downloads the latest release, makes your settings with new secrets, and starts Pental Report beside its own PostgreSQL (where another program has its port, a new install moves to the next free one, and where it cannot start it says why, with the last of what Docker said). Then it opens your browser on the first-run page with the setup code already filled in: you name your firm and make the first administrator account, and you are in. Your logo, colours and theme are in Settings, Branding. It finishes like this:
+The installer checks Docker, downloads the latest release, makes your settings with new secrets, and starts Pental Report beside its own PostgreSQL (where another program has its port, a new install moves to the next free one, and where it cannot start it says why, with the last of what Docker said). It needs about 1 GB of memory, and its first start, which sets up its database, takes some minutes on a small server. Then it opens your browser on the first-run page with the setup code already filled in: you name your firm and make the first administrator account, and you are in. Your logo, colours and theme are in Settings, Branding. It finishes like this:
 
 ```text
   ╭────────────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ curl -fsSL https://pental.io/report/install.sh | sh -s -- --tailscale
 & ([scriptblock]::Create((irm https://pental.io/report/install.ps1))) -Tailscale
 ```
 
-Sign the computer in to Tailscale first (on Linux the installer does it for you). The installer shares Pental Report with `tailscale serve` and finishes with the address, such as `https://reports-box.your-tailnet.ts.net`. Already installed for one computer? Run the same command and it is shared, with your data as it is. Your team needs to be on your tailnet (Tailscale's admin console, Users), and the computer needs to stay on. The first time, Tailscale may ask you to turn on HTTPS for your tailnet: it shows the link.
+Sign the computer in to Tailscale first (on Linux the installer does it for you). The installer shares Pental Report with `tailscale serve` and finishes with the address, such as `https://reports-box.your-tailnet.ts.net`. Already installed for one computer? Run the same command and it is shared, with your data as it is. Your team needs to be on your tailnet (Tailscale's admin console, Users), and the computer needs to stay on. The first time, Tailscale may ask you to turn on HTTPS for your tailnet: it shows the link (or turn on HTTPS Certificates first, in [Tailscale's admin console](https://login.tailscale.com/admin/dns)).
 
 **On your own domain**, for a server anyone of yours can reach. Caddy serves it over HTTPS with a certificate it fetches and renews itself. Point the domain at the server first, with ports 80 and 443 open:
 

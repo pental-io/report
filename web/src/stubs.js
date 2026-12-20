@@ -31,6 +31,7 @@ async function _aBillingSave() { return Promise.resolve(null); }
 function _aiHelperCardHtml() { return ''; }
 function _aiUseCardHtml() { return ''; }
 function _aiWifCardHtml() { return ''; }
+function _aipCardsHtml() { return ''; }
 async function _arDelMeetings() { return Promise.resolve(null); }
 async function _arDelProposals() { return Promise.resolve(null); }
 function _assInvoiceOf() { return; }
@@ -159,6 +160,7 @@ function _proposalFilename() { return; }
 function _pstCfg() { return {}; }
 function _pstClientCardHtml() { return ''; }
 function _pstMay() { return false; }
+function _ptaEngCardHtml() { return ''; }
 function _purAiEnsure() { return; }
 function _purClientHas() { return; }
 function _purEngCardHtml() { return ''; }
@@ -197,6 +199,7 @@ function _qaPagesOk() { return; }
 function _qaPassedOrOut() { return; }
 function _qaPlaceOf() { return {}; }
 function _qaPutPlace() { return false; }
+function _qaQuoteContexts() { return; }
 function _qaReadyToDeliver() { return; }
 async function _qaRefetch() { return Promise.resolve(null); }
 function _qaRelight() { return; }
