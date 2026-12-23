@@ -36566,35 +36566,36 @@ function renderAssessmentDetail() {
     _btns += '<button class="btn btn-ghost btn-sm" onclick="openM(\'assessment\',\'' + a.id + '\')" title="Edit engagement">'
       + IC.edit + ' Edit</button>';
   }
+
   if (canManage()) {
-    _btns += '<button class="btn btn-ghost btn-sm" onclick="duplicateAssessment(\'' + a.id + '\')" title="Duplicate engagement">'
+    _btns += '<span style="display:inline-flex;gap:0.5rem;align-items:center"><button class="btn btn-ghost btn-sm" onclick="duplicateAssessment(\'' + a.id + '\')" title="Duplicate engagement">'
       + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'
       + '<rect x="9" y="9" width="13" height="13" rx="2"/>'
       + '<path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
   }
   if (canManage()) _btns += '<button class="btn btn-ghost btn-sm" onclick="archiveAssessment(\'' + a.id + '\')" style="color:var(--gray)" title="Archive assessment">' + IC.x + '</button>';
-  if (canManage()) _btns += '<button class="btn btn-ghost btn-sm" onclick="deleteAssessment(\'' + a.id + '\')" style="color:var(--red-text)" title="Delete assessment">' + IC.trash + '</button>';
+  if (canManage()) _btns += '<button class="btn btn-ghost btn-sm" onclick="deleteAssessment(\'' + a.id + '\')" style="color:var(--red-text)" title="Delete assessment">' + IC.trash + '</button></span>';
 
   var _leadName = !isClient && a.lead_id ? getTesterName(a.lead_id) : null;
   var _leadChip = '';
   if (!isClient && _leadName) {
-    _leadChip = ' &bull;&nbsp;<span style="white-space:nowrap">Lead: <strong>' + esc(_leadName) + '</strong>';
+    _leadChip = ' <span class="ad-dot">&bull;&nbsp;</span><span style="white-space:nowrap">Lead: <strong>' + esc(_leadName) + '</strong>';
     if (canManage()) {
       _leadChip += ' <button class="btn btn-ghost btn-sm" onclick="openM(\'assigntester\',\'' + a.id + '\')" style="font-size:0.65rem;padding:0.1rem 0.35rem;vertical-align:middle" title="Change Lead Tester">' + IC.edit + ' Change</button>';
     }
     _leadChip += '</span>';
   } else if (!isClient && !a.lead_id) {
-    _leadChip = ' &bull;&nbsp;<span style="color:var(--yellow-ink);white-space:nowrap">Lead: Unassigned</span>';
+    _leadChip = ' <span class="ad-dot">&bull;&nbsp;</span><span style="color:var(--yellow-ink);white-space:nowrap">Lead: Unassigned</span>';
   }
 
   if (!isClient) _leadChip += _teamChipHtml(a);
 
   if (!isClient && a.contractor_team_id && _conTeamName(a.contractor_team_id) && contractorsEnabled()) {
-    _leadChip += ' &bull;&nbsp;<span style="white-space:nowrap">Team: <strong>' + esc(_conTeamName(a.contractor_team_id)) + '</strong></span>';
+    _leadChip += ' <span class="ad-dot">&bull;&nbsp;</span><span style="white-space:nowrap">Team: <strong>' + esc(_conTeamName(a.contractor_team_id)) + '</strong></span>';
   }
 
   var _rtChip = !isClient ? _rtChipHtml(a) : '';
-  if (_rtChip) _leadChip += ' <span class="rt-chip-wrap">&bull;&nbsp;' + _rtChip + '</span>';
+  if (_rtChip) _leadChip += ' <span class="rt-chip-wrap"><span class="ad-dot">&bull;&nbsp;</span>' + _rtChip + '</span>';
 
   var h = '<div style="margin-bottom:0.75rem">';
 
@@ -38876,12 +38877,13 @@ function _fdRefsOf(v) {
   }
   return [];
 }
+function _htmlBlocksFill(t) { var h = renderHtmlContent(t); return h === _HTML_NOTHING ? '' : h; }
 function _fdEditorFill(f, key, kind) {
   var v = _fdStored(f, key);
   if (kind === 'html') {
-    if (Array.isArray(v)) return renderHtmlContent(JSON.stringify(v));
+    if (Array.isArray(v)) return _htmlBlocksFill(JSON.stringify(v));
     var t = String(v == null ? '' : v);
-    if (/^\s*\[/.test(t)) { try { if (Array.isArray(JSON.parse(t))) return renderHtmlContent(t); } catch (e) {} }
+    if (/^\s*\[/.test(t)) { try { if (Array.isArray(JSON.parse(t))) return _htmlBlocksFill(t); } catch (e) {} }
     if (t && !/<[a-z][^>]*>/i.test(t)) return esc(t).replace(/\n/g, '<br>');
     return t ? _apxRelabelHtml(sanitizeHtml(_rewriteStorageSrc(_qaStoredHtml(t)))) : '';
   }
@@ -42824,7 +42826,8 @@ async function _evApxAuto(ed, o) {
     var labels = moves.map(labelOf);
     var marked = asked;
     made.forEach(function (mm) { _evApxMade.push({ aid: w.aid, id: mm.id, ed: ed }); });
-    _apxUndoShow({ list: moves, edId: ed.id, ed: ed, aid: w.aid, fid: fid, label: labels.join(', '), labels: labels, marked: marked, after: ed.innerHTML });
+
+    if (!hp) _apxUndoShow({ list: moves, edId: ed.id, ed: ed, aid: w.aid, fid: fid, label: labels.join(', '), labels: labels, marked: marked, after: ed.innerHTML });
     var newOnes = moves.filter(function (mv) { return !mv.whole; }), wholeOnes = moves.filter(function (mv) { return mv.whole; });
     var said = [newOnes.length ? _evApxSaid(newOnes.length, newOnes.map(labelOf), marked) : '',
       wholeOnes.length ? _evApxWholeSaid(wholeOnes.map(function (mv) { return mv.what; }), wholeOnes.map(labelOf)) : ''].filter(Boolean).join('; ');
@@ -42914,6 +42917,29 @@ async function _apxUndoMany(u) {
   } catch (e) {
     toast('It could not be undone: ' + ((e && e.message) || e), 'error');
   } finally { _hideLoading(); }
+}
+async function _evApxNamed(ed, title) {
+  var mine = _evApxMade.filter(function (y) { return y.ed === ed; }), ids = mine.map(function (y) { return String(y.id); }), aid = mine.length ? mine[0].aid : null;
+  if (!aid || !title) return;
+  var pat = _apxNames().title, was = _apxTitleFrom(pat, ''), now = _apxTitleFrom(pat, title);
+  if (was === now) return;
+  var r = await _coUpdate('assessments', aid, function (row) {
+    var l = _coIdItems(_apxListOf(row)), n = 0, names = l.map(function (y) { return String((y && y.title) || ''); });
+    l = l.map(function (y, k) {
+      var t0 = names[k];
+      if (!y || ids.indexOf(String(y.id)) < 0 || !(t0 === was || (t0.indexOf(was + ' (') === 0 && /^\d+\)$/.test(t0.slice(was.length + 2))))) return y;
+      var t = now; for (var i = 2; names.indexOf(t) >= 0 && i < 1000; i++) t = now + ' (' + i + ')';
+      names[k] = t; n++;
+      return Object.assign({}, y, { title: t });
+    });
+    return n ? { patch: { appendices: l } } : null;
+  });
+  if (!r || !r.ok) return;
+  _apxPlanForget();
+  if (!ed || !ed.isConnected) return;
+  var a = (S.data.assessments || []).find(function (y) { return y && y.id === aid; }), u = _apxUndoNow, same = u && u.after === ed.innerHTML;
+  _apxRelabel(ed, _apxPlanOf(a, null));
+  if (same) u.after = ed.innerHTML;
 }
 function _evApxSweepSoon(ed) { setTimeout(function () { _evApxSweep(ed).catch(function () {}); }, 0); }
 async function _evApxSweep(ed) {
@@ -49154,25 +49180,53 @@ async function _ensureFindingTitle(o) {
   var title = titleEl ? titleEl.value.trim() : '';
   if (title) return title;
   var evText = _aiEditorText(document.getElementById('evidenceEditor'), '[screenshot]');
-  if (!evText) {
+  var called = _titleCalled(o, mref), stand = o && o.named ? '' : called;
+  if (!evText && !called) {
     if (_genQuiet(o)) throw new Error('there is no title, and no evidence to name it from');
     return '';
   }
+  var put = function (t) {
+
+    var te = _genTarget(titleEl, mref);
+    if (t && te) te.value = t;
+    return t;
+  };
   try {
 
     var tsp = _stdFieldPrompt('title') + '\n\n' + _AI_REPLY_CONTRACTS.title;
-    var tR = await callAI('Evidence:\n' + evText.substring(0, 1800) + '\n\nWrite the finding title.', tsp, null, _genOpts(o, null, 'title'));
-    if (tR) {
-      title = String(tR).replace(/```/g, '').replace(/^["'\s]+|["'\s]+$/g, '').split('\n')[0].trim().slice(0, 120);
-
-      var te = _genTarget(titleEl, mref);
-      if (title && te) te.value = title;
-    }
-  } catch (e) { if (_genQuiet(o)) throw e; }
+    var tR = await callAI((evText ? 'Evidence:\n' + evText.substring(0, 6000) + '\n' : '') + _titleCalledSaid(called) + '\nWrite the finding title.', tsp, null, _genOpts(o, _aiImgOpts(), 'title'));
+    title = _titleOfReply(tR);
+    if (title) put(title);
+  } catch (e) {
+    var off = !!(o && o.signal && o.signal.aborted);
+    if (stand && off) put(stand);
+    if ((off || !stand) && _genQuiet(o)) throw e;
+    if (o) o.unnamed = _errMsg(e) || 'it could not be written just now';
+  }
+  if (!title && stand) { title = put(stand); if (o && !o.unnamed) o.unnamed = 'the model sent back no title'; }
   if (!title && _genQuiet(o)) throw new Error('the model sent back no title');
   return title;
 }
 window._ensureFindingTitle = _ensureFindingTitle;
+function _titleCalled(o, m) {
+  var t = String((o && o.named) || (m && m._named) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return /^untitled( finding)?$/i.test(t) ? '' : t;
+}
+function _titleCalledSaid(t) {
+  return t ? '\nUntil now it has been called \u201c' + t + '\u201d. That says which weakness this finding is about; it is not its title. Name that weakness as you are instructed to.\n' : '';
+}
+function _titleOfReply(raw) {
+  var t = String(raw == null ? '' : raw).replace(/```[a-z]*/gi, '').split('\n').map(function (x) {
+    return x.replace(/<\/?(?:p|div|span|strong|b|em|i|br|h[1-6])\b[^>]*>/gi, ' ').replace(/^\s*#+\s+/, '').trim();
+  }).filter(Boolean)[0] || '';
+  t = t.replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/`/g, '').replace(/^(?:finding title|title|finding)\s*:\s*/i, '').replace(/\s+/g, ' ').trim();
+  for (var i = 0; i < 3; i++) {
+    t = t.replace(/\.+$/, '').trim();
+    var q = /^(["'\u2018\u201c])(.*)(["'\u2019\u201d])$/.exec(t);
+    if (q && q[2].indexOf(q[3]) < 0) t = q[2].trim(); else break;
+  }
+  return t.length > 200 ? t.slice(0, 201).replace(/\s+\S*$/, '').slice(0, 200) : t;
+}
 async function generateFindingTitle(o) {
   var quiet = _genQuiet(o);
   var out = document.getElementById('mTi'), mref = S.modal;
@@ -49183,16 +49237,15 @@ async function generateFindingTitle(o) {
     var descText = _aiEditorText(document.getElementById('mDe'), '');
     var evText = _aiEditorText(document.getElementById('evidenceEditor'), '[screenshot]');
     var now = String(out.value || '').trim();
-    if (!evText && !descText) return _genRefuse(o, now ? 'Add some evidence or a description to write it from' : 'Add some evidence or a description first');
+    if (!evText && !descText && !_titleCalled(o)) return _genRefuse(o, now ? 'Add some evidence or a description to write it from' : 'Add some evidence or a description first');
     var sp = _stdFieldPrompt('title') + '\n\n' + _AI_REPLY_CONTRACTS.title;
-    var um = _aiFindingContext({ description: descText, descMax: 1500, evidence: evText, evMax: 2500 })
-      + '\nWrite the title of this finding.';
+    var um = _aiFindingContext({ description: descText, descMax: 1500, evidence: evText, evMax: 6000 })
+      + _titleCalledSaid(_titleCalled(o)) + '\nWrite the title of this finding.';
     var cur = _aixEditOf(out, { kind: 'text' });
     try {
       var aiR = await callAI(um, sp, null, _genOpts(o, _aiImgOpts(), 'title', cur));
       if (!aiR) return _genEmpty(o);
-      var t = String(aiR).replace(/```[a-z]*/gi, '').replace(/<[^>]*>/g, ' ').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0] || '';
-      t = t.replace(/^(?:title|finding)\s*:\s*/i, '').replace(/^["'\u2018\u201c\s]+|["'\u2019\u201d\s]+$/g, '').replace(/\.+$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      var t = _titleOfReply(aiR);
       if (!t) return _genEmpty(o);
       out = _genTarget(out, mref);
       if (!out) return null;
@@ -51996,10 +52049,15 @@ function _genFindingSteps(ed, imgs) {
         return said;
       });
     } });
-  L.push({ key: 'title', label: _ffLabel('title'), el: 'mTi', doing: 'naming it from the evidence',
+
+  var _called = !v('mTi') && !!_titleCalled(null, S.modal), _tStep;
+  L.push(_tStep = { key: 'title', label: _ffLabel('title'), el: 'mTi', doing: 'naming it from the evidence',
     filled: function () { return !!v('mTi'); }, keptNote: function () { return v('mTi'); },
     run: function (o) {
-      return _ensureFindingTitle(o).then(function (t) { o.run.notes.push('derived the title from the evidence'); return t; });
+      return _ensureFindingTitle(o).then(function (t) {
+        o.run.notes.push(o.unnamed ? 'could not write the title (' + String(o.unnamed).replace(/\.$/, '') + '), so it has the name it went by' : 'derived the title from the evidence');
+        return _evApxNamed(ed, t).then(function () { return t; }, function () { return t; });
+      });
     } });
 
   L.push({ key: 'library', label: 'Library', hidden: true, lock: false, after: ['title'], needs: ['title'], writes: libIds,
@@ -52046,7 +52104,14 @@ function _genFindingSteps(ed, imgs) {
     doing: 'finding references', filled: function () { return !empty('mRf'); }, run: function (o) { return generateRefs(o); } });
 
   if (evStep) L.forEach(function (s) { if (s !== evStep && (s.after || []).indexOf('evidence') < 0) s.after = (s.after || []).concat('evidence'); });
-  return L;
+  return _called ? _genNameFirst(L) : L;
+}
+function _genNameFirst(L) {
+  var t = L.filter(function (s) { return s.key === 'title'; })[0], e = L.filter(function (s) { return s.key === 'evidence'; })[0];
+  if (!t || !e) return L;
+  t.after = (t.after || []).filter(function (k) { return k !== 'evidence'; });
+  e.after = ['title'];
+  return [t].concat(L.filter(function (s) { return s !== t; }));
 }
 function _genAgainSaid(run, secs, undo) {
   var did = run.steps.filter(function (s) { return run.again.indexOf(s.key) >= 0; });
@@ -52098,7 +52163,7 @@ async function generateAllFindingFields() {
   var ed = document.getElementById('evidenceEditor');
   var evText = _aiEditorText(ed, '[screenshot]');
 
-  if (!title && !evText) { toast('Add some evidence (or a title) first', 'error'); return; }
+  if (!title && !evText && !_titleCalled(null, S.modal)) { toast('Add some evidence (or a title) first', 'error'); return; }
   var live = _genRuns.finding;
   if (live && !live.finished && _genAlive(live)) return live.promise;
   var notes = [];
@@ -55346,10 +55411,11 @@ function renderSettings__portal() {
   h += '<div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">';
   h += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem">';
   h += '<div style="font-weight:600;font-size:0.82rem">Live Preview</div>';
-  h += '<div style="font-size:0.7rem;color:var(--gray)">US Letter at 50% scale</div>';
+  h += '<div style="font-size:0.7rem;color:var(--gray)">US Letter, to scale</div>';
   h += '</div>';
-  h += '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:1rem;display:flex;justify-content:center;overflow:auto">';
-  h += '<div id="sig_preview_page" style="position:relative;width:306px;height:396px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.15);transform-origin:top center"></div>';
+
+  h += '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:1rem 1rem 0;display:flex;justify-content:center;overflow:hidden">';
+  h += '<div id="sig_preview_view" style="position:relative;overflow:hidden;width:306px;height:170px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.15)"><div id="sig_preview_page" style="position:absolute;left:0;top:0;width:306px;height:396px;background:#fff;transform-origin:0 0"></div></div>';
   h += '</div>';
   h += '</div>';
 
@@ -56840,10 +56906,10 @@ function renderSettings__portal() {
   var _secAct = s.session_timeout_action === 'signout' ? 'signout' : 'mfa';
   h += '<div class="form-group" style="margin-top:1rem"><label class="form-label" for="set_session_timeout_action">When Re-verification Is Due</label>';
   h += '<select class="form-select" id="set_session_timeout_action" style="max-width:360px">';
-  h += '<option value="mfa"' + (_secAct === 'mfa' ? ' selected' : '') + '>Ask for the authenticator code (still signed in)</option>';
+  h += '<option value="mfa"' + (_secAct === 'mfa' ? ' selected' : '') + '>Ask for the authenticator code</option>';
   h += '<option value="signout"' + (_secAct === 'signout' ? ' selected' : '') + '>Sign out</option>';
   h += '</select>';
-  h += '<p class="sub-text" style="margin-top:0.25rem">What happens when the re-verification time passes with nothing done. Signed out, users sign in again in full, as after Full Sign Out. A session somebody is working in is never signed out by this: at Re-verify at Least Every they are asked for the code.</p></div>';
+  h += '<p class="sub-text" style="margin-top:0.25rem">What happens when the re-verification time passes with nothing done. Asked for the code, users are still signed in; signed out, they sign in again in full, as after Full Sign Out. A session somebody is working in is never signed out by this: at Re-verify at Least Every they are asked for the code.</p></div>';
 
   h += '<div class="form-group" style="margin-top:1rem"><label class="form-label">Full Sign Out</label>';
   h += '<div style="display:flex;align-items:center;gap:8px"><input type="number" class="form-input" id="set_session_signout_minutes" value="' + (s.session_signout_minutes || 1440) + '" min="60" max="43200" step="60" style="max-width:120px">';
@@ -59485,7 +59551,8 @@ function _buildSigPreview() {
   html += '<p style="margin:0 0 4px 0">The work described will commence following receipt of the signed proposal and any agreed prerequisites. This proposal is valid for 30 days from the date of issue.</p>';
   html += '</div>';
 
-  var contentEndY = pt(140);
+  page.innerHTML = html;
+  var contentEndY = bodyTop + ((page.firstElementChild && page.firstElementChild.offsetHeight) || pt(98)) - 4;
   var boxTop = contentEndY + pt(topGap);
 
   var pad = pt(16);
@@ -59503,7 +59570,7 @@ function _buildSigPreview() {
   html += '<div style="font-size:' + (hdSize * SCALE * 0.95) + 'px;font-weight:700;color:' + hdClr + ';margin-bottom:' + pt(8) + 'px;letter-spacing:0.5px">' + _esc(hdText) + '</div>';
 
   function _col(label, name, title, signedAt, email, hash) {
-    var c = '<div style="width:' + colW + 'px;display:inline-block;vertical-align:top;margin-right:' + pad + 'px">';
+    var c = '<div style="flex:0 1 ' + colW + 'px;min-width:0">';
     c += '<div style="font-size:' + (7 * SCALE) + 'px;color:' + lblClr + ';font-weight:600">' + _esc(label) + ': <span style="color:' + txtClr + ';font-weight:400;font-size:' + (nSize * SCALE) + 'px">' + _esc(name + (title ? ', ' + title : '')) + '</span></div>';
     c += '<div style="height:' + sigH + 'px;display:flex;align-items:flex-end;font-style:italic;font-size:' + (nSize * SCALE * 1.2) + 'px;color:' + txtClr + '">' + _esc(name) + '</div>';
     if (showLn) {
@@ -59529,6 +59596,7 @@ function _buildSigPreview() {
     return c;
   }
 
+  html += '<div style="display:flex;gap:' + pad + 'px">';
   if (showV && showC) {
     html += _col(vLbl, 'Jane Doe', 'Director', '2026-04-15', 'jane@vendor.example', 'a3f9c2…d4e1');
     html += _col(cLbl, 'John Smith', 'CTO', '2026-04-16', 'john@client.example', 'b2e8f1…c7a9');
@@ -59537,6 +59605,7 @@ function _buildSigPreview() {
   } else if (showC) {
     html += _col(cLbl, 'John Smith', 'CTO', '2026-04-16', 'john@client.example', 'b2e8f1…c7a9');
   }
+  html += '</div>';
 
   html += '</div>';
 
@@ -59546,6 +59615,17 @@ function _buildSigPreview() {
   html += '<div style="position:absolute;left:' + pt(mg) + 'px;width:' + boxWidth + 'px;top:' + contentEndY + 'px;height:' + pt(topGap) + 'px;background:rgba(168,85,247,0.06);border-top:1px dashed rgba(168,85,247,0.25);border-bottom:1px dashed rgba(168,85,247,0.25);pointer-events:none"></div>';
 
   page.innerHTML = html;
+  page._foot = Math.min(396, boxTop + boxHeight + 26);
+  _sigPreviewFit();
+}
+function _sigPreviewFit() {
+  var page = document.getElementById('sig_preview_page'), view = document.getElementById('sig_preview_view'), at = view && view.parentElement;
+  if (!page || !at || !page._foot) return;
+  var k = Math.max(0.8, Math.min(2, (at.clientWidth - 32) / 306));
+  page.style.transform = 'scale(' + k + ')';
+  view.style.width = (306 * k) + 'px';
+  view.style.height = (page._foot * k) + 'px';
+  if (!at._fits && typeof ResizeObserver === 'function') { at._fits = new ResizeObserver(function () { _sigPreviewFit(); }); at._fits.observe(at); }
 }
 function _bindSigPreview() {
   if (!document.getElementById('sig_preview_page')) return;
@@ -65851,8 +65931,8 @@ function _teamChipHtml(a) {
   if (!a || (S.profile && S.profile.role === 'client')) return '';
   var t = _teamNames(_aTesters(a)), r = qaEnabled() ? _teamNames(_aReviewers(a)) : [];
   var h = '';
-  if (t.length) h += ' &bull;&nbsp;<span class="team-chip">' + (t.length === 1 ? 'Tester' : 'Testers') + ': <strong>' + esc(t.join(', ')) + '</strong></span>';
-  if (r.length) h += ' &bull;&nbsp;<span class="team-chip">' + (r.length === 1 ? 'Reviewer' : 'Reviewers') + ': <strong>' + esc(r.join(', ')) + '</strong></span>';
+  if (t.length) h += ' <span class="ad-dot">&bull;&nbsp;</span><span class="team-chip">' + (t.length === 1 ? 'Tester' : 'Testers') + ': <strong>' + esc(t.join(', ')) + '</strong></span>';
+  if (r.length) h += ' <span class="ad-dot">&bull;&nbsp;</span><span class="team-chip">' + (r.length === 1 ? 'Reviewer' : 'Reviewers') + ': <strong>' + esc(r.join(', ')) + '</strong></span>';
   if (_teamHas() && _teamMaySet(a) && !_isDelivered(a)) {
     h += ' <button class="btn btn-ghost btn-sm team-btn" onclick="openM(\'assignteam\',\'' + a.id + '\')" title="' + (qaEnabled() ? 'Its testers and QA reviewers' : 'Its testers') + '">'
       + IC.user + ' ' + (t.length || r.length ? 'Team' : (qaEnabled() ? 'Add Testers or Reviewers' : 'Add Testers')) + '</button>';
@@ -98504,6 +98584,7 @@ function sanitizeHtml(html, o) {
     return _attrsEsc(_wrapper.innerHTML);
   } catch(e) { return esc(html); }
 }
+var _HTML_NOTHING = '<p style="color:var(--gray)">No content</p>';
 function renderHtmlContent(html) {
   if (!html) return '';
 
@@ -98528,7 +98609,7 @@ function renderHtmlContent(html) {
           result += '</div>';
         }
       });
-      return result || '<p style="color:var(--gray)">No content</p>';
+      return result || _HTML_NOTHING;
     }
   } catch(e) {}
 
@@ -101229,12 +101310,13 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
       catArray.sort(function(a, b) { return b.count - a.count; });
       var _bLabelW = 46, _bTrackW = cw - _bLabelW - 14, _bRowH = 9;
       catArray.forEach(function(c) {
-        checkPage(_bRowH + 2);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+
+        var _lbl = doc.splitTextToSize(String(c.cat), _bLabelW - 3), _lblH = (_lbl.length - 1) * 3.4;
+        if (checkPage(_bRowH + 2 + _lblH)) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); }
         doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
-        var _lbl = String(c.cat);
-        while (doc.getTextWidth(_lbl) > _bLabelW - 2 && _lbl.length > 4) _lbl = _lbl.slice(0, -2);
-        doc.text(_lbl, mg, y + 4);
+        _lbl.forEach(function (l, i) { doc.text(l, mg, y + 4 + i * 3.4); });
+        y += _lblH / 2;
         doc.setFillColor(238, 238, 238);
         doc.rect(mg + _bLabelW, y, _bTrackW, 4.5, 'F');
         doc.setFillColor(red[0], red[1], red[2]);
@@ -101242,7 +101324,7 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(red[0], red[1], red[2]);
         doc.text(String(c.count), mg + _bLabelW + _bTrackW + 3, y + 4);
-        y += _bRowH;
+        y += _bRowH + _lblH / 2;
       });
       y += 4;
       return;
@@ -101265,7 +101347,12 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
       doc.setFillColor(red[0], red[1], red[2]); dp.forEach(function(p) { doc.circle(p.x, p.y, 1.5, 'F'); });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
       var _maxLabelY = centerY;
-      catArray.forEach(function(c, i) { var a = -Math.PI/2 + i*angleStep, lR = radius+6, lx = centerX+lR*Math.cos(a), ly = centerY+lR*Math.sin(a); var al = 'center'; if (Math.cos(a) > 0.3) { al = 'left'; lx += 2; } else if (Math.cos(a) < -0.3) { al = 'right'; lx -= 2; } if (Math.sin(a) < -0.7) ly -= 1; else if (Math.sin(a) > 0.7) ly += 2; if (ly > _maxLabelY) _maxLabelY = ly; doc.text(c.cat + ' (' + c.count + ')', lx, ly, {align: al}); });
+      catArray.forEach(function(c, i) { var a = -Math.PI/2 + i*angleStep, lR = radius+6, lx = centerX+lR*Math.cos(a), ly = centerY+lR*Math.sin(a); var al = 'center'; if (Math.cos(a) > 0.3) { al = 'left'; lx += 2; } else if (Math.cos(a) < -0.3) { al = 'right'; lx -= 2; } if (Math.sin(a) < -0.7) ly -= 1; else if (Math.sin(a) > 0.7) ly += 2;
+        var _rl = doc.splitTextToSize(c.cat + ' (' + c.count + ')', al === 'left' ? pw - mg - lx : al === 'right' ? lx - mg : cw);
+        if (Math.sin(a) < 0.7) ly -= (_rl.length - 1) * (Math.sin(a) < -0.7 ? 3 : 1.5);
+        _rl.forEach(function (l, j) { doc.text(l, lx, ly + j * 3, {align: al}); });
+        ly += (_rl.length - 1) * 3;
+        if (ly > _maxLabelY) _maxLabelY = ly; });
       y = _maxLabelY + 12;
     }
   }
@@ -101661,30 +101748,41 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
 
     if (_metaCells.length > 6) _metaCells = _metaCells.slice(0, 6);
     var _cellW = cw / Math.max(1, _metaCells.length);
+
+    var _cellLines = function (t, style, own) {
+      var v = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(), s = 9;
+      doc.setFont('helvetica', style);
+      doc.setFontSize(s);
+      while (s > 7 && doc.getTextWidth(v) > _cellW - 4) { s -= 0.5; doc.setFontSize(s); }
+      if (doc.getTextWidth(v) <= _cellW - 4) return { l: [v], s: s, whole: true };
+      doc.setFontSize(8);
+      var l = doc.splitTextToSize(v, _cellW - 4);
+      return (own && l.length > 3) ? { l: [_pdfFitText(v, _cellW - 4, 7)], s: 7, whole: false } : { l: l, s: 8, whole: true };
+    };
+    var _cellLab = _metaCells.map(function (c) { return _cellLines(c.label, 'normal'); }), _cellVal = _metaCells.map(function (c) { return _cellLines(c.value, 'bold', !!c.cfId); });
+    var _mostOf = function (a) { return a.reduce(function (n, x) { return Math.max(n, x.l.length); }, 1) - 1; };
+    var _labMore = _mostOf(_cellLab) * 3.4, _rowMore = _labMore + _mostOf(_cellVal) * 3.4;
+    if (_rowMore) doc.rect(mg, y + 11.9, cw, _rowMore + 0.1, 'F');
     _metaCells.forEach(function (cell, ci) {
       var cx = mg + ci * _cellW;
-      if (ci) doc.line(cx, y, cx, y + 12);
+      if (ci) doc.line(cx, y, cx, y + 12 + _rowMore);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(gray[0], gray[1], gray[2]);
 
-      var _lab = String(cell.label || '');
-      var _ls = 9;
-      while (_ls > 7 && doc.getTextWidth(_lab) > _cellW - 4) { _ls -= 0.5; doc.setFontSize(_ls); }
-      doc.text(_pdfFitText(_lab, _cellW - 4, _ls), cx + _cellW / 2, y + 4.5, { align: 'center' });
+      doc.setFontSize(_cellLab[ci].s);
+      _cellLab[ci].l.forEach(function (l, i) { doc.text(l, cx + _cellW / 2, y + 4.5 + i * 3.4, { align: 'center' }); });
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
 
       var c = _pdfSevInk(cell.colour || darkGray);
       doc.setTextColor(c[0], c[1], c[2]);
-      var _val = String(cell.value == null ? '' : cell.value);
-      var _vs = 9;
-      while (_vs > 7 && doc.getTextWidth(_val) > _cellW - 4) { _vs -= 0.5; doc.setFontSize(_vs); }
-      var _fit = _pdfFitText(_val, _cellW - 4, _vs);
-      if (cell.cfId && _fit === _val.replace(/\s+/g, ' ').trim()) _cfInRow[cell.cfId] = true;
-      doc.text(_fit, cx + _cellW / 2, y + 9.5, { align: 'center' });
+      if (cell.cfId && _cellVal[ci].whole) _cfInRow[cell.cfId] = true;
+      doc.setFontSize(_cellVal[ci].s);
+      _cellVal[ci].l.forEach(function (l, i) { doc.text(l, cx + _cellW / 2, y + 9.5 + _labMore + i * 3.4, { align: 'center' }); });
       doc.setFontSize(9);
     });
+    y += _rowMore;
     doc.setTextColor(darkGray[0], darkGray[1], darkGray[2]);
 
     var _pdfVec = _metaOn('cvss') ? _cvssVectorTidy(f.cvss_vector) : '';

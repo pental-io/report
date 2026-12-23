@@ -9479,3 +9479,5 @@ html:not([data-theme="light"]) .gate-brand svg{fill:#d32f2f}
 /* 2364: a booking's name in its own colour, readable on its tint: one ink for each theme, set beside it (renderCalendarPage) */
 .cal-ink{color:var(--ink-d)}
 [data-theme="light"] .cal-ink{color:var(--ink-l)}
+/* 2365: on a phone an engagement's lead, team and testers each start their own line, so no dot stands at the head of one */
+@media (max-width:640px){.ad-dot{display:none}.ad-dot + span{margin-right:0.75rem}}

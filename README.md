@@ -254,7 +254,7 @@ The AI drafts from the evidence your testers capture, in your firm's own words, 
 
 ### Your Own Prompts
 
-Every field and section the AI writes, built-in or your own, has a prompt of its own, under **Settings, Findings** and **Settings, Assessments**. Rewrite them in your firm's voice: how a description opens, what a remediation covers, how much detail a summary gives. **Reset to default** puts the built-in prompt back. A report of your own, a partner's say, can have its own prompt for any of them, changed in its list under **Settings, Documents**. What the AI is asked is always a prompt you can read.
+Every field and section the AI writes, built-in or your own, has a prompt of its own, under **Settings, Findings** and **Settings, Assessments**. Rewrite them in your firm's voice: how a description opens, what a remediation covers, how much detail a summary gives. **Reset to Default** puts the built-in prompt back. A report of your own, a partner's say, can have its own prompt for any of them, changed in its list under **Settings, Documents**. What the AI is asked is always a prompt you can read.
 
 ### Your Provider, or Your Hardware
 
@@ -313,7 +313,7 @@ Every engagement becomes a report two ways, both in your own brand.
 
 An administrator turns the API on under **Settings, API**, and decides whether keys may write, which roles may make keys and the longest a key may live (90 days to begin with, up to 365). Each person then makes their own keys on **Profile**, under **API Keys**, each one reading, or reading and writing. A key is shown once, with the address to call (the one you open Pental Report at) and the publishable key beside it, and only a one-way hash of it is kept.
 
-A key works as its person: it reads what they can read and changes what they can change, through the API's own functions alone, never a table directly and never from a web page. It stops when it expires or is revoked, and is revoked by itself when its person is switched off or deleted, changes role or sign-in, or has their second factor reset. Settings, API lists every key with its person, when and from where it was last used and how many writes it has made, with **Revoke** beside each and **Revoke every key**.
+A key works as its person: it reads what they can read and changes what they can change, through the API's own functions alone, never a table directly and never from a web page. It stops when it expires or is revoked, and is revoked by itself when its person is switched off or deleted, changes role or sign-in, or has their second factor reset. Settings, API lists every key with its person, when and from where it was last used and how many writes it has made, with **Revoke** beside each and **Revoke Every Key**.
 
 A program signs in with three calls and then calls the functions: engagements, findings, clients, people, comments, timelines and files to read, and, with writing on, a finding's status, a retest request, comments, clients and engagements to write. [The Pental API guide](https://pental.io/guides/pental-api) has the three calls with examples in Python, JavaScript and curl, every function, and what each refusal means, and [the OpenAPI document](https://pental.io/openapi/pental-api-v1.json) lists every parameter and column.
 
