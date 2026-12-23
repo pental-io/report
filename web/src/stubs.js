@@ -13,6 +13,7 @@ var _E2E_PUR_WORDS = {};
 var _GRC_PAGES = [];
 var _HP = {};
 var _HPC_HELD = {};
+var _NTD = {};
 var _PHI_PAGES = [];
 var _PP_PROMPT_KEYS = [];
 var _PUR_PAGES = [];
@@ -47,6 +48,7 @@ function _clientDocDownloadHtml() { return ''; }
 function _clientDocPickerHtml() { return ''; }
 function _clientDocShows() { return false; }
 function _dashBandCheck() { return false; }
+function _dashDrawn() { return; }
 function _dashEdAvailableWidgets() { return; }
 function _dashEdFresh() { return {}; }
 function _dashEdLoadLayoutForRole() { return {}; }
@@ -68,11 +70,11 @@ function _docsOpen() { return; }
 function _docsRoleable() { return; }
 function _docsRowHtml() { return ''; }
 function _docsSecHtml() { return ''; }
-function _docsTitleOf() { return ''; }
 async function _docsZip() { return Promise.resolve(null); }
 function _docsZipItems() { return; }
 function _draftsLeftOutSay() { return 0; }
 function _dsBackCheck() { return; }
+var _dsLeaving = false;
 function _dsPaintLive() { return; }
 function _dsTabHtml() { return ''; }
 async function _e2eGrcFileClient() { return Promise.resolve(null); }
@@ -98,6 +100,7 @@ function _hpEnsure() { return; }
 function _hpMay() { return false; }
 function _hpToggle() { return; }
 function _hpcIs() { return; }
+function _hpcMonthSaid() { return; }
 function _invAmountText() { return; }
 function _invGross() { return; }
 function _invMoney() { return; }
@@ -120,6 +123,7 @@ function _loadSubscriptionData() { return Promise.resolve(null); }
 async function _loadXeroExtras() { return Promise.resolve(null); }
 function _mayDeliver() { return false; }
 function _migPanelHtml() { return ''; }
+function _navShapeHtml() { return ''; }
 function _ntDockEnsure() { return; }
 function _ntDockHtml() { return ''; }
 function _ntFirmCardHtml() { return ''; }
@@ -128,6 +132,7 @@ function _ntKeepBefore() { return; }
 function _ntKeyGet() { return; }
 function _ntKeyHas() { return; }
 function _ntKeyMatch() { return; }
+function _ntMakeSoon() { return; }
 function _ntMay() { return; }
 function _ntPreload() { return; }
 function _ntProfileCardHtml() { return ''; }
@@ -138,6 +143,11 @@ function _ntToggleNotes() { return; }
 function _onScanFindingPage() { return false; }
 function _ownMay() { return false; }
 async function _patchProposalAuth() { return Promise.resolve(null); }
+function _payBackSaid() { return; }
+function _payBackToast() { return; }
+function _payLockKind() { return null; }
+async function _payLockOpen() { return; }
+function _payLockSideKeep() { return; }
 async function _payReturned() { return; }
 function _pdfHoldsDrafts() { return 0; }
 function _phdClientCard() { return ''; }
@@ -289,10 +299,10 @@ async function _syncPendingPictures() { return; }
 async function _syncRecordChanges() { return 0; }
 function _ticketsAfterRemediation() { return; }
 function _trackerSettingsHtml() { return ''; }
-async function _trialExpiredAddPayment() { return; }
 function _xeroBadgeHtml() { return ''; }
 function _xeroNote() { return ''; }
 function _xeroWhyWords() { return ''; }
+function aiPhishingEnabled() { return false; }
 function archiveInvoice() { return Promise.resolve(null); }
 function archiveProposal() { return Promise.resolve(null); }
 function assetsEnabled() { return; }
@@ -325,6 +335,7 @@ function getQAChanges() { return []; }
 function grcEnabled() { return false; }
 function hasBankPayment() { return false; }
 function hasStripe() { return; }
+function internalTestingEnabled() { return false; }
 function isContractor() { return; }
 function joinMeetingLink() { return; }
 async function loadXeroStatus() { return Promise.resolve(null); }
@@ -342,6 +353,7 @@ function pdfFromDocxInvoice() { return; }
 function pdfFromDocxProposal() { return; }
 function phishingEnabled() { return false; }
 async function pullInvoiceFromXeroNow() { return Promise.resolve(null); }
+function purpleEnabled() { return false; }
 async function pushInvoiceToXeroNow() { return Promise.resolve(null); }
 async function pushMissingToXero() { return Promise.resolve(null); }
 async function removeLoASignature() { return Promise.resolve(null); }

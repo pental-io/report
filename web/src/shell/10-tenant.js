@@ -44,6 +44,13 @@ function _reporterFatal(title, detail) {
     + '<p class="rp-note">' + esc(detail) + '</p><p class="rp-note">Check the server is running (<code>docker compose ps</code>) and reload this page.</p></div></div>';
 }
 
+// 0.1.57: the portal's page for an address with no portal, and for a directory
+// that does not answer, is about pental.io. Here the address is this server's
+// own, and the one stop it can meet is a script that did not arrive.
+function _gateShow() {
+  _reporterFatal('Pental Report did not load', 'A part of the page did not arrive.');
+}
+
 // ── First run ───────────────────────────────────────────────────────────
 // The setup token, the firm's name and the first administrator's account.
 // The firm's logo, colours and theme are set afterwards in Settings,
