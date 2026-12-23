@@ -21,9 +21,7 @@
 // The ones for documents Pental Report does not make (the letter of attestation,
 // proposals, invoices, scan reports), scans, the client's credentials, and the
 // timeline of an engagement's way through testing, QA and delivery, which it
-// has none of ([stated] Arian: "there should be no timeline either in
-// reporting it is redundant"). Comments stay, as the team's own (1975, after
-// the first sync: "why in the comment area no longer there?"), never shown to
+// has none of. Comments stay, as the team's own, never shown to
 // a client: see the manifest's patches to postComment and renderCommentThread.
 var _REPORTER_SECTIONS_OUT = {
   doc_attestation: 1, doc_proposal: 1, doc_invoice: 1, doc_vuln_report: 1,
@@ -110,7 +108,7 @@ function _setTabOn(id) {
 }
 function renderSettings() {
   // 2021: the tab remembered before a reload, read before it is checked
-  // ([stated] Arian: "refreshing doesnt stay on same page (on report tool)"):
+  // so that a refresh stays on the page it was on:
   // unread, no tab was one of the tool's, and Settings opened on Branding.
   if (!S.settingsTab) { try { S.settingsTab = localStorage.getItem('pental_settings_tab') || 'login'; } catch (e) { S.settingsTab = 'login'; } }
   // 1977: a Testing IPs tab remembered from before opens Assessments, where the card is.
@@ -156,8 +154,7 @@ function _reporterTidy(root) {
     var th = heads[j];
     var _head = (th.textContent || '').trim();
     if (!_REPORTER_COLUMNS_OUT[_head] || th.getAttribute('data-rp-out')) continue;
-    // 1977: [stated] Arian: "why is there no status column for the findings
-    // in reprot tool like in portal". A finding has a status here (open,
+    // 1977: the findings keep their status column. A finding has a status here (open,
     // remediated, part remediated, not remediated, risk accepted), and its
     // column is headed Status too, so taking an engagement's out took the
     // findings' with it. A table whose main column is the finding keeps it.
@@ -173,8 +170,7 @@ function _reporterTidy(root) {
   }
   // Every row of a table with a column out, including rows added later.
   //
-  // 1975: THE COLUMN IS TAKEN OUT, NOT HIDDEN. [stated] Arian, of the gap at
-  // the right of the findings table: "what is this space?". Hidden cells left
+  // 1975: THE COLUMN IS TAKEN OUT, NOT HIDDEN. Hidden cells left
   // the column in the table: the table sizer had already given it its width,
   // so the rows ended short of the card with an empty band after them. A cell
   // taken out of the page is a change the sizer sees, and it sizes the table
@@ -222,7 +218,7 @@ function _reporterTidy(root) {
 })();
 
 // ── An engagement is open from the moment it is made ─────────────────────
-// [stated] Arian: "start testing/end testing is redundant". No Start or
+// No Start or
 // Complete Testing (the manifest's patches), no status shown anywhere, and
 // every engagement's report downloadable from the list: in Pental's portal it
 // is once the report has been delivered.
@@ -244,9 +240,7 @@ function renderReportColumn(assessment) {
 }
 
 // ── The report's own button ──────────────────────────────────────────────
-// [stated] Arian: "dropdown appears even though only one docx uploaded ...
-// should be more tailored in report to as a view that clients wont see
-// basically its only for their team". Adding other PDFs beside a report is
+// Made for the team, as no client sees it. Adding other PDFs beside a report is
 // how Pental's portal hands a client more than one document; here the
 // report's button is the report, and other files go in the engagement's
 // Files.

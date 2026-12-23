@@ -10385,15 +10385,16 @@ async function reportUsage() {
 
     if (isClient() || isContractor()) return;
 
-    var _plan = (TENANT_INFO && TENANT_INFO.plan) || '';
-    var last = 0, lastPlan = '';
+    var users = (S.data.users || []).filter(function (u) { return u && u.role !== 'client'; }).length;
+
+    var _plan = (TENANT_INFO && TENANT_INFO.plan) || '', _for = getPlanLimits().users + '/' + users;
+    var last = 0, lastPlan = '', lastFor = '';
     try {
       last = Number(localStorage.getItem(_USAGE_KEY) || 0);
       lastPlan = localStorage.getItem(_USAGE_KEY + '_plan') || '';
+      lastFor = localStorage.getItem(_USAGE_KEY + '_for') || '';
     } catch (e) { last = 0; }
-    if (last && lastPlan === _plan && Date.now() - last < 24 * 60 * 60 * 1000) return;
-
-    var users = (S.data.users || []).filter(function (u) { return u && u.role !== 'client'; }).length;
+    if (last && lastPlan === _plan && lastFor === _for && Date.now() - last < 24 * 60 * 60 * 1000) return;
 
     if (!users) return;
 
@@ -10412,6 +10413,7 @@ async function reportUsage() {
       try {
         localStorage.setItem(_USAGE_KEY, String(Date.now()));
         localStorage.setItem(_USAGE_KEY + '_plan', _plan);
+        localStorage.setItem(_USAGE_KEY + '_for', _for);
       } catch (e) {}
     }
   } catch (e) {
@@ -44868,7 +44870,7 @@ function _sgrStyle() {
 
     var nm = _apxNames();
 
-    return { v: 1, evidence: _stdFieldPrompt('evidence'), fields: fields, cvss: cvss, apx: _dbAtLeast(_SGR_STYLE_SINCE) && _apxAutoOn() ? _apxRowsLimit() : 0,
+    return { v: 1, evidence: _stdFieldPrompt('evidence'), title: _stdFieldPrompt('title'), fields: fields, cvss: cvss, apx: _dbAtLeast(_SGR_STYLE_SINCE) && _apxAutoOn() ? _apxRowsLimit() : 0,
       apx_keep: nm.keep, apx_whole: nm.whole, apx_title: nm.title };
   });
 }
@@ -53430,6 +53432,11 @@ async function generateKBCustomField(cfId, o) {
   }
 }
 window.generateKBCustomField = generateKBCustomField;
+function _categoryFromReply(raw) {
+  var categories = _findingCategories(), parsed = _aiJsonFromReply(raw, 'object');
+  var said = String((parsed && parsed.category) || _stdFieldPlainAnswer(raw) || '').trim(), low = said.toLowerCase();
+  return { said: said, match: categories.find(function (c) { return c.toLowerCase() === low; }) || categories.find(function (c) { return low && low.indexOf(c.toLowerCase()) >= 0; }) || '' };
+}
 async function generateCategory(o) {
   var quiet = _genQuiet(o);
   var titleEl = document.getElementById('mTi');
@@ -53460,12 +53467,8 @@ async function generateCategory(o) {
       return _genSaid(o, _ffLabel('category') + ': ' + _cplain, 'success', _cplain);
     }
     {
-      var parsed = _aiJsonFromReply(aiR, 'object');
-      var cat = String((parsed && parsed.category) || _stdFieldPlainAnswer(aiR) || '').trim();
-      var low = cat.toLowerCase();
-      var match = categories.find(function(c) { return c.toLowerCase() === low; })
-        || categories.find(function(c) { return low && low.indexOf(c.toLowerCase()) >= 0; });
-      if (!match) return _genRefuse(o, 'Could not match category: ' + cat);
+      var got = _categoryFromReply(aiR), match = got.match;
+      if (!match) return _genRefuse(o, 'Could not match category: ' + got.said);
       el.value = match;
       return _genSaid(o, 'Category: ' + match, 'success', match);
     }
@@ -53517,10 +53520,11 @@ async function generateAffectedAssets(o) {
     if (_aEdit) cur.el = ta;
     if (_apOwn) {
 
-      var _aPlain = _stdFieldPlainAnswer(aiR);
+      var _aPlain = _stdFieldPlainLines(aiR);
       ta.value = _aPlain;
-      if (_aEdit) return _genEditSaid(o, cur, _ffLabel('affected_assets'), _aPlain);
-      return _genSaid(o, _ffLabel('affected_assets') + ': ' + _aPlain, 'success', _aPlain);
+      var _aSaid = _linesSaid(_aPlain);
+      if (_aEdit) return _genEditSaid(o, cur, _ffLabel('affected_assets'), _aSaid);
+      return _genSaid(o, _ffLabel('affected_assets') + ': ' + _aSaid, 'success', _aSaid);
     }
     {
       var extracted = _aiJsonFromReply(aiR, 'array');
@@ -53644,10 +53648,11 @@ async function generateRefs(o) {
     if (_rEdit) cur.el = refsEl;
     if (_refOwn) {
 
-      var _rPlain = _stdFieldPlainAnswer(aiR);
+      var _rPlain = _stdFieldPlainLines(aiR);
       refsEl.value = _rPlain;
-      if (_rEdit) return _genEditSaid(o, cur, _ffLabel('references'), _rPlain);
-      return _genSaid(o, _ffLabel('references') + ': ' + _rPlain, 'success', _rPlain);
+      var _rSaid = _linesSaid(_rPlain);
+      if (_rEdit) return _genEditSaid(o, cur, _ffLabel('references'), _rSaid);
+      return _genSaid(o, _ffLabel('references') + ': ' + _rSaid, 'success', _rSaid);
     }
     {
       var urls = _aiJsonFromReply(aiR, 'array');
@@ -54979,7 +54984,7 @@ function renderSettings__portal() {
   h += '<select class="form-select ff-aig-sel" id="ff_ai_group">'
     + '<option value="choose"' + (_aig.ai_group !== 'every' ? ' selected' : '') + '>Choose it in each import</option>'
     + '<option value="every"' + (_aig.ai_group === 'every' ? ' selected' : '') + '>Ticked in every import</option></select>';
-  h += '<p class="hint" style="margin:0.3rem 0 0">Ticked in every import, a tester can still untick it for a file they want brought in issue by issue. It needs AI, set up under <a href="#" onclick="event.preventDefault();_setGoTab(\'ai\')">AI</a>.</p>';
+  h += '<p class="hint" style="margin:0.3rem 0 0">Chosen in each import, it starts ticked, then as each person last left it. Ticked in every import, it can still be unticked for a file to bring in issue by issue. It needs AI, set up under <a href="#" onclick="event.preventDefault();_setGoTab(\'ai\')">AI</a>.</p>';
   h += '<label class="ff-aig-lbl" for="ff_ai_group_text" style="margin-top:0.75rem">Your Instructions for Grouping with AI</label>';
   h += '<textarea class="form-input ff-aig-ta" id="ff_ai_group_text" rows="3" maxlength="20000" spellcheck="true" placeholder="e.g. Keep unsupported operating systems apart from other out-of-date software, and write for the client’s IT team">'
     + esc(_aig.ai_group_text) + '</textarea>';
@@ -72498,6 +72503,19 @@ function _stdFieldPlainAnswer(raw) {
     }
   }
   return String(t).trim().split(/\n/)[0].trim();
+}
+function _linesSaid(s) { var n = s ? s.split('\n').length : 0; return n > 1 ? n + ' written' : s; }
+function _stdFieldPlainLines(raw) {
+  var t = String(raw == null ? '' : raw).replace(/```[a-z]*/gi, '').replace(/```/g, '')
+    .replace(/<br\s*\/?>|<\/(?:li|p|div|tr)>/gi, '\n').replace(/<[^>]*>/g, '').trim();
+  if (/^[\[{]/.test(t)) {
+    try {
+      var p = JSON.parse(t);
+      if (p && typeof p === 'object' && !Array.isArray(p)) p = Object.keys(p).map(function (k) { return p[k]; }).filter(function (v) { return Array.isArray(v) || typeof v === 'string'; })[0];
+      t = (Array.isArray(p) ? p : [p]).filter(function (x) { return x != null && x !== '' && typeof x !== 'object'; }).join('\n');
+    } catch (e) { t = _stdFieldPlainAnswer(t); }
+  }
+  return t.split('\n').map(function (l) { return l.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, '').trim(); }).filter(Boolean).join('\n');
 }
 function _stdFieldIsCustom(key) {
 
@@ -118721,7 +118739,7 @@ async function _fsiRead(aid, phase, inputEl) {
     map: multi ? {} : _scanStoredMap(one.format), mapWas: JSON.stringify((multi ? {} : _scanStoredMap(one.format)) || {}),
     clientName: getClientName(a.client_id), closeGone: false, libWording: true,
 
-    ai: _ffCfg().ai_group === 'every' && _fsiAiHas(),
+    ai: _fsiAiTicked(),
   };
   openM('scanimport');
 }
@@ -118782,14 +118800,154 @@ function _fsiRating(cvss) {
 var _FSI_AI_CHUNK = 160;
 var _FSI_AI_LIB = 150;
 var _FSI_AI_ROWS = 1500;
-var _FSI_AI_EX = 2500;
+var _FSI_ONE_FINDING = '- Put issues in one finding when they have the same cause, or are put right by the same kind of change (the same policy, the same setting, the same service, the same round of updates), whatever each check is called. For example, each of these is one finding:\n'
+  + '  - every weakness in a password policy or in how accounts’ passwords are set and kept: length, complexity, history or lockout too weak, passwords that never expire, are not required, are old, weak, blank or shared, or are stored with reversible encryption, for users, administrators, services and computers alike\n'
+  + '  - every weakness in how TLS or SSL is set up: old protocol versions, weak ciphers and keys, certificates that are expired, self-signed or cannot be trusted\n'
+  + '  - security headers missing from a web application’s responses; and, as another, attributes missing from its cookies\n'
+  + '  - software that is out of date or no longer supported\n'
+  + '  - SMB or LDAP messages that need not be signed\n'
+  + '  - name resolution that can be poisoned: LLMNR, NetBIOS, mDNS and WPAD\n'
+  + '  - too many members of privileged groups, and privileged accounts used, delegated or left where they should not be\n'
+  + '  - certificate templates and certification authorities in Active Directory that let somebody be impersonated\n'
+  + '  - accounts whose Kerberos tickets can be attacked offline\n'
+  + '  - access that needs no account: anonymous, guest and null sessions\n'
+  + '  - versions, banners and error messages that say more than they need to\n'
+  + '- A secret found in the open (a password in a description, a script or a file) is not a weak policy: it is a finding of its own.\n';
 var _FSI_AI_GROUP_PROMPT = 'You turn the results of security testing tools into the findings of a penetration test report.\n\n'
   + 'You are given the issues the tools reported, numbered, each with its rating, the tool that reported it, the tool’s own category for it where it gives one, how many hosts it was found on and on which ports. You may also be given the firm’s own library of findings, numbered L1, L2 and so on.\n\n'
-  + 'Group the issues into the report’s findings:\n'
-  + '- Put issues in one finding when a report would present them as one weakness, put right in one way: for example software that is out of date or no longer supported; weaknesses in how TLS or SSL is set up on a service (old protocol versions, weak ciphers, certificates that cannot be trusted); SMB signing not required.\n'
-  + '- Leave an issue on its own when no other issue is the same weakness.\n'
+  + 'Group the issues into the report’s findings. A client reads a short list of findings, each a weakness with everything about it in one place, never the tool’s list of checks:\n'
+  + _FSI_ONE_FINDING
+  + '- An issue may come with its area, what a report would file it under. Issues of one area are nearly always one finding.\n'
+  + '- Leave an issue on its own only when no other issue has the same cause or the same kind of fix.\n'
   + '- Never put issues together only because they are on the same hosts or ports, have the same rating or come from the same tool.\n\n'
-  + 'Give each finding the title a report would give it: a few words in Title Case naming the weakness, with no host names, addresses, version numbers or counts. Where one of the firm’s library entries is that finding, give its number as library, and its title as the title.';
+  + 'Give each finding the title a report would give the whole of it: a few words in Title Case naming the weakness, with no host names, addresses, version numbers or counts. Where one of the firm’s library entries is that whole finding, not only one of its issues, give its number as library, and its title as the title.';
+var _FSI_AREAS = [
+  { a: 'Active Directory certificate services', one: 'Insecure Active Directory Certificate Services', g: /certificate services|\bAD ?CS\b/i, w: /certificate services|\bAD ?CS\b|templates?|\bESC/i, t: /\bESC\s?\d|\bAD ?CS\b|\bcertificate templates?\b|\bcertification authorit/i, not: /\b(?:ssl|tls)\b/i },
+  { a: 'Password policy and account passwords', one: 'Weak Password Policy and Account Password Settings', g: /password.*polic|polic.*password/i, w: /password|lockout/i, t: /\b(?:password|passwd|passphrase|pwd)s?\b|\baccount lockout|\blockout (?:threshold|policy|duration)/i,
+    and: /polic|never expir|not expir|never chang|can(?:no|')?t change|expir|not required|not require|\bage\b|\bold\b|length|complex|histor|lockout|reversibl|not (?:been |recently |regularly )*(?:chang|rotat|reset)|not set to|reus|\bweak\b|blank|empty|guess|common|shared|same password/i,
+    not: /\bstor(?:ed|age|ing)\b(?!.*reversibl)|attribute|descriptions?\b|clear ?text|plain ?text|disclos|expos|leak|autocomplete|field|transmi|sent |over (?:an? )?(?:http|unencrypted|insecure)|default (?:password|credential)|hard.?coded|\bhash|\bgpp\b|cpassword|\blaps\b|reset (?:link|token|page|function)|in (?:a |the )?(?:file|script|share|source|url|log)|current password|old password/i },
+  { a: 'Cookie attributes', one: 'Insecure Cookie Attributes', g: /cookie/i, w: /cookie/i, t: /cookie/i, and: /secure|httponly|http.only|samesite|same.site|flag|attribute|scoped|prefix/i },
+  { a: 'TLS and certificates', one: 'Weak TLS Configuration', g: /\b(?:tls|ssl)\b.*config|(?:weak|insecure)\s+(?:ssl|tls)/i, w: /\btls\b|\bssl\b|certificate|cipher|protocol/i, t: /\b(?:ssl|tls|starttls)(?:v?\d|\b)|\bciphers?\b|sweet32|\bpoodle\b|\bbeast\b|logjam|\bdrown\b|\brc4\b|diffie|\bx\.?509\b|self.signed|certificate (?:expir|cannot|has|chain|signed|with|host|name|valid|is)/i, not: /kerberos|pinning|client certificate|\bssh\b|\bsnmp\b|heartbleed|improper certificate|trust ?manager|(?:disabl|skip|insecure)\w* .*verif|verif\w* (?:is |was )?(?:disabled|off|skipped)|does not (?:validate|verify)/i },
+  { a: 'HTTP security headers', one: 'Missing HTTP Security Headers', g: /headers/i, w: /header|clickjack|\bhsts\b|\bcsp\b/i, t: /strict.transport|\bhsts\b|content.security.policy|\bcsp\b|x-frame|clickjack|frame protection|x-content-type|mime.?sniff|referrer.policy|permissions.policy|feature.policy|security headers?/i },
+  { a: 'Legacy name resolution', one: 'Legacy Name Resolution Protocols Enabled', g: /name resolution|llmnr/i, w: /llmnr|netbios|nbt-?ns|mdns|wpad|name resolution/i, t: /\bllmnr\b|\bnbt-?ns\b|\bnbns\b|netbios name|\bmdns\b|\bwpad\b/i },
+  { a: 'Message signing', t: /signing|channel binding/i, and: /smb|ldap|not required|not enforced|disabled/i },
+  { a: 'Out-of-date or vulnerable software', soft: true, t: /heartbleed|out.?of.?date|outdated|unsupported|end.of.(?:life|support)|\beol\b|no longer supported|obsolete|missing (?:security )?(?:patch|update)|security updates?\b|\bKB\d{6,}|\bMS\d\d-\d{3}|\s<\s?\d|multiple vulnerabilit|vulnerable (?:package|dependency|component|version|software)/i, not: /functional level|protocol|cipher|\btls\b|\bssl\b/i },
+  { a: 'Kerberos accounts open to offline attack', t: /kerberoast|as.?rep|service principal name|\bspns?\b|pre.?auth/i },
+  { a: 'Kerberos delegation', t: /delegat/i },
+  { a: 'Privileged accounts and groups', t: /domain admins|enterprise admins|schema admins|operator groups?|privileged (?:group|account)|administrators? (?:that|account in use|group)|excessive membership|domain administrative rights|protected users|local administrator rights|primary group|tier(?:ing| zero)/i, not: /password/i },
+  { a: 'Rights over directory objects', t: /access control entr|dcsync|writable by|attack paths?|sid history|sid filtering|\bacls?\b/i },
+  { a: 'Unused accounts', t: /(?:stale|inactive|dormant|unused|disabled) .*(?:account|user|computer)|accounts? .*(?:inactive|unused|dormant)/i },
+  { a: 'Anonymous and legacy access', t: /anonymous|null session|guest (?:account|access|logon|share)|pre-windows 2000|unauthenticated access/i },
+  { a: 'Clear text services', t: /\btelnet\b|\bftp\b|\brlogin\b|\brsh\b|clear ?text|unencrypted (?:channel|connection|communication|protocol|service)/i },
+  { a: 'Information disclosure', t: /banner|version (?:disclos|reveal|detect)|server header|x-powered-by|information disclos|stack trace|directory (?:listing|index)|error message|verbose/i }
+];
+function _fsiAreaOf(title) {
+  var t = String(title || '');
+
+  if (/^(?:CVE-\d|SNYK-|GHSA-|RUSTSEC-|PYSEC-)/i.test(t)) return _FSI_AREAS.filter(function (x) { return x.soft; })[0];
+  for (var i = 0; i < _FSI_AREAS.length; i++) {
+    var x = _FSI_AREAS[i];
+    if (x.t.test(t) && (!x.and || x.and.test(t)) && !(x.not && x.not.test(t))) return x;
+  }
+  return null;
+}
+function _fsiIssueArea(it) {
+  var x = _fsiAreaOf(it && it.title);
+  if (x) return x;
+  ((it && it.titles) || []).some(function (t) { x = _fsiAreaOf(t); return !!x; });
+  return x || null;
+}
+function _fsiGroupArea(g) {
+  var x = g && g.issues && g.issues.length ? _fsiIssueArea(g.issues[0]) : null;
+  return x && g.issues.every(function (it) { return _fsiIssueArea(it) === x; }) ? x : null;
+}
+function _fsiAsksApart(said, x) {
+  return String(said || '').split(/[.;\n]+/).some(function (s) {
+    if (!/\b(?:separate(?:ly)?|apart|split|individually|(?:its|their|an?) own findings?|own finding|(?:do not|don['’]t|never) (?:group|merge|combine|put))\b/i.test(s)) return false;
+    return x.w.test(s) || /\b(?:every|each|all)\s+(?:of\s+)?(?:the\s+)?(?:issues?|results?|checks?|plugins?|weakness(?:es)?|vulnerabilit(?:y|ies))\b|\b(?:do not|don['’]t|never) (?:group|merge|combine)\s*(?:$|,|anything|any|issues|findings|results|them)/i.test(s);
+  });
+}
+function _fsiGroupsMerged(gs, title) {
+  var g = Object.assign({}, gs[0], { issues: [], alone: false, kb: null, kbVia: '' });
+  if (title) g.title = title;
+  var k = _scanTitleKey(g.title || '');
+  gs.forEach(function (x) {
+    x.issues.forEach(function (it) { if (g.issues.indexOf(it) < 0) g.issues.push(it); });
+    if (!g.kb && x.kb && k && _scanTitleKey(x.kb.title) === k) { g.kb = x.kb; g.kbVia = x.kbVia; }
+    if (!g.existing && x.existing) g.existing = x.existing;
+  });
+  return g;
+}
+function _fsiGroupsAlike(gs) {
+  var kb = [], ex = [], x = _fsiGroupArea(gs[0]);
+  gs.forEach(function (g) { if (g.kb && kb.indexOf(g.kb) < 0) kb.push(g.kb); if (g.existing && ex.indexOf(g.existing) < 0) ex.push(g.existing); });
+  return ex.length < 2 && (kb.length < 2 || !!(x && x.one && gs.every(function (g) { return _fsiGroupArea(g) === x; })));
+}
+var _FSI_AI_LOOK_PROMPT = 'You check the list of findings of a penetration test report before it is written up, for findings that should be one.\n\n'
+  + 'You are given the findings, numbered, each with the issues it brings together. Say which of them a report would present as one finding:\n'
+  + _FSI_ONE_FINDING
+  + '- Never put findings together only because they are on the same hosts, have the same rating or come from the same tool.\n'
+  + '- Leave out every finding that is right as it is. Where all of them are, the list is empty.\n\n'
+  + 'Give each finding you make the title a report would give the whole of it: a few words in Title Case naming the weakness, with no host names, addresses, version numbers or counts. '
+  + 'Where one of them is marked as in the firm’s library and its title fits the whole, keep that title. '
+  + 'Then read the title of every other finding, and give a new one to each that is not the title a report would give it, such as a tool’s name for its check.';
+var _FSI_LOOK_CONTRACT = 'Reply with ONLY a JSON object of this shape: {"together":[{"findings":[<the numbers of two or more findings that are one>],"title":"<its title>"}],"titles":[{"finding":<the number of a finding that is right but for its title>,"title":"<its new title>"}]}. No other text and no code fence.';
+var _FSI_AI_LOOK_MOST = 250;
+function _fsiAiLookQuestion(gs) {
+  return 'Findings:\n' + gs.map(function (g, i) {
+    var ts = [];
+    g.issues.forEach(function (it) { if (ts.indexOf(it.title) < 0) ts.push(it.title); });
+    var a = _fsiGroupArea(g), t = String(g.title || (g.issues[0] && g.issues[0].title) || '').slice(0, 200);
+    return (i + 1) + '. ' + (g.kb ? String(g.kb.title || t).slice(0, 200) + ' | in the firm’s library' : t) + (a ? ' | area: ' + a.a : '') + (ts.length > 1 || (ts[0] && ts[0] !== t) ? ' | ' + ts.slice(0, 8).map(function (x) { return x.slice(0, 120); }).join('; ') + (ts.length > 8 ? ' and ' + (ts.length - 8) + ' more' : '') : '');
+  }).join('\n') + '\n\nWhich of these ' + gs.length + ' findings are one, and which need another title?';
+}
+function _fsiAiLookFrom(raw, gs) {
+  var o = _aiJsonFromReply(raw, 'object'), list = o && Array.isArray(o.together) ? o.together : null, names = {};
+  if (!list) return null;
+  (Array.isArray(o.titles) ? o.titles : []).forEach(function (x) { var k = x ? parseInt(x.finding, 10) : 0, t = x ? _fsiPlainLine(x.title).slice(0, 200) : ''; if (k >= 1 && k <= gs.length && t && !names[k]) names[k] = t; });
+  var used = {}, into = {}, out = [];
+  list.forEach(function (x) {
+    var ns = [];
+    ((x && Array.isArray(x.findings)) ? x.findings : []).forEach(function (n) { var k = parseInt(n, 10); if (k >= 1 && k <= gs.length && !used[k] && ns.indexOf(k) < 0) ns.push(k); });
+    if (ns.length < 2 || !_fsiGroupsAlike(ns.map(function (k) { return gs[k - 1]; }))) return;
+    ns.sort(function (a, b) { return a - b; }).forEach(function (k) { used[k] = 1; });
+    into[ns[0]] = _fsiGroupsMerged(ns.map(function (k) { return gs[k - 1]; }), _fsiPlainLine(x.title).slice(0, 200));
+  });
+  gs.forEach(function (g, i) { if (into[i + 1]) out.push(into[i + 1]); else if (!used[i + 1]) out.push(names[i + 1] ? Object.assign({}, g, { title: names[i + 1] }) : g); });
+  return out;
+}
+function _fsiAreaNet(gs, said) {
+  var by = {}, out = [];
+  gs.forEach(function (g) { var x = _fsiGroupArea(g); if (x && x.one && !_fsiAsksApart(said, x)) (by[x.a] = by[x.a] || []).push(g); });
+  Object.keys(by).forEach(function (k) { if (by[k].length < 2 || !_fsiGroupsAlike(by[k])) delete by[k]; });
+  var done = {};
+  gs.forEach(function (g) {
+    var x = _fsiGroupArea(g), l = x && x.one ? by[x.a] : null;
+    if (!l || l.indexOf(g) < 0) { out.push(g); return; }
+    if (done[x.a]) return;
+    done[x.a] = 1;
+
+    var own = l.filter(function (y) { return y.kb && x.g.test(String(y.kb.title || '')); })[0];
+    var big = l.filter(function (y) { return y.issues.length > 1 && y.title; }).sort(function (a, b) { return b.issues.length - a.issues.length; })[0];
+    out.push(_fsiGroupsMerged(l, own ? String(own.kb.title) : big ? (big.kb ? String(big.kb.title) : big.title) : x.one));
+  });
+  return out;
+}
+async function _fsiAiLookAgain(ask, gs, o) {
+  o = o || {};
+  var said = [o.firm, o.extra].filter(Boolean).join('\n');
+  if ((gs.length > 1 || (gs[0] && !gs[0].title)) && gs.length <= _FSI_AI_LOOK_MOST) {
+    try {
+      var got = _fsiAiLookFrom(await ask(_sgrSys(_FSI_AI_LOOK_PROMPT + _fsiTitleRule(o.title), o.firm) + '\n\n' + _FSI_LOOK_CONTRACT, _fsiAiLookQuestion(gs), Math.min(4000, 400 + gs.length * 20)), gs);
+      if (got) gs = got;
+    } catch (e) { if (o.stop && o.stop(e)) throw e; }
+  }
+  return _fsiAreaNet(gs, said);
+}
+function _fsiTitleRule(p) {
+  p = String(p == null ? '' : p).trim();
+  return p ? '\n\nHow the firm names a finding. Write each title to these instructions, for the whole of what the finding brings together; where they differ from the above, they come first:\n' + p.slice(0, 6000) : '';
+}
 function _fsiAiHas() {
   return !!(((S.data && S.data.settings) || {}).ai_provider || S._hasAiKey);
 }
@@ -118849,6 +119007,7 @@ function _fsiAiQuestion(chunk, lib, now) {
       + (also.length ? ' (also reported as ' + also.map(function (t) { return t.slice(0, 120); }).join('; ') + ')' : '')
       + ' | ' + (it.tools.join(', ') || 'a tool')
       + (it.cat ? ' | ' + it.cat.slice(0, 80) : '')
+      + (_fsiIssueArea(it) ? ' | area: ' + _fsiIssueArea(it).a : '')
       + ' | ' + _fsiAiNHosts(it) + (_fsiAiNHosts(it) === 1 ? ' host' : ' hosts')
       + (it.ports.length ? ' | ' + it.ports.slice(0, 5).join(', ') + (it.ports.length > 5 ? ' and ' + (it.ports.length - 5) + ' more' : '') : '');
   });
@@ -119038,7 +119197,7 @@ function _fsiUnclaimed(text, keys, host) {
   (keys || []).forEach(function (k) { has[k] = 1; });
   String(text || '').split('\n').forEach(function (line) {
     var l = line.replace(/^\s*(?:\|-\s*|[-*\u2022]\s+)/, '').trim();
-    if (!l || /:\s*$/.test(l) || /^[-=_*]{3,}$/.test(l) || l === String(host || '').trim()) return;
+    if (!l || /:\s*$/.test(l) || /^[-=_*]{3,}$/.test(l) || l.replace(/^[A-Z]{3,7} (?=https?:)/, '') === String(host || '').trim()) return;
     var f = _fsiFacts(line)[0];
     if (f && has[f.k]) return;
     if (l.split(/\s+/).length >= 5 && /[.!?]$/.test(l)) return;
@@ -119141,10 +119300,13 @@ function _fsiEvTable(m, rows, lay) {
     if (!(lay && lay.cols) && !line) {
       var keys = facts.map(function (f) { return f.k; }).concat(facts.dup || []);
       svcs.forEach(function (e) { var u = _fsiUnclaimed(e.text, keys, e.host); if (u.length) { (more = more || {})[e.key] = u; } });
-      if (more && svcs.some(function (e) {
+
+      var kinds = {};
+      svcs.forEach(function (e) { if (e.outs.length) kinds[_fsiLayNorm(e.text)] = 1; });
+      if (more && (Object.keys(kinds).length <= _FSI_X_PLACES || svcs.some(function (e) {
         var u = more[e.key] || [];
         return u.length > 6 || u.join('\n').length > 600 || _FSI_HTTP.test(e.text);
-      })) { more = null; raw = true; }
+      }))) { more = null; raw = true; }
       if (more) extra = extra.concat(['Output']);
     }
     head = [hostly ? 'Host' : 'Asset', 'Port', 'Service'].concat(many ? ['Issues found'] : []).concat(extra);
@@ -119155,7 +119317,7 @@ function _fsiEvTable(m, rows, lay) {
       var iss = nTools > 1 ? e.issues.map(function (t) { return e.itools[t] ? t + ' (' + e.itools[t] + ')' : t; }) : e.issues;
 
       if (stat && e.open) iss = iss.map(function (lbl, j) { var t = e.issues[j]; return !e.iopen[t] && e.ifixed[t] ? lbl + ' (fixed ' + _sgrDay(e.ifixed[t]) + ')' : lbl; });
-      var row = [e.host, e.port, e.service].concat(many ? [iss] : []);
+      var row = [e.host, /:\/\//.test(e.host) ? '' : e.port, e.service].concat(many ? [iss] : []);
       if (lay && lay.cols) return row.concat(((lay.cells || {})[e.key] || []).slice(0, lay.cols.length).concat(lay.cols.map(function () { return ''; })).slice(0, lay.cols.length));
       if (line) return row.concat([e.text]);
       return row.concat(facts.map(function (f) { return _fsiFactOf(e, f.k); })).concat(more ? [more[e.key] || []] : []);
@@ -119178,7 +119340,7 @@ function _fsiEvTable(m, rows, lay) {
     html += '<p>And ' + more + (more === 1 ? ' more row' : ' more rows') + ' in the tool’s results, not listed here. Every host is in the affected assets.</p>';
     text += '\nAnd ' + more + ' more rows.';
   }
-  return { html: html, text: text, rows: n, kind: soft ? 'soft' : 'svc', details: details, many: many, hostly: hostly, ports: ports, tools: nTools, raw: raw, status: stat };
+  return { html: html, text: text, rows: n, kind: soft ? 'soft' : 'svc', details: details, many: many, hostly: hostly, ports: ports, tools: nTools, raw: raw, status: stat, cols: head.length };
 }
 function _fsiEvLead(t) {
 
@@ -119190,31 +119352,198 @@ function _fsiEvLead(t) {
   if (t.many) return 'The table lists each affected ' + where + ', with the issues ' + tool + ' reported there' + (t.details ? ' and what ' + (t.tools > 1 ? 'their' : 'its') + ' output shows.' : '.');
   return 'The table lists each affected ' + where + (t.details ? ', with what ' + tools + ' output shows there.' : '.');
 }
-function _fsiEvExample(m, rows) {
-  var svcs = _fsiSvcs(m, rows), e = svcs.filter(function (x) { return x.outs.length; })[0];
-  if (!e) return { html: '', text: '' };
-  var o = e.outs[0], out = String(o.text || '').trim();
-  var cut = out.length > _FSI_AI_EX ? out.slice(0, _FSI_AI_EX) + '\n[... ' + (out.length - _FSI_AI_EX) + ' more characters in the tool’s output ...]' : out;
-  var where = e.host + (e.port ? ', port ' + e.port : '');
-  var who = (o.tool || 'The tool') + '’s output' + (e.issues.length > 1 && o.issue ? ' for ' + o.issue : '');
-  return { html: '<p>' + _fsiEsc(who + ' on ' + where + ' is shown below as an example.') + '</p><div class="code-block">' + _fsiEsc(cut) + '</div>',
-    text: '\n' + who + ' on ' + where + ':\n' + cut.slice(0, 600) + '\n' };
+var _FSI_X_MOST = 8;
+var _FSI_X_PLACES = 3;
+var _FSI_X_EACH = 3;
+function _fsiPieces(text) {
+  var ls = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n'), out = [];
+  var HEAD = /^Exchange \d+(?: - (.*))?$/, REQ = /^[ \t]*(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE|CONNECT) \S+ HTTP\/\d/, RES = /^[ \t]*HTTP\/\d(?:\.\d)? \d{3}/;
+  var words = function (a, z) { return ls.slice(a, z).join('\n').replace(/^\s*\n/, '').replace(/\s+$/, ''); };
+  var one = function (a, z, url, said, headed) {
+    while (a < z && !ls[a].trim()) a++;
+    while (z > a && !ls[z - 1].trim()) z--;
+    if (a >= z) return;
+    var q = -1, r = -1, k;
+    for (k = a; k < z && q < 0; k++) if (REQ.test(ls[k])) q = k;
+    for (k = q < 0 ? a : q + 1; k < z && r < 0; k++) if (RES.test(ls[k])) r = k;
+    if (headed ? (q < 0 && r < 0) : (q < 0 || r < 0)) { out.push({ k: 'o', said: said, text: ls.slice(a, z).join('\n'), a: a + 1, z: z }); return; }
+    var from = q < 0 ? r : q, none = false, end = z, before = words(a, from);
+    if (r < 0 && /^\[The export has no response for this request\.\]$/.test(ls[z - 1].trim())) { none = true; end = z - 1; }
+    out.push({ k: 'x', said: [said, before].filter(Boolean).join('\n\n'), url: url || '', req: q < 0 ? '' : words(q, r < 0 ? end : r), res: r < 0 ? '' : words(r, end), none: none, a: from + 1, z: end });
+  };
+  var chunk = function (a, z) {
+    var heads = [];
+    for (var k = a; k < z; k++) if (HEAD.test(ls[k])) heads.push(k);
+    if (!heads.length) { one(a, z, '', '', false); return; }
+    var said = words(a, heads[0]);
+    heads.forEach(function (h, i) { one(h + 1, i + 1 < heads.length ? heads[i + 1] : z, (HEAD.exec(ls[h]) || [])[1], i ? '' : said, true); });
+  };
+  var at = 0;
+  for (var i = 0; i < ls.length; i++) if (/^-{40}$/.test(ls[i]) && i > at && !String(ls[i - 1]).trim()) { chunk(at, i); at = i + 1; }
+  chunk(at, ls.length);
+  return out;
 }
-function _fsiEvidenceOf(m, rows, lay, written) {
+function _fsiCut(text, from, to) {
+  var ls = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n'), n = ls.length, k;
+  for (k = 0; k < n; k++) if (k && k >= (from || 0) && /^The fields above are ?:?$/.test(ls[k].trim())) { n = k; break; }
+  var first = 0, last = n;
+  while (first < last && !ls[first].trim()) first++;
+  while (last > first && !ls[last - 1].trim()) last--;
+  if (last - first <= 15 && ls.slice(first, last).join('\n').length <= 1200) { from = 0; to = 0; }
+  var a = Math.max(first, (from || 1) - 1), z = Math.min(last, to || last);
+  while (a < z && !ls[a].trim()) a++;
+  while (z > a && !ls[z - 1].trim()) z--;
+  var x = ls.slice(a, Math.min(z, a + _SGR_EV_LINES)), size = x.reduce(function (t, l) { return t + l.length + 1; }, 0);
+  while (x.length > 1 && size > _SGR_EV_CHARS) size -= x.pop().length + 1;
+  var left = z - a - x.length;
+
+  var c0 = x.length > 1 && /^[^\s:][^:]*:\s+\S/.test(x[0]) && /^\s+[^\s:][^:]*:\s+\S/.test(x[1]) ? x[0].indexOf(':') : -1, by = c0 > 0 ? x[1].indexOf(':') - c0 : 0;
+  if (by > 0 && x.slice(1).every(function (l) { return !l.trim() || !l.slice(0, by).trim(); })) x = [x[0]].concat(x.slice(1).map(function (l) { return l.slice(by); }));
+  var s = x.join('\n');
+  if (s.length > _SGR_EV_CHARS) s = s.slice(0, _SGR_EV_CHARS) + ' [...]';
+  return (a > first ? '[...]\n' : '') + s + (left > 0 ? '\n[... ' + left + (left === 1 ? ' more line' : ' more lines') + ' not shown ...]' : z < last ? '\n[...]' : '');
+}
+function _fsiXWeb(ps) { return (ps || []).some(function (p) { return p.k === 'x'; }); }
+function _fsiXLead(y, many) {
+  var who = y.x.tool || 'The tool', t = many && y.x.issue ? ', for ' + y.x.issue : '';
+  if (!_fsiXWeb(y.ps)) {
+    if (y.all) return (y.x.own ? 'The output' : who + '’s output') + t + ', the same on each:';
+    var on = (y.on || [y.e]).map(_sgrEvWhere), sep = on.some(function (w) { return w.indexOf(',') >= 0; }) ? '; ' : ', ';
+    return (y.x.own ? 'The output' : who + '’s output') + ' on ' + (on.length > 3 ? on[0] + ', and the same on ' + (on.length - 1) + ' more' : on.length > 1 ? on.slice(0, -1).join(sep) + ' and ' + on[on.length - 1] : on[0]) + t + ':';
+  }
+  var q = y.ps.some(function (p) { return p.req; }), r = y.ps.some(function (p) { return p.res; });
+  var sent = y.x.own ? '' : ' ' + who;
+  return (q ? 'The request' + (sent ? sent + ' sent' : '') + ' to ' + _sgrEvWhere(y.e) + (r ? ' and the response it received' : '') : 'The response' + (sent ? sent + ' received' : '') + ' from ' + _sgrEvWhere(y.e)) + t + ':';
+}
+function _fsiXHtml(y, said, told) {
+  var html = '', text = '';
+  var para = function (s) { html += '<p>' + _fsiEsc(s).replace(/\n/g, '<br>') + '</p>'; text += s + '\n'; };
+  var block = function (label, s) {
+    html += (label ? '<p><strong>' + label + '</strong></p>' : '') + '<div class="code-block">' + _fsiEsc(s) + '</div>';
+    text += (label ? label + ':\n' : '') + s.slice(0, 1500) + '\n';
+  };
+  var xs = 0, more = 0;
+  y.ps.forEach(function (p) {
+    if (p.k === 'x' && xs >= _FSI_X_EACH) { more++; return; }
+    var w = _fsiLayNorm(p.said);
+    if (said && w && !(told && told[w])) { if (told) told[w] = 1; String(p.said).split(/\n{2,}/).forEach(function (q) { if (q.trim() && !/^references:/i.test(q.trim())) para(q.trim().slice(0, 1200)); }); }
+    if (p.k !== 'x') { block('', p.cut || _fsiCut(p.text)); return; }
+    xs++;
+    if (p.req) block('Request', p.req);
+    if (p.res) block('Response', p.res);
+    else if (p.none) para('The export has no response for this request.');
+  });
+  if (more) para('It sent ' + more + (more === 1 ? ' more request' : ' more requests') + ' there, in the tool’s own report.');
+  return { html: html, text: text };
+}
+function _fsiXSame(ps) { return _fsiLayNorm((_fsiXWeb(ps) ? ps.filter(function (p) { return p.k === 'x'; }) : ps).map(function (p) { return p.k === 'x' ? p.req + '\n' + p.res : p.text; }).join('\n')); }
+function _fsiXKey(e, issue) { return e.key + '\u0000' + String(issue || ''); }
+function _fsiExactPick(svcs, o) {
+  o = o || {};
+  var picks = [], shown = o.shown || {}, told = o.told || {}, seen = o.seen || {}, issues = [], any = Object.keys(shown).length > 0;
+  var all = [];
+  svcs.forEach(function (e) {
+    (e.outs || []).forEach(function (x) {
+      if (!String(x.text || '').trim()) return;
+      if (issues.indexOf(x.issue) < 0) issues.push(x.issue);
+      all.push({ e: e, x: x, ps: _fsiPieces(x.text), open: e.open !== false && !(e.ifixed && e.ifixed[x.issue] && !(e.iopen && e.iopen[x.issue])) });
+    });
+  });
+  all = all.filter(function (y) { return y.open; });
+  issues = issues.filter(function (t) { return all.some(function (y) { return y.x.issue === t; }); });
+  var wants = /^(?:critical|high|medium)$/i.test(String(o.sev || '')) ? _FSI_X_PLACES : 1;
+  all.forEach(function (y) { y.k = _fsiXSame(y.ps); });
+  var add = function (y) {
+    if (picks.length >= _FSI_X_MOST) return false;
+    if (seen[y.k]) return true;
+    seen[y.k] = 1;
+    y.on = all.filter(function (z) { return z.k === y.k && z.x.issue === y.x.issue; }).map(function (z) { return z.e; });
+    picks.push(y);
+    return true;
+  };
+  issues.forEach(function (t) {
+    var on = all.filter(function (y) { return y.x.issue === t; }), web = on.filter(function (y) { return _fsiXWeb(y.ps); });
+    if (web.length) {
+      var have = web.filter(function (y) { return shown[_fsiXKey(y.e, t)]; }).length;
+      web.forEach(function (y) { if (have < wants && !shown[_fsiXKey(y.e, t)] && add(y)) have++; });
+      return;
+    }
+    if (o.soft || on.some(function (y) { return shown[_fsiXKey(y.e, t)] || told[_fsiXKey(y.e, t)]; })) return;
+    var kinds = [];
+    on.forEach(function (y) { if (!kinds.some(function (z) { return z.k === y.k; })) kinds.push(y); });
+    kinds.slice(0, o.each ? _FSI_X_PLACES : 1).forEach(add);
+  });
+  if (!picks.length && !any && !o.soft) {
+    var hay = _fsiLayNorm(o.table || '');
+    var y = all.filter(function (z) {
+      return !hay || _fsiCut(z.x.text).split('\n').some(function (l) { var v = _fsiLayNorm(l); return v && hay.indexOf(v) < 0 && hay.indexOf(_fsiLayNorm(l.replace(/^[^:]{1,60}:\s+/, ''))) < 0; });
+    })[0];
+    if (y) add(y);
+  }
+  return picks;
+}
+function _fsiBy(m, rows) {
+  var ts = [];
+  rows.forEach(function (r) { var t = r._own ? '' : (r._tool || (m && (m.tool || m.format)) || ''); if (t && ts.indexOf(t) < 0) ts.push(t); });
+  return ts.length < 2 ? (ts[0] || '') : ts.slice(0, -1).join(', ') + ' and ' + ts[ts.length - 1];
+}
+function _fsiPlainEv(m, rows, lay, o) {
+  o = o || {};
+  var html = '', text = '', told = {}, shownSaid = {};
+  var tell = function (s) { html += '<p>' + _fsiEsc(s) + '</p>'; text += s + '\n'; };
+  var put = function (y, said) { var x = _fsiXHtml(y, said, shownSaid); html += x.html; text += x.text; };
+  var tb = _fsiEvTable(m, rows, lay), svcs = _fsiSvcs(m, rows), soft = tb.kind === 'soft', n = svcs.length;
+  var back = function () { return { html: html, text: text, rows: tb.rows || 0, kind: tb.kind || '', details: tb.details || 0 }; };
+  if (!tb.html) return back();
+  var by = _fsiBy(m, rows), issues = [];
+  svcs.forEach(function (e) { e.issues.forEach(function (t) { if (issues.indexOf(t) < 0) issues.push(t); }); });
+  var many = issues.length > 1, urls = svcs.every(function (e) { return /:\/\//.test(e.host); });
+  var own = rows.every(function (r) { return r._own; });
+  if (own) svcs.forEach(function (e) { e.outs.forEach(function (x) { x.own = true; }); });
+  var lead = (many ? 'The issues were' : 'The issue was') + (by ? ' reported by ' + by : ' found');
+  if ((!soft || tb.rows === 1) && !lay && !tb.status && n === 1) {
+    var e = svcs[0], one = _fsiExactPick(svcs, { sev: o.sev, each: true });
+    var web = one.length > 0 && _fsiXWeb(one[0].ps), at = e.host ? (urls ? ' at ' : ' on ') + _sgrEvWhere(e) + (e.service ? ' (' + e.service + ')' : '') : '';
+
+    if (own && one.length) { one.forEach(function (y) { put(y, true); }); return back(); }
+    if (at || !one.length) tell((many ? (by || 'The tool') + ' reported the following' + at + ': ' + issues.join('; ') : lead + at)
+      + (one.length && !many ? (web ? ', with the ' + (one[0].ps.some(function (p) { return p.res; }) ? 'request and response' : 'request') + ' below.' : ', with the output below.') : '.'));
+    one.forEach(function (y) { if (many || one.length > 1) tell(_fsiXLead(y, many)); put(y, true); });
+    return back();
+  }
+  if (!soft && tb.details && !tb.raw) svcs.forEach(function (x) { x.outs.forEach(function (y) { told[_fsiXKey(x, y.issue)] = 1; }); });
+  var picks = _fsiExactPick(svcs, { told: told, sev: o.sev, soft: soft, table: tb.text, each: true });
+  picks.forEach(function (y) { y.all = n > 1 && y.on.length === n; });
+  if (!soft && !lay && !tb.status && tb.cols === 1) {
+    var each = picks.length === n && picks.every(function (y, i) { return y.on.length === 1 && picks.every(function (z, j) { return j === i || z.e !== y.e; }); });
+    var req = each && picks.every(function (y) { return _fsiXWeb(y.ps); });
+    var noun = n + ' ' + (urls ? 'addresses' : tb.hostly ? 'hosts' : 'places');
+    if (each) tell(lead + (tb.hostly && !urls ? ' on ' : ' at ') + noun + ', each below with ' + (!req ? 'the output there.' : 'the request sent to it' + (picks.every(function (y) { return y.ps.some(function (p) { return p.res; }); }) ? ' and the response it received.' : '.')));
+    else if (n <= 12) {
+      tell(lead + (tb.hostly && !urls ? ' on these ' : ' at these ') + noun + ':');
+      html += '<ul>' + svcs.map(function (x) { return '<li>' + _fsiEsc(x.host || 'The asset') + '</li>'; }).join('') + '</ul>';
+      text += svcs.map(function (x) { return '- ' + x.host; }).join('\n') + '\n';
+    } else { tell(_fsiEvLead(tb)); html += tb.html; text += tb.text + '\n'; }
+    if (each) { picks.forEach(function (y) { html += '<p><strong>' + _fsiEsc(_sgrEvWhere(y.e)) + '</strong></p>'; text += _sgrEvWhere(y.e) + ':\n'; put(y, true); }); return back(); }
+  } else { tell(_fsiEvLead(tb)); html += tb.html; text += tb.text + '\n'; }
+  picks.forEach(function (y) { tell(_fsiXLead(y, many)); put(y, true); });
+  return back();
+}
+function _fsiEvidenceOf(m, rows, lay, written, o) {
   var plain = rows.filter(function (r) { return !String(r.evidence_html || '').trim(); });
   var rich = rows.filter(function (r) { return String(r.evidence_html || '').trim(); });
 
   if (rich.length) plain = plain.filter(function (r) { return String(r.evidence || '').trim(); });
   var html = '', text = '';
 
-  var tb = written && written.html ? { html: '', text: '', rows: plain.length, details: 1, kind: 'ai', raw: false }
-    : plain.length ? _fsiEvTable(m, plain, lay || null) : { html: '', text: '', rows: 0, details: 0 };
+  var tb = { rows: plain.length, details: 1, kind: 'ai' };
   if (written && written.html) {
     html += written.html;
     text += String(written.text || '') + '\n';
-  } else if (tb.html) {
-    html += '<p>' + _fsiEsc(_fsiEvLead(tb)) + '</p>' + tb.html;
-    text += tb.text + '\n';
+  } else {
+    tb = plain.length ? _fsiPlainEv(m, plain, lay || null, o) : { html: '', text: '', rows: 0, details: 0, kind: '' };
+    html += tb.html;
+    text += tb.text;
   }
   var richSeen = {}, titles = {};
   rich.forEach(function (r) { titles[String(r.title || '').trim().toLowerCase()] = 1; });
@@ -119226,11 +119555,6 @@ function _fsiEvidenceOf(m, rows, lay, written) {
     var rt = String(r.evidence || '').trim();
     if (rt) text += '\n' + t + ':\n' + rt.slice(0, 1500) + '\n';
   });
-  if (plain.length && tb.kind !== 'soft' && (!tb.details || tb.raw) && _fsiEvLen(html) < _FSI_EV_MAX) {
-    var ex = _fsiEvExample(m, plain);
-    html += ex.html;
-    text += ex.text;
-  }
   if (_fsiEvLen(html) >= _FSI_EV_MAX) html += '<p>Further evidence is not shown here: this finding has reached the size a single record holds. Every affected host is still listed, and the full output is in the tool.</p>';
   return { html: html, text: text, rows: tb.rows || 0, kind: tb.kind || '', details: tb.details || 0 };
 }
@@ -119288,8 +119612,33 @@ async function _fsiAiWrite(f, g, o) {
         f.custom_fields[c.id] = String(acc.value);
       }); });
   });
+
+  var C = _AI_REPLY_CONTRACTS;
+  var ownCat = _stdFieldOwnsOutput('category'), ownCwe = _stdFieldOwnsOutput('cwe'), ownRef = _stdFieldOwnsOutput('references');
+  if (f._need.category) jobs.push(function () { return ask(_ffLabel('category'), ctx + (ownCat ? '' : '\nClassify this finding.'),
+    _fsiAiSys(_stdFieldPrompt('category')) + (ownCat ? ' ' + C.plain : '\n\nChoose from this exact list: ' + _findingCategories().join(', ') + '. ' + C.category), function (r) {
+      var got = ownCat ? _stdFieldPlainAnswer(r) : _categoryFromReply(r).match;
+      if (got) f.category = got; else failed.push(_ffLabel('category'));
+    }, ownCat ? null : { responseFormat: 'json' }); });
+  if (f._need.cwe) jobs.push(function () { return ask(_ffLabel('cwe'), ctx + (ownCwe ? '' : '\nClassify this finding with the single most relevant CWE.'),
+    _fsiAiSys(_stdFieldPrompt('cwe')) + (ownCwe ? ' ' + C.plain : '\n\n' + C.cwe), function (r) {
+      var got = '';
+      try { got = ownCwe ? _stdFieldPlainAnswer(r) : _cweFromReply(r).cwe; } catch (e) { got = ''; }
+      if (got) f.cwe = got; else failed.push(_ffLabel('cwe'));
+    }, ownCwe ? null : { responseFormat: 'json' }); });
+  if (f._need.references) jobs.push(function () {
+    var said = '';
+    return ask(_ffLabel('references'), ctx + (f.refs.length ? '\nLinks the tools gave for these issues:\n' + f.refs.join('\n') + '\n' : '') + (ownRef ? '' : '\nList the references for this finding.'),
+      _fsiAiSys(_stdFieldPrompt('references')) + (ownRef ? ' ' + C.plain : '\n\n' + C.references), function (r) { said = r; }).then(async function () {
+      if (!said) return;
+      if (ownRef) { var own = _stdFieldPlainLines(said).split('\n').filter(Boolean); if (own.length) f.refs = own; else failed.push(_ffLabel('references')); return; }
+      var ok = (await _aiVerifyUrls(_aiJsonFromReply(said, 'array') || [], o.signal)).valid;
+      if (ok.length) f.refs = ok.filter(function (u, i) { return ok.indexOf(u) === i; }).slice(0, 12); else failed.push(_ffLabel('references'));
+    });
+  });
   if (o.one) { for (var j = 0; j < jobs.length; j++) await jobs[j](); }
   else await Promise.all(jobs.map(function (jb) { return jb(); }));
+  failed = failed.filter(function (l) { return !((l === _ffLabel('category') && f.category) || (l === _ffLabel('cwe') && f.cwe) || (l === _ffLabel('references') && f.refs.length)); });
 
   if (f._need.cvss) {
     var ver = _cvssVersion(), more = [];
@@ -119341,20 +119690,23 @@ function _sgrSettle(groups, existing) {
   });
   return out;
 }
+var _SGR_TOOLS = { tenable_io: 'Tenable', tenable_sc: 'Tenable', nessus: 'Nessus', qualys: 'Qualys', rapid7_insightvm: 'InsightVM', acunetix: 'Acunetix', burp_enterprise: 'Burp Suite', burp_pro: 'Burp Suite',
+  intruder: 'Intruder', probely: 'Probely', detectify: 'Detectify', wiz: 'Wiz', nuclei: 'Nuclei', nmap: 'Nmap', openvas: 'OpenVAS', greenbone: 'Greenbone', zap: 'OWASP ZAP', traceable: 'Traceable', custom_api: '', inbound_webhook: '', api_platform: '' };
+function _sgrToolName(t) { t = String(t || ''); return Object.prototype.hasOwnProperty.call(_SGR_TOOLS, t) ? _SGR_TOOLS[t] : t; }
 function _sgrPlain(rows) {
   return (rows || []).map(function (w) {
     var pp = String(w.port || '').split('/');
     return { asset: String(w.host || ''), port: pp[0] || '', protocol: pp[1] || '', service: String(w.service || ''), title: String(w.title || ''),
-             evidence: String(w.output || ''), _tool: String(w.tool || ''), _fixed: w.fixed_at || null };
+             evidence: String(w.output || ''), _tool: _sgrToolName(w.tool), _fixed: w.fixed_at || null };
   });
 }
-function _sgrEvidence(rows, lay, written) {
+function _sgrEvidence(rows, lay, written, sev) {
   var plain = _sgrPlain(rows), pages = [], seen = {};
   (rows || []).forEach(function (w) {
     var h = String(w.output_html || '').trim();
     if (h && !seen[h]) { seen[h] = 1; pages.push({ title: String(w.title || '').trim(), html: h }); }
   });
-  var ev = _fsiEvidenceOf(null, plain, lay && lay.cols ? lay : null, written && written.html ? written : null), blocks = [];
+  var ev = _fsiEvidenceOf(null, plain, lay && lay.cols ? lay : null, written && written.html ? written : null, { sev: sev || '' }), blocks = [];
   if (ev.html) blocks.push({ type: 'html', content: ev.html });
   var titled = pages.some(function (x) { return x.title !== (pages[0] || {}).title; });
   pages.forEach(function (x) { blocks.push({ type: 'html', content: (titled && x.title ? '<p><strong>' + _fsiEsc(x.title) + '</strong></p>' : '') + x.html }); });
@@ -119364,12 +119716,17 @@ var _SGR_EV_PART = 60;
 var _SGR_EV_LINES = 40;
 var _SGR_EV_CHARS = 3000;
 var _SGR_EV_PROMPT = 'You write the evidence of a finding in a penetration test report from what security testing tools reported.\n\n'
-  + 'You are given the finding and, numbered, each host and port it was found on, with the issues the tools reported there and their output. '
-  + 'Present it as the evidence section of a professional report, in the form that shows it best: a table where the hosts and ports share the same kinds of details '
-  + '(such as versions, protocols, cipher suites or settings), a list where each has one thing to show, a short excerpt of a tool’s output where the output itself is the proof, '
-  + 'and the sentences a reader needs, such as the one that introduces each table, list or excerpt. Where there are more than twelve hosts and ports, show them in a table. '
+  + 'You are given the finding and, numbered, each host and port it was found on, with the issues the tools reported there and their output, its lines numbered. '
+  + 'Present it as the evidence section of a professional report, in the form that shows it best: the tools’ own output, which is the proof; a table where several hosts and ports share the same kinds of details '
+  + '(such as versions, protocols, cipher suites or settings); a list where each has one thing to show; '
+  + 'and the sentences a reader needs, such as the one that introduces each. Where there are more than twelve hosts and ports, show them in a table. Never make a table of one row, or of nothing but the hosts and ports. '
   + 'In a table, what several hosts and ports have in common (the same software and version, the same settings) is one row naming them all, never a row for each, '
   + 'and a column with nothing to say for most rows is left out. Keep to what the evidence needs.\n\n'
+  + 'The proof is shown exactly as the tool has it, and is never yours to type: an output block names a host and port and the lines of its output, and those lines are put into the report from the tool’s file, word for word. '
+  + 'Never write out a request, a response or a tool’s output yourself, in a sentence, a list or a table. '
+  + 'Where an output has an HTTP request in it, name any of its lines and the whole request and its response are shown, each in a block of its own: show one for each address, up to four, where the request is what proves the weakness, as with an injection or broken access control, and one in all where every address answers alike, as with a missing header. '
+  + 'For any other output, show the few lines that prove each issue, from one host and port it was found on, unless a table gives everything those lines say. '
+  + 'Before each, say in a sentence or two what was done and what it shows.\n\n'
   + 'Use only what the tools reported. Copy every host, port, version, name and value exactly as the output writes it, and never write one that is not there, '
   + 'with one exception: where the output gives no fixed, supported or recommended version of software it found out of date, or no date its support ended, give the one you know, as of today. '
   + 'Show every host and port given, in a table, a list or an excerpt, or name it in a sentence. A host and port, or an issue on one, marked as no longer found was fixed when a later scan looked again: say so where you show it, and never show it as still found. '
@@ -119380,7 +119737,7 @@ var _SGR_EV_CONTRACT = 'Reply with ONLY a JSON object of this shape: {"blocks":[
   + 'whose hosts and ports are added to each row from its numbers, so its columns are only what the output says of them, each value short and true of every host and port the row names, '
   + 'a cell the output says nothing of an empty string, and a fixed, supported or recommended version or an end of support the output does not give, written from what you know, as {"known":"<the value>"}; '
   + '{"type":"list","items":[{"output":<the number of a host and port>,"text":"<what is shown for it, without its host and port, which are added>"}]}; '
-  + '{"type":"output","output":<the number of a host and port>,"text":"<lines copied exactly from its output>"}. '
+  + '{"type":"output","output":<the number of a host and port>,"lines":[<the number of the first line of its output to show>,<the number of the last>]}. '
   + 'No other text and no code fence.';
 function _sgrEvSys(style, firm) {
   var own = String(style == null ? '' : style).trim();
@@ -119388,9 +119745,10 @@ function _sgrEvSys(style, firm) {
   return _sgrSys(base, firm) + '\n\n' + _SGR_EV_CONTRACT;
 }
 function _sgrEvQuestion(g, part, more, cols) {
+
+  var each = Math.max(_FSI_AI_LAY_EACH, Math.min(6000, Math.floor(60000 / Math.max(1, part.length))));
   var q = 'Finding: ' + String(g.title || '') + (g.severity ? '\nRating: ' + g.severity : '') + '\n\nHosts and ports:\n' + part.map(function (e, i) {
-    var o = String(e.text || '').trim();
-    if (o.length > _FSI_AI_LAY_EACH) o = o.slice(0, _FSI_AI_LAY_EACH) + '\n[...]';
+    var o = _sgrEvShown(e, each);
     return '[' + (i + 1) + '] Host ' + (e.host || '(none given)') + (e.port ? ', port ' + e.port : '') + (e.service ? ' (' + e.service + ')' : '')
       + ', issues: ' + e.issues.map(function (t) { return t.slice(0, 160) + (e.open && _sgrEvIssueGone(e, t) ? ' (no longer found by a later scan on ' + _sgrDay(e.ifixed[t]) + ')' : ''); }).join('; ')
       + (!e.open && e.fixedAt ? ', no longer found by a later scan on ' + _sgrDay(e.fixedAt) : '')
@@ -119400,6 +119758,61 @@ function _sgrEvQuestion(g, part, more, cols) {
   if (cols && cols.length) q += '\n\nIts table had these columns before: ' + cols.join(' | ') + '. Keep to them where the output still suits them.';
   var n = part.length + (more || 0);
   return q + '\n\nToday is ' + _sgrDay(new Date().toISOString()) + '. Write the evidence for ' + (n === 1 ? 'this host and port.' : 'these ' + n + ' hosts and ports.');
+}
+function _sgrEvNLines(e) {
+  var out = [];
+  ((e && e.outs) || []).forEach(function (x, o) { String(x.text || '').split('\n').forEach(function (t, i) { out.push({ o: o, i: i, t: t }); }); });
+  return out;
+}
+function _sgrEvUnnumbered(s) { return String(s == null ? '' : s).replace(/^[ \t]*\d{1,5}\| ?/gm, ''); }
+function _sgrEvShown(e, each) {
+  var outs = (e && e.outs) || [], s = [], n = 0, room = Math.max(400, Math.floor(each / Math.max(1, outs.length)));
+  outs.forEach(function (x) {
+    var left = room, cut = false;
+    if (outs.length > 1) s.push((s.length ? '\n' : '') + (x.issue || 'Output') + ':');
+    String(x.text || '').split('\n').forEach(function (t) {
+      n++;
+      if (left <= 0) { cut = true; return; }
+      var l = t.length > 400 ? t.slice(0, 400) + ' [...]' : t;
+      s.push(n + '| ' + l);
+      left -= l.length + 1;
+    });
+    if (cut) s.push('[...]');
+  });
+  return s.join('\n');
+}
+function _sgrEvCut(e, b) {
+  var nl = _sgrEvNLines(e), a = 0, z = 0;
+  if (!nl.some(function (l) { return l.t.trim(); })) return null;
+  var ns = (Array.isArray(b.lines) ? b.lines : b.lines == null ? [] : String(b.lines).split(/[^0-9]+/)).map(function (n) { return parseInt(n, 10); })
+    .filter(function (n) { return n >= 1 && n <= nl.length; });
+  if (ns.length) { a = Math.min.apply(null, ns); z = Math.max.apply(null, ns); }
+  else if (String(b.text == null ? '' : b.text).trim()) {
+    var have = nl.map(function (l) { return _sgrEvLines(l.t); }), at = [], from = 0, want = _sgrEvLines(_sgrEvUnnumbered(b.text)).split('\n').filter(Boolean);
+    want.forEach(function (l) { var i = have.indexOf(l, from); if (i >= 0) { at.push(i); from = i + 1; } });
+    if (!at.length || at.length < want.length * 0.6) return null;
+    a = at[0] + 1; z = at[at.length - 1] + 1;
+  }
+  if (!a) { a = 1; z = nl.length; }
+  var by = {}, order = [];
+  nl.slice(a - 1, z).forEach(function (l) { if (!by[l.o]) { by[l.o] = []; order.push(l.o); } by[l.o].push(l.i + 1); });
+  var out = [];
+  order.forEach(function (o) {
+    var x = e.outs[o], f = by[o][0], t = by[o][by[o].length - 1], ps = _fsiPieces(x.text);
+    if (!e.open && e.fixedAt || _sgrEvIssueGone(e, x.issue)) return;
+    if (_fsiXWeb(ps)) {
+      var hit = ps.filter(function (p) { return p.a <= t && p.z >= f; });
+      out.push({ e: e, x: x, ps: hit.length ? hit : ps.slice(0, 1) });
+      return;
+    }
+    var s = _fsiCut(x.text, f === 1 && t === String(x.text).split('\n').length ? 0 : f, t);
+    if (s.trim()) out.push({ e: e, x: x, ps: [{ k: 'o', said: '', text: x.text, cut: s }] });
+  });
+  return out.length ? out : null;
+}
+function _sgrEvTold(told, e, v) {
+  var parts = String(v == null ? '' : v).split(/\s*(?:\n|;|,\s|\s\|\s)\s*/).map(_fsiLayNorm).filter(function (p) { return p.length > 2; });
+  (e.outs || []).forEach(function (x) { var hay = _fsiLayNorm(x.text); if (parts.some(function (p) { return hay.indexOf(p) >= 0; })) told[_fsiXKey(e, x.issue)] = 1; });
 }
 function _sgrEvIssueGone(e, t) {
   return !!(e && e.ifixed && e.ifixed[t] && !(e.iopen && e.iopen[t]));
@@ -119430,7 +119843,7 @@ function _sgrEvCell(v, hays, col) {
     if (!_SGR_EV_KNOWN.test(String(col || '')) || /\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(k) || k.split(/\s+/).length > 14) return { why: 'dropped' };
     return { v: k, known: true };
   }
-  var s = v == null ? '' : (Array.isArray(v) ? v.join('\n') : String(v)).trim().slice(0, 1200);
+  var s = v == null ? '' : _sgrEvUnnumbered(Array.isArray(v) ? v.join('\n') : v).trim().slice(0, 1200);
   if (!s) return { v: '' };
   var items = s.split(/\s*(?:\n|;|,\s|\s\|\s)\s*/).filter(Boolean);
   if (items.some(function (x) { return x.split(/\s+/).filter(Boolean).length > 10; })) return { why: 'wordy' };
@@ -119453,12 +119866,12 @@ function _sgrEvFrom(raw, part, all, g) {
   var most = Math.max(all.length, Object.keys(hosts).length, Object.keys(ports).length, Object.keys(issues).length);
   var at = function (n) { n = parseInt(n, 10); return n >= 1 && n <= part.length ? part[n - 1] : null; };
   var hayOf = function (e) { return _fsiLayNorm([e.text, e.host, e.port, e.service].concat(e.issues || []).join('\n')); };
-  var out = { blocks: [], tables: [], kept: 0, dropped: 0, wordy: 0, known: 0 };
+  var out = { blocks: [], tables: [], kept: 0, dropped: 0, wordy: 0, known: 0, told: {} };
   o.blocks.forEach(function (b) {
     if (!b || typeof b !== 'object') return;
     var ty = String(b.type || '').toLowerCase();
     if (ty === 'text') {
-      var t = _sgrEvSentence(String(b.text == null ? '' : b.text)).slice(0, 1500).trim();
+      var t = _sgrEvSentence(_sgrEvUnnumbered(b.text)).slice(0, 1500).trim();
       if (!t) return;
       if (_sgrEvTrue(t, hay, most)) { out.kept++; out.blocks.push({ t: 'text', text: t }); } else out.dropped++;
       return;
@@ -119482,7 +119895,7 @@ function _sgrEvFrom(raw, part, all, g) {
           var c = _sgrEvCell(row.cells[ci], hays, asked[ci]);
           if (c.why === 'wordy') { out.wordy++; return ''; }
           if (c.why) { out.dropped++; return ''; }
-          if (c.v) { any = true; out.kept++; if (c.known) out.known++; }
+          if (c.v) { any = true; out.kept++; if (c.known) out.known++; else outs.forEach(function (e) { _sgrEvTold(out.told, e, c.v); }); }
           return c.v;
         });
         if (any) tb.rows.push({ outs: outs, cells: cells });
@@ -119496,21 +119909,21 @@ function _sgrEvFrom(raw, part, all, g) {
       var items = [];
       (Array.isArray(b.items) ? b.items : []).forEach(function (it) {
         var e = it && typeof it === 'object' ? at(it.output) : null;
-        var t = e ? _fsiPlainLine(String(it.text == null ? '' : it.text)).slice(0, 400).trim() : '';
+        var t = e ? _fsiPlainLine(_sgrEvUnnumbered(it.text)).slice(0, 400).trim() : '';
         if (!e || !t) return;
         if (t.split(/\s+/).length > 40) { out.wordy++; return; }
-        if (_sgrEvTrue(t, hayOf(e), 0)) { out.kept++; items.push({ e: e, text: t }); } else out.dropped++;
+        if (_sgrEvTrue(t, hayOf(e), 0)) { out.kept++; items.push({ e: e, text: t }); _sgrEvTold(out.told, e, t); _sgrEvVals(t).forEach(function (w) { if (w.length > 3) _sgrEvTold(out.told, e, w); }); } else out.dropped++;
       });
       if (items.length) out.blocks.push({ t: 'list', items: items });
       return;
     }
     if (ty === 'output') {
-      var e2 = at(b.output), x = String(b.text == null ? '' : b.text).replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
-      if (!e2 || !x.trim()) return;
-      var lines = x.split('\n');
-      if (lines.length > _SGR_EV_LINES) x = lines.slice(0, _SGR_EV_LINES).join('\n');
-      if (x.length > _SGR_EV_CHARS) x = x.slice(0, _SGR_EV_CHARS).replace(/\n[^\n]*$/, '');
-      if (_sgrEvLines(e2.text).indexOf(_sgrEvLines(x)) >= 0) { out.kept++; out.blocks.push({ t: 'out', e: e2, text: x }); } else out.dropped++;
+
+      var e2 = at(b.output);
+      if (!e2) return;
+      var ys = _sgrEvCut(e2, b);
+      if (!ys) { if (String(b.text == null ? '' : b.text).trim()) out.dropped++; return; }
+      ys.forEach(function (y) { out.kept++; out.blocks.push({ t: 'out', e: e2, y: y }); });
     }
   });
   if (!out.blocks.length) return null;
@@ -119521,7 +119934,10 @@ function _sgrEvSentence(s) {
     .replace(/^["'“‘]+|["'”’]+$/g, '').trim();
   return t && !/[.!?:)]$/.test(t) ? t + '.' : t;
 }
-function _sgrEvWhere(e) { return (e.host || 'The asset') + (e.port ? ', port ' + e.port : ''); }
+function _sgrEvWhere(e) {
+  var h = String(e.host || 'The asset');
+  return h + (e.port && !/:\/\//.test(h) && h.slice(-1 - String(parseInt(e.port, 10)).length) !== ':' + parseInt(e.port, 10) ? ', port ' + e.port : '');
+}
 function _sgrEvTableHtml(tb, hostly) {
   var rows = [], by = {};
   tb.rows.forEach(function (r) {
@@ -119563,8 +119979,10 @@ function _sgrEvTableHtml(tb, hostly) {
   cells = cells.map(function (r) { return r.filter(function (c, i) { return keep[i]; }); });
   return { html: _fsiTableHtml(head, cells), text: _fsiTableText(head, cells), shown: shown };
 }
-function _sgrEvHtml(r, rows, all) {
-  var html = '', text = '', shown = {}, prevText = false;
+function _sgrEvHtml(r, rows, all, g) {
+  var html = '', text = '', shown = {}, prevText = false, exact = {}, seen = {};
+  var many = {}, manyN = 0;
+  all.forEach(function (e) { e.issues.forEach(function (t) { if (!many[t]) { many[t] = 1; manyN++; } }); });
   var hostly = _fsiHostly(all.map(function (e) { return e.host; }));
   var tell = function (s) { html += '<p>' + _fsiEsc(s) + '</p>'; text += s + '\n'; };
   r.blocks.forEach(function (b) {
@@ -119588,15 +120006,35 @@ function _sgrEvHtml(r, rows, all) {
       return;
     }
     if (b.t === 'out') {
-      shown[b.e.key] = 1;
-      if (!prevText) tell('The output on ' + _sgrEvWhere(b.e) + ':');
-      html += '<div class="code-block">' + _fsiEsc(b.text) + '</div>';
-      text += b.text.slice(0, 600) + '\n';
+
+      shown[b.e.key] = 1; exact[_fsiXKey(b.e, b.y.x.issue)] = 1;
+      var same = b.y.ps[0].cut ? _fsiLayNorm(b.y.ps[0].cut) : _fsiXSame(b.y.ps);
+      if (seen[same]) return;
+      seen[same] = 1; seen[_fsiXSame(b.y.ps)] = 1;
+      if (!prevText) tell(_fsiXLead(b.y, manyN > 1));
+      var bx = _fsiXHtml(b.y);
+      html += bx.html; text += bx.text;
       prevText = false;
     }
   });
+
+  _fsiExactPick(all, { shown: exact, told: r.told || {}, seen: seen, sev: (g && (g.sev || g.severity)) || '', table: text,
+    soft: rows.some(function (x) { return _fsiVersions(x.evidence).length > 0; }) }).forEach(function (y) {
+    shown[y.e.key] = 1;
+    tell(_fsiXLead(y, manyN > 1));
+    var x = _fsiXHtml(y);
+    html += x.html; text += x.text;
+  });
   var missed = all.filter(function (e) { return e.open && !shown[e.key]; });
-  if (missed.length) tell('The tools also reported it on ' + missed.slice(0, 200).map(_sgrEvWhere).join('; ')
+
+  if (missed.length > 4 && !r.tables.length) {
+    var mh = [hostly ? 'Host' : 'Asset', 'Port', 'Service'].concat(manyN > 1 ? ['Issues found'] : []);
+    var mc = missed.slice(0, 200).map(function (e) { return [e.host || 'The asset', /:\/\//.test(e.host) ? '' : e.port, e.service].concat(manyN > 1 ? [e.issues] : []); });
+    var mk = mh.map(function (h, i) { return i === 0 || mc.some(function (c) { return Array.isArray(c[i]) ? c[i].length : String(c[i] || '').trim(); }); });
+    mh = mh.filter(function (h, i) { return mk[i]; }); mc = mc.map(function (c) { return c.filter(function (v, i) { return mk[i]; }); });
+    tell('The tools also reported it here' + (missed.length > 200 ? ', and on ' + (missed.length - 200) + ' more, each in the affected assets:' : ':'));
+    html += _fsiTableHtml(mh, mc); text += _fsiTableText(mh, mc) + '\n';
+  } else if (missed.length) tell('The tools also reported it on ' + missed.slice(0, 200).map(_sgrEvWhere).join('; ')
     + (missed.length > 200 ? ' and ' + (missed.length - 200) + ' more, each in the affected assets' : '') + '.');
 
   var words = r.blocks.filter(function (b) { return b.t === 'text'; }).map(function (b) { return b.text.toLowerCase(); }).join('\n');
@@ -119638,13 +120076,13 @@ async function _sgrEvWrite(ask, g, rows, o) {
       r.kept += r2.kept; r.dropped += r2.dropped; r.wordy += r2.wordy;
     }
   }
-  var w = _sgrEvHtml(r, rows, all);
+  var w = _sgrEvHtml(r, rows, all, g);
   return { html: w.html, text: w.text, cols: t0 ? t0.cols : [], kept: r.kept, dropped: r.dropped, wordy: r.wordy, known: r.known };
 }
 async function _sgrLaidOut(ask, f, firm, style) {
   var lay = f && f.lay && typeof f.lay === 'object' ? f.lay : null;
   var plain = function (stale) {
-    var ev = _sgrEvidence(f.rows || []);
+    var ev = _sgrEvidence(f.rows || [], null, null, f.sev);
     var o = { id: f.id, blocks: ev.blocks, text: ev.text };
     if (stale) o.stale = true;
     return _sgrApx(o, f, style);
@@ -119850,7 +120288,8 @@ async function _sgrDrive(io) {
   var existing = st.existing || [], groups = [];
   if (issues.length) {
     var lib = _fsiAiLibrary(issues, st.library || []);
-    var sys = _sgrSys(_FSI_AI_GROUP_PROMPT, st.firm || '') + '\n\n' + _SGR_GROUPS_CONTRACT;
+    var named = (io.style && io.style.title) || '';
+    var sys = _sgrSys(_FSI_AI_GROUP_PROMPT + _fsiTitleRule(named), st.firm || '') + '\n\n' + _SGR_GROUPS_CONTRACT;
     var parts = _fsiAiChunks(issues), all = [];
     for (var i = 0; i < parts.length; i++) {
       if (io.progress) io.progress(parts.length > 1 ? 'Grouping, part ' + (i + 1) + ' of ' + parts.length : 'Grouping ' + issues.length + (issues.length === 1 ? ' issue' : ' issues'));
@@ -119862,6 +120301,8 @@ async function _sgrDrive(io) {
       if (why) { why = why.slice(0, 280); await io.hold(why); return { ok: false, held: true, why: why }; }
       all = all.concat(got);
     }
+    if (io.progress) io.progress('Checking the ' + all.length + (all.length === 1 ? ' finding' : ' findings'));
+    all = await _fsiAiLookAgain(function (sy, um, mt) { return io.ask(sy, um, mt, 'group'); }, all, { firm: st.firm || '', title: named });
     groups = _sgrSettle(all, existing);
     for (var j = 0; j < groups.length; j += 50) {
       var a = await io.assign(groups.slice(j, j + 50));
@@ -119965,6 +120406,11 @@ function _fsiAiLayFrom(raw, part, cols) {
   });
   return out;
 }
+function _fsiAiTicked() {
+  if (!_fsiAiHas()) return false;
+  if (_ffCfg().ai_group === 'every') return true;
+  try { return localStorage.getItem('pental_ingest_ai') !== '0'; } catch (e) { return true; }
+}
 function _fsiAiStop(m) {
   m = m || S._scanImport;
   if (!m) return;
@@ -119979,7 +120425,7 @@ window._fsiAiStop = _fsiAiStop;
 function _fsiAiChunks(issues) {
   if (issues.length <= _FSI_AI_CHUNK) return [issues];
   var by = {}, cats = [];
-  issues.forEach(function (it) { var c = String(it.cat || '').toLowerCase(); if (!by[c]) { by[c] = []; cats.push(c); } by[c].push(it); });
+  issues.forEach(function (it) { var x = _fsiIssueArea(it), c = x ? '0 ' + x.a.toLowerCase() : '1 ' + String(it.cat || '').toLowerCase(); if (!by[c]) { by[c] = []; cats.push(c); } by[c].push(it); });
   cats.sort();
   var out = [], cur = [];
   cats.forEach(function (c) {

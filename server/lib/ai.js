@@ -1,8 +1,6 @@
 // 1.4.0: THE FIRM'S AI REQUESTS, SENT FROM THE FIRM'S OWN SERVER.
 //
-// [stated] Arian, on taking client data off Pental's servers: "if pental were
-// breached, their data shouldnt be readable. pental employees shouldnt be able
-// to read their data", with no extra steps for firms.
+// A firm's data stays off Pental's servers, with no extra steps for the firm.
 //
 // The portal asked Pental's relay for every request to a hosted model, and the
 // prompt (finding and report text) and the firm's key passed through it. Now

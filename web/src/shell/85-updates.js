@@ -1,13 +1,11 @@
 // A NEWER PENTAL REPORT, SAID TO ITS ADMINISTRATORS, AND INSTALLED FOR THEM.
 //
-// [stated] Arian: "also there should be a way to let them know an update is
-// available, automatically update, or if it has to be manual make it as
-// seamless as possible".
+// An update is said when there is one, installed by itself where it can be,
+// and made as easy as it can be where somebody has to start it.
 //
 // The server asks GitHub for the latest release (server/lib/updates.js). An
 // administrator sees a newer one in a banner at the top of every page, the
-// portal's own banner for an update ([stated] Arian: "i wanted the banner one
-// the portal already has similar to that"), and in Settings, Updates, with
+// portal's own banner for an update, and in Settings, Updates, with
 // what it changes. Where the computer it runs on has
 // the updater the installer sets up, Update Now installs it there and then,
 // and new releases install by themselves overnight unless that is turned off;
@@ -77,7 +75,7 @@ function _rpUpdWelcome() {
 // portal's reason for that banner never arises here, and the slot is the
 // release's: what it is, the one thing to do about it, what it changes, and
 // Later, which keeps it away until the next page load. ONLY WHEN SOMEBODY HAS
-// SOMETHING TO DO ([stated] Arian: "wait if its automatic there is no need"):
+// SOMETHING TO DO:
 // with the updater on the computer and automatic updates on, a release installs
 // itself overnight and nothing is said until it has (a toast, once). The
 // banner is for no updater, automatic updates turned off, an update that did

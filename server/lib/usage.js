@@ -1,8 +1,6 @@
 // SAYING THAT A COPY OF PENTAL REPORT IS RUNNING, ONCE A DAY.
 //
-// [stated] Arian: "is there a way to see how many people are using the
-// reporting tool besides github like how many did the one click install";
-// asked what to count, "Installs and active copies".
+// What is counted: installs, and copies still in use.
 //
 // Pental counts how many copies of Pental Report run, on what, and at which
 // version, so it knows the tool is used and which releases and systems still
@@ -16,9 +14,8 @@
 // auto and updater (2067) say how it is kept up to date: whether new releases
 // install by themselves (Settings, Updates), and how long ago the updater on
 // this computer last asked whether to update ("minutes", "hours", "days", or
-// "never": Windows has none, nor a Linux install made without sudo). [stated]
-// Arian, on copies not updating by themselves: "yes" to the check-in saying
-// so, for pental.io to show why a copy is behind.
+// "never": Windows has none, nor a Linux install made without sudo): why a
+// copy that does not update by itself is behind.
 //
 // The ID is random, made when the copy was installed (INSTALL_ID in .env, from
 // the installer) or else the first time this server ran (pental.meta). The

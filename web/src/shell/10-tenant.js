@@ -54,11 +54,9 @@ function _gateShow() {
 // ── First run ───────────────────────────────────────────────────────────
 // The setup token, the firm's name and the first administrator's account.
 // The firm's logo, colours and theme are set afterwards in Settings,
-// Branding ([stated] Arian: "just remove the branding options in the initial
-// setup they can just do it in the portal").
+// Branding, so the first setup does not ask for them.
 //
-// 1975, after the first sync: [stated] Arian, "the reporter keeps redirecting
-// to this page upon opening the setup". The engine's start-up waits at
+// 1975: and nothing draws over it. The engine's start-up waits at
 // resolveTenant while this page is up, but its branding timer still calls
 // render() five seconds in, and render() drew the sign-in page over the form.
 // Nothing draws over this page now.

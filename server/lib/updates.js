@@ -1,8 +1,7 @@
 // KNOWING THERE IS A NEWER PENTAL REPORT, AND UPDATING TO IT.
 //
-// [stated] Arian: "also there should be a way to let them know an update is
-// available, automatically update, or if it has to be manual make it as
-// seamless as possible".
+// An update is said when there is one, installed by itself where it can be,
+// and made as easy as it can be where somebody has to start it.
 //
 // This server asks GitHub for the latest release of pental-io/report a minute
 // after it starts and twice a day after that. The request carries nothing but
@@ -49,9 +48,9 @@ const AGENT_LIVE_MS = 5 * 60 * 1000;
 const RUN_STALE_MS = 60 * 60 * 1000;
 // Overnight, on the clock of the computer the updater runs on.
 const NIGHT_FROM = 1, NIGHT_TO = 6;
-// 2067: [stated] Arian, offered "a copy that missed the 1am to 6am window would
-// update the next time it's on, once a release has been out a day" (knowing it
-// restarts while someone might be using it): "yes". Missed: the updater did not
+// 2067: a copy that missed the 1am to 6am window updates the next time it is
+// on, once a release has been out a day (it restarts while someone may be
+// using it). Missed: the updater did not
 // ask here at any time in the last night, so the computer was off or asleep
 // through it. A copy whose updater did ask then either installed the release
 // or did not yet know of it (this server asks GitHub twice a day), and the

@@ -71,12 +71,11 @@ function _reporterMove() {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-labelledby', 'rpMoveTitle');
-  // 1975: [stated] Arian, "make more seamless to transition everything to
-  // main pental if they want to". The file first, so it is in hand; then the
+  // 1975: moving everything to Pental, step by step. The file first, so it is in hand; then the
   // trial itself, not the pricing page; then the one place it goes, which
   // the new portal's setup asks for as one of its steps.
   var steps = '<ol class="rp-move-steps">'
-    // 1977: [stated] Arian: "clear that you need to upload the zip". The
+    // 1977: the .zip is what is uploaded, so the
     // file is named for what it is, and where it goes is the step after next.
     + '<li><strong>Download everything from here.</strong> One .zip file, named pental-backup and the date, with your team, '
     + 'clients, assessments, findings, Library, custom fields, sections, prompts, reports, Word templates and uploaded files. Keep it as it is: '
@@ -92,10 +91,7 @@ function _reporterMove() {
     + 'Moving from Pental Report, and it is on Settings, Data later too. Your work arrives as it is here, and you choose what comes across '
     + 'and, person by person, whether each of your team is invited by email, added without one, or left out.</li>'
     + '</ol>';
-  // 1975, after the first sync: [stated] Arian, of "clients read their
-  // reports": "read their reports should say read their findings, sell the
-  // additional features better, allowing pentest as a service, live
-  // reporting, etc." What Pental adds, each with what it does for the firm,
+  // 1975: What Pental adds, each with what it does for the firm,
   // as /report and the README say it.
   var adds = '<ul class="rp-move-adds">'
     + '<li><strong>Pentest as a service.</strong> Clients sign in to a portal on your own domain to read their findings, '

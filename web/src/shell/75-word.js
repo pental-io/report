@@ -79,17 +79,14 @@ async function _syncImportComments(assessmentId, comments) {
 }
 
 // ── The Word round trip, in line with the report's button ─────────────────
-// 1975, later that morning: [stated] Arian, "remove the pdf upload feature
-// for the reporter and for the docx reader make it inline modern and
-// beautiful. there is no need because a client does not log in or read it
-// from there". The portal's report card has a final PDF to upload (it goes
+// 1975: no PDF to upload here, and the Word file read in place: no client
+// signs in to this tool. The portal's report card has a final PDF to upload (it goes
 // on the client's Report button) and, beside it, a panel with its own drop
 // box for the edited Word file. Here nobody but the team downloads the
 // report, so the PDF slot is gone (the manifest's renderAssessmentDetail
 // patches), and the round trip is on the report's own row: "Edited in
-// Word?" and the placeholder that asks for the file ([stated] "i liked the
-// upload placeholder thing for when its requiring an upload just wanted it
-// inline"), the Word file to download beside it when the PDF is made
+// Word?" and the placeholder that asks for the file, in place, the Word file
+// to download beside it when the PDF is made
 // automatically; the file can be dropped on it. The edited file the report
 // now hands back, when there is one, is a line under the row.
 var _RP_WORD_TIP = 'Edit the report in Word and bring it back: you review what changed before anything is written. '

@@ -82,8 +82,7 @@ async function loadProfile() {
 
 // Said where a person looks for one: over plain HTTP the authenticator app
 // is the only second factor, and a passkey or security key comes once Pental
-// Report is served over HTTPS ([stated] Arian: "why is there no passkey
-// options? i can only see authenticator").
+// Report is served over HTTPS.
 var _RP_KEYS_NOTE = 'Passkeys and security keys work once Pental Report is served over HTTPS, shared over Tailscale or on your own domain. Add one from your profile then.';
 // The authenticator's setup screen gets it from _reporterTidy (shell/70),
 // which sees every page drawn; the profile from its own wrap here.
@@ -153,9 +152,8 @@ function _reporterShowLink(email, link, expires) {
 // Microsoft sign-in, each through Pental's servers. Pental Report sends no
 // email and has no single sign-on, so its page is the email address and the
 // password, then the authenticator, whatever the settings say (a backup from
-// Pental carries the portal's) and before they have loaded ([stated] Arian:
-// "remove the oauth google and microsoft or anything else that doesnt work
-// with report"). Nor the portal's notice on a fresh portal that a link to set
+// Pental carries the portal's) and before they have loaded: neither works
+// here. Nor the portal's notice on a fresh portal that a link to set
 // the password was emailed (0.1.43): the tool emails nothing, and its first
 // administrator chooses a password with the setup code before any sign-in.
 function renderLogin() {
@@ -187,13 +185,10 @@ function _rpSignInBrand(h) {
 // ── The firm's name where it has no logo ─────────────────────────────────
 // The sign-in page shows the firm's logo, or its name where it has none; the
 // pages around it (a forgotten password, choosing one from a link, the second
-// factor) showed the logo or nothing ([stated] Arian: "why is pw reset area
-// not using branding?"). Now they show what the sign-in page shows, in the
+// factor) showed the logo or nothing. Now they show what the sign-in page shows, in the
 // firm's colour, the brand loaded first when a link opens one of them.
 //
-// With no logo of the firm's own, Pental's stands there ([stated] Arian, 12
-// November 2026: "on pental report, if favicon not set, it should be pental
-// favicon (not on pental portal, just the report) and pental logo etc"): the
+// With no logo of the firm's own, Pental's stands there: the
 // mark and the product's name, as the sidebar and the first page have them,
 // with the firm's name under it. A firm's own logo takes its place, and its
 // own favicon the tab's (the page's own is Pental's, assets/favicon.svg).
@@ -247,9 +242,7 @@ function renderPasswordRequest() {
 // Pental Report has no subscription to hand over.
 function canHandOverTo() { return false; }
 
-// 1975, after the first sync: [stated] Arian, of the "First administrator"
-// badge on the Team page: "wtf is first administrator, do something more
-// modern and beautiful there is maybe no reason to even put this here". No
+// 1975: the Team page says nothing of who is the first administrator: no
 // badge (the manifest's renderUsers patches); the one place it matters, a
 // refusal to remove someone, names the person who set Pental Report up.
 function _rpOwnerName() {
