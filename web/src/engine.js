@@ -698,8 +698,9 @@ function _pathsSharedElsewhere(opts) {
   var o = opts || {};
   try {
 
-    if (typeof _workRowLight === 'function' && (S.data.findings || []).some(function (f) { return _workRowLight(f); })) return null;
-    (S.data.findings || []).forEach(function (f) {
+    var _fAll = typeof _fBoth === 'function' ? _fBoth() : (S.data.findings || []);
+    if (typeof _workRowLight === 'function' && _fAll.some(function (f) { return _workRowLight(f); })) return null;
+    _fAll.forEach(function (f) {
       if (!f || (o.skipFindingIds && o.skipFindingIds.indexOf(f.id) > -1)) return;
       if (o.skipAssessmentId && f.assessment_id === o.skipAssessmentId) return;
       if (o.skipClientId) {
@@ -2150,7 +2151,7 @@ async function _savePhaseEdit() {
 
     var moved = 0;
     if (newName !== wasName) {
-      var mine = (S.data.findings || []).filter(function (f) {
+      var mine = _fBoth().filter(function (f) {
         return f.assessment_id === a.id && String(f.phase || '').toLowerCase() === String(wasName).toLowerCase();
       });
       for (var i = 0; i < mine.length; i++) {
@@ -2342,7 +2343,7 @@ function _renderPhaseChecklistsPanel(assessment, phase, phaseIdx, isClient) {
   }
 
   var h = '<div class="card-body" style="border-top:1px solid var(--border)">';
-  h += '<div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--gray);font-weight:700;margin-bottom:0.5rem">Checklists &amp; Runbooks</div>';
+  h += '<div style="font-size:0.82rem;color:var(--gray);font-weight:700;margin-bottom:0.5rem">Checklists &amp; Runbooks</div>';
 
   templates.forEach(function(t) {
     var state = findState(t.id);
@@ -2728,7 +2729,22 @@ function _updatePhaseTotals(opts) {
 
   if (document.getElementById('aBillingSec') && typeof _aBillingRead === 'function') _aBillingRead();
 }
+function _phaseCardsRead() {
+  var tpls = isClient() ? [] : ((S.data || {}).checklists_runbooks || []);
+  return (window._proposalPhases || []).map(function (ph, i) {
+    var d = parseFloat(ph.test_days) || 0;
+    var lists = (Array.isArray(ph.checklist_runbook_ids) ? ph.checklist_runbook_ids : []).map(function (id) {
+      var t = tpls.find(function (x) { return x.id === id; });
+      return t && t.name;
+    }).filter(Boolean);
+    return '<div class="pp-ph"><div class="pp-ph-h"><strong>' + esc(ph.type || 'Phase ' + (i + 1)) + '</strong><span>' + d + (d === 1 ? ' day' : ' days') + '</span></div>'
+      + (ph.scope ? formatScopeAsList(ph.scope) : '')
+      + '<p class="pp-ph-s">' + (_phaseRetestOn(ph) ? 'Its findings can be retested.' : 'Not retested.')
+      + (lists.length ? ' Checklists and runbooks: ' + lists.map(esc).join(', ') + '.' : '') + '</p></div>';
+  }).join('');
+}
 function _renderPhaseCards(viewOnly) {
+  if (viewOnly) return _phaseCardsRead();
   var phases = window._proposalPhases || [];
   var s = S.data.settings || {};
   var crbEnabled = _methodologyOn();
@@ -3255,6 +3271,7 @@ sign:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2
 send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
 refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
 search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+archive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.5 8.5V21h-17V8.5"/><path d="M1.5 3h21v5.5h-21z"/><path d="M10 13h4"/></svg>',
 alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
 chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
 list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
@@ -5136,9 +5153,13 @@ function applyThemeColors(){
   el.style.setProperty('--notification-color',s.notification_color||'#f97316','important');
 
   try { el.style.setProperty('--notification-color-rgb', _hexRgb(s.notification_color||'#f97316').str, 'important'); } catch(_e) {}
-  el.style.setProperty('--toast-success',s.toast_success_color||'#22c55e','important');
+  el.style.setProperty('--toast-success',_toastGreen(s),'important');
   _accentInkSet();
   _sevRefreshTextVars();
+}
+function _toastGreen(s) {
+  var c = String((s && s.toast_success_color) || '').trim().toLowerCase();
+  return !c || c === '#22c55e' ? '#15803d' : c;
 }
 var _SEV_STYLE_DEFAULT = { case: 'upper', bold: true, colour: 'severity', fillText: 'auto' };
 var _docxSevNow = null;
@@ -5433,6 +5454,8 @@ function _sevBadgeStyle(t){
     + 'border:1px solid rgba(var('+v+'-rgb,'+rgb.str+'),0.4);'
     + 'color:var('+v+'-text,'+_tc+')';
 }
+function _cweSaid(v) { return String(v == null ? '' : v).trim().replace(/^cwe-?0?$/i, ''); }
+function _cweHtml(v) { return _cweSaid(v).split(/[,;\s]+(?=CWE-?\d)/i).filter(Boolean).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join(' '); }
 function badge(t,x){var d=_SLABEL_MAP[x]||x;
 
   if(_SEV_BADGE_KEYS.indexOf(t)!==-1&&String(x||'').toLowerCase()===t&&typeof _rtSevNameOf==='function'){var _rn=_rtSevNameOf(t);if(_rn)d=esc(_rn);}
@@ -5471,13 +5494,15 @@ window._conOnWork = _conOnWork;
 window._conTeamName = _conTeamName;
 var _ASSESS_PAGES = ['assessments', 'assessment-detail', 'finding-detail', 'retests'];
 var _CLIENT_PAGES = ['dashboard', 'scans', 'scan-detail', 'proposals', 'signatures', 'assessments', 'assessment-detail',
-  'finding-detail', 'findings', 'invoices', 'my-profile', 'posture', 'assets', 'monitoring', 'compliance', 'purple-client', 'phishing-client'];
+  'finding-detail', 'findings', 'invoices', 'my-profile', 'posture', 'assets', 'monitoring', 'compliance', 'purple-client', 'phishing-client',
+  'feedback'];
 function canAccessPage(page) {
   if (!S.profile) return page === 'dashboard';
 
   if (_PORTAL_PAGES.indexOf(page) < 0) return false;
 
   if (S.profile.role === 'client' && _CLIENT_PAGES.indexOf(page) < 0) return false;
+  if (page === 'my-profile' && S.profile.role === 'client') return !dashboardEnabled() && !_firstPage();
 
   if (page === 'notes') return _ownMay();
 
@@ -5510,13 +5535,13 @@ function canAccessPage(page) {
   if (page === 'dashboard' && !dashboardEnabled()) return false;
   if ((page === 'proposals' || page === 'signatures') && !proposalsEnabled()) return false;
 
-  if (_ASSESS_PAGES.indexOf(page) > -1 && !assessmentsEnabled()) return false;
+  if (_ASSESS_PAGES.indexOf(page) > -1 && !assessmentsEnabled() && !(page === 'finding-detail' && _scanFindPageMay())) return false;
   if (page === 'library' && !libraryEnabled()) return false;
 
   if (page === 'posture' && !_pstMay()) return false;
   if (page === 'assets' && !(assetsEnabled() && (!isClient() || _pstCfg().clients))) return false;
   if (page === 'invoices' && !invoicesEnabled()) return false;
-  if (page === 'feedback' && !feedbackEnabled()) return false;
+  if (page === 'feedback' && (!feedbackEnabled() || (isClient() && !_fbClientPage()))) return false;
   if (page === 'meet-calendar' && !meetCalendarEnabled()) return false;
   if ((page === 'calendar' || page === 'assign') && !testingCalendarEnabled()) return false;
 
@@ -5524,10 +5549,14 @@ function canAccessPage(page) {
   if ((page === 'qa' || page === 'qa-review') && !qaEnabled()) return false;
 
   if (page === 'all-findings' && !_findingsAreaOn()) return false;
-  if (page === 'findings' && S.profile.role === 'client'
-      && !(_clientAssessmentsOn(S.profile.client_id) || scanningEnabled())) return false;
+
+  if (page === 'findings' && (S.profile.role !== 'client'
+      || !(_clientAssessmentsOn(S.profile.client_id) || scanningEnabled()))) return false;
   if (page === 'meetings' && !meetingsEnabled()) return false;
   if (page === 'contacts' && !contactsEnabled()) return false;
+
+  if (!isClient() && ((page === 'proposals' && !canSeeProposals()) || (page === 'invoices' && !canManage() && !isSales())
+    || (page === 'contacts' && !canManage() && !isSales()) || (page === 'meetings' && !canManage() && !isSales() && !isContractor()))) return false;
   if ((page === 'scans' || page === 'scan-detail') && !scanningEnabled()) return false;
 
   if ((page === 'scans' || page === 'scan-detail') && S.profile.role === 'client'
@@ -5546,7 +5575,7 @@ function canAccessPage(page) {
   }
 
   if (S.profile.role === 'client' && _ASSESS_PAGES.indexOf(page) > -1) {
-    if (!_clientAssessmentsOn(S.profile && S.profile.client_id)) return false;
+    if (!_clientAssessmentsOn(S.profile && S.profile.client_id) && !(page === 'finding-detail' && _scanFindPageMay())) return false;
   }
 
   if (isContractor()) {
@@ -5569,17 +5598,20 @@ function _defaultPage() {
   if (_socPerson()) return socEnabled() ? 'soc' : 'my-profile';
   if (_grcPerson()) return grcEnabled() ? 'grc' : 'my-profile';
   if (dashboardEnabled()) return 'dashboard';
-  var order = ['assessments', 'proposals', 'invoices', 'clients', 'feedback', 'meetings', 'contacts', 'library', 'my-profile'];
-  for (var i = 0; i < order.length; i++) {
-
-    if (order[i] === 'assessments' && (isSales() || isMarketing())) continue;
-    if (canAccessPage(order[i])) return order[i];
-  }
-  return 'my-profile';
+  return _firstPage() || 'my-profile';
 }
+var _PAGE_FIRST = ['assessments', 'scans', 'proposals', 'invoices', 'scoping', 'meetings', 'meet-calendar', 'contacts', 'soc', 'grc', 'posture', 'assets', 'feedback', 'library', 'clients', 'users'];
+var _PAGE_FIRST_CLIENT = ['assessments', 'scans', 'proposals', 'invoices', 'findings', 'posture', 'assets', 'monitoring', 'compliance', 'purple-client', 'phishing-client', 'feedback'];
+function _firstPage() {
+  return (isClient() ? _PAGE_FIRST_CLIENT : _PAGE_FIRST).find(function (p) {
+
+    return !(p === 'assessments' && (isSales() || isMarketing())) && !(p === 'meet-calendar' && !canManage() && !isSales()) && !(p === 'scans' && isContractor()) && canAccessPage(p);
+  }) || null;
+}
+function _pageInstead(p) { return p === 'findings' && canAccessPage('all-findings') ? 'all-findings' : _defaultPage(); }
 function enforcePageAccess() {
   if (!canAccessPage(S.page)) {
-    S.page = _defaultPage();
+    S.page = _pageInstead(S.page);
   }
 }
 function proposalsEnabled(){return _modOn('proposals_enabled')}
@@ -7414,10 +7446,7 @@ function openFindingsExportModal(opts) {
 
   S.modal = { type: '_custom', html: h };
   render();
-  setTimeout(function() {
-    var mc = document.querySelector('.modal-overlay .modal-content');
-    if (mc) mc.style.maxWidth = '600px';
-  }, 50);
+  _drawnThen(function () { return document.querySelector('.modal-overlay .modal-content'); }, function (mc) { mc.style.maxWidth = '600px'; });
 }
 function _expColAll(check) {
   document.querySelectorAll('.exp-col').forEach(function(cb) { cb.checked = !!check; });
@@ -8485,7 +8514,9 @@ function _findingBulkBarHtml(isClient, opts) {
     if (!_scanBar && _canExportFindings()) {
       h += '<button class="btn btn-secondary btn-sm" id="findingBulkXlsx" onclick="_bulkExportFindingsXlsx()" style="white-space:nowrap" title="Download the ticked findings as an Excel file, with the columns and tabs last chosen in Export Findings">' + IC.dl + ' Export Excel</button>';
     }
-    if (!isClient && canDeleteFinding()) h += '<button class="btn btn-danger btn-sm" onclick="_bulkDeleteFindings()" style="white-space:nowrap">' + IC.trash + ' Delete</button>';
+    var _arB = !isClient && typeof _arPuts === 'function' && _arPuts('findings');
+    if (_arB) h += '<button class="btn btn-secondary btn-sm" onclick="_bulkArchiveFindings()" style="white-space:nowrap">' + IC.archive + ' Archive</button>';
+    if (!isClient && canDeleteFinding() && !(_arB && _arMode('findings') === 'first')) h += '<button class="btn btn-danger btn-sm" onclick="_bulkDeleteFindings()" style="white-space:nowrap">' + IC.trash + ' Delete</button>';
 
     if (trackersEnabled() && (S.data.issue_trackers || []).some(function (t) { return t.is_active !== false; })) {
       h += '<button class="btn btn-secondary btn-sm" onclick="_bulkRaiseFindingTickets()"'
@@ -8607,10 +8638,21 @@ function _dtAllot(t, availKnown) {
   };
 
   var elide = t._dtLinks || [];
-  if (deficit > 0) deficit -= take(deficit, function (i, x) { return elide[i] ? x : _DT_CAP; });
+
+  var btns = t._dtCtl || [];
+  if (deficit > 0) deficit -= take(deficit, function (i, x) { return elide[i] || btns[i] ? x : _DT_CAP; });
   if (deficit > 0) deficit -= squeezeMain(deficit, mainComfort);
-  if (deficit > 0) deficit -= take(deficit, function (i, x) { return elide[i] ? x : _DT_SHORT; });
+  if (deficit > 0) deficit -= take(deficit, function (i, x) { return elide[i] || btns[i] ? x : _DT_SHORT; });
   if (deficit > 0) deficit -= squeezeMain(deficit, mainFloor);
+  while (deficit > 0) {
+    var most = -1;
+    for (var bi = 0; bi < w.length; bi++) if (btns[bi] && bi !== mi && w[bi] > min[bi] && (most < 0 || w[bi] - min[bi] > w[most] - min[most])) most = bi;
+    if (most < 0) break;
+    deficit -= w[most] - min[most];
+    w[most] = min[most];
+  }
+
+  if (deficit < 0 && mi >= 0 && main < mainNat) { var back = Math.min(-deficit, mainNat - main); main += back; deficit += back; }
   if (deficit > 0) deficit -= take(deficit, function (i, x) { return elide[i] ? _DT_CAP : x; });
 
   if (deficit > 0 && mi >= 0) {
@@ -8743,6 +8785,7 @@ function _dtCards(t, out) {
   twins.forEach(function (x) {
     var box = _dtCardsBox(x);
     if (box && box.classList.contains('tbl-cards') !== any) box.classList.toggle('tbl-cards', any);
+    if (any && x.style.getPropertyValue('--dt-pad')) x.style.removeProperty('--dt-pad');
   });
 }
 var _DT_ROWS_AT = 640;
@@ -8759,6 +8802,7 @@ function _dtRowCards(t) {
     var on = any && (x.classList.contains('dt-cards') || (_dtShownSig(x) || '1').indexOf('0') < 0);
     if (on) _dtRowNames(x);
     if (x.classList.contains('dt-cards') !== on) x.classList.toggle('dt-cards', on);
+    if (on && x.style.getPropertyValue('--dt-pad')) x.style.removeProperty('--dt-pad');
   });
 }
 function _dtRowNames(t) {
@@ -9180,6 +9224,7 @@ function _dtSize(tables) {
 
       t._dtFixed = j.ths.map(function (th) { return !!th.style.width; });
       t._dtAlign = j.align.slice();
+      t._dtCtl = (j.ctl || []).slice();
       t._dtTight = !!j.tight;
       if (!j.ths[mi].classList.contains('c-main')) j.ths[mi].classList.add('c-main');
       _dtAllot(t, j.avail);
@@ -9252,7 +9297,7 @@ function _fitStats(rows) {
   var cols = rows.map(function (g, gi) {
     shape[gi] = null;
     if (!g.getClientRects().length) return 0;
-    var most = 0, col = Infinity, n = 0;
+    var most = 0, cut = false, n = 0;
     var sh = shape[gi] = { n: 0, line1: 0, top: null, kids: [] };
     Array.prototype.forEach.call(g.children, function (s) {
       if (!s.getClientRects().length) return;
@@ -9267,9 +9312,9 @@ function _fitStats(rows) {
       var w = v.getBoundingClientRect().width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
         + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
       if (w > most) most = w;
-      col = Math.min(col, s.getBoundingClientRect().width);
+      if (w > s.getBoundingClientRect().width + 0.5) cut = true;
     });
-    if (!(most > col + 0.5)) return 0;
+    if (!cut) return 0;
     var gcs = getComputedStyle(g);
     var gap = parseFloat(gcs.columnGap) || 0;
     var room = g.clientWidth - parseFloat(gcs.paddingLeft) - parseFloat(gcs.paddingRight);
@@ -9843,7 +9888,7 @@ function _renderFindingRow(f, a, isClient, opts) {
     r += '<td class="mono">' + (Number(f.cvss) > 0 ? Number(f.cvss).toFixed(1) : f.severity === 'info' ? '0.0' : '\u2014') + '</td>';
   }
 
-  if (_colOn('cwe')) r += '<td class="mono" style="font-size:0.8rem;color:var(--gray)">' + esc(f.cwe || '-') + '</td>';
+  if (_colOn('cwe')) r += '<td class="mono cwe-td" style="font-size:0.8rem;color:var(--gray)">' + (_cweHtml(f.cwe) || '-') + '</td>';
   if (_colOn('status')) r += '<td>' + badge(f.status, f.status) + retestBadge + '</td>';
 
   if (!isClient && !(opts && opts.affected)) {
@@ -9859,7 +9904,10 @@ function _renderFindingRow(f, a, isClient, opts) {
   if (canEdit()) {
     var _canDelF = canDeleteFinding();
     r += '<button class="btn btn-ghost btn-sm" onclick="openM(\'finding\',\'' + f.id + '\',\'' + a.id + '\')" title="Edit">' + IC.edit + '</button>';
-    if (_canDelF) r += '<button class="btn btn-ghost btn-sm btn-danger" onclick="deleteFinding(\'' + f.id + '\',\'' + a.id + '\')" title="Delete">' + IC.trash + '</button>';
+
+    var _arF = typeof _arPuts === 'function' && _arPuts('findings') && _arMay('findings', f);
+    if (_arF) r += '<button class="btn btn-ghost btn-sm" onclick="_arMove(\'findings\',[\'' + f.id + '\'],true)" title="Archive" aria-label="Archive" style="color:var(--gray)">' + IC.archive + '</button>';
+    if (_canDelF && !(_arF && _arMode('findings') === 'first')) r += '<button class="btn btn-ghost btn-sm btn-danger" onclick="deleteFinding(\'' + f.id + '\',\'' + a.id + '\')" title="Delete">' + IC.trash + '</button>';
 
     if (opts && opts.affected && typeof _isScanFinding === 'function' && _isScanFinding(f) && _libUseOn()) {
       r += '<button class="btn btn-ghost btn-sm" onclick="_ssLinkToKb(\'' + f.id + '\')"'
@@ -10050,6 +10098,7 @@ function _forPeople(msg) {
   if (msg && (_peopleSaid || []).indexOf(msg) < 0) { _peopleSaid.push(msg); if (_peopleSaid.length > 40) _peopleSaid.shift(); }
   return msg;
 }
+function _whySaid(why) { var w = String(why == null ? '' : why).trim(); return w && _friendlyErrorText(w) === w ? ' (' + w + ')' : ''; }
 function _saidForPeople(m) {
   var list = _peopleSaid || [];
   for (var i = 0; i < list.length; i++) {
@@ -10213,9 +10262,11 @@ function showConfirm(message, title, onConfirm, onCancel, opts) {
   var o = opts || {};
 
   confirmAltCallback = o.onAlt || null;
-  var variant = o.variant || 'info';
-  var confirmText = o.confirmText || 'Confirm';
-  var cancelText = o.cancelText || 'Cancel';
+
+  var _q = String(title || ''), _goes = /^(Delete|Remove)\b/.exec(_q);
+  var variant = o.variant || (o.danger || _goes ? 'danger' : 'info');
+  var confirmText = o.confirmText || (_goes ? _goes[1] : _q && _q.length <= 24 && !/\?$/.test(_q) ? _q : 'Confirm');
+  var cancelText = o.cancelText || (/^Cancel\b/.test(_q) ? 'Keep It' : 'Cancel');
   var iconByVariant = {
     info: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
     warn: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
@@ -11700,6 +11751,9 @@ function _rtHandleChange(payload) {
   }
 
   if (!dataKey || !S.data[dataKey]) return;
+
+  if (table === 'findings' && typeof _fJoin === 'function') { var _fr = payload.new && payload.new.id != null ? payload.new : payload.old; if (_fr) _fJoin(function (x) { return x.id === _fr.id; }); }
+  var _fSort = function () { if ((table === 'findings' || table === 'qa_comments') && typeof _fApart === 'function') _fApart(); };
   var arr = S.data[dataKey];
 
   if (payload.eventType === 'INSERT' && payload.new) {
@@ -11714,7 +11768,7 @@ function _rtHandleChange(payload) {
     }
     var idx = arr.findIndex(function(x) { return x.id === payload.new.id; });
 
-    if (idx >= 0 && _rtOlderThanMine(table, arr[idx], payload.new)) { _rtRender(); return; }
+    if (idx >= 0 && _rtOlderThanMine(table, arr[idx], payload.new)) { _fSort(); _rtRender(); return; }
 
     var _lcOld = (table === 'assessments' && idx >= 0 && arr[idx])
       ? { qa: arr[idx].qa_status, del: _isDelivered(arr[idx]), rq: arr[idx].retest_qa_status || null } : null;
@@ -11745,6 +11799,7 @@ function _rtHandleChange(payload) {
 
     try { _coTheirsArrived(table, payload.old.id, payload.old, 'DELETE'); } catch (e) {}
   }
+  _fSort();
 
   if (table === 'scan_runs' && payload.new && typeof _scanLiveHeard === 'function') { try { _scanLiveHeard(payload.new); } catch (e) {} }
 
@@ -11778,6 +11833,7 @@ function _rtPutBack(p) {
   var person = table === 'profiles';
   var keys = person ? ['users', 'clientUsers'] : [_rtTableMap[table]];
   var did = false;
+  if (table === 'findings' && typeof _fJoin === 'function') _fJoin(function (x) { return x.id === row.id; });
   keys.forEach(function (key) {
     var arr = key ? S.data[key] : null;
     if (!Array.isArray(arr)) return;
@@ -11790,6 +11846,7 @@ function _rtPutBack(p) {
       if (idx >= 0) { S.data[key] = arr.filter(function (x) { return !x || x.id !== row.id; }); did = true; }
     }
   });
+  if ((table === 'findings' || table === 'qa_comments') && typeof _fApart === 'function') _fApart();
   return did;
 }
 function _rtAfterLoad() {
@@ -19677,10 +19734,7 @@ function _rbOpenLeftovers() {
   S.rb.residueOpen = true;
   S.rb.showLeft = true;
   render();
-  setTimeout(function () {
-    var el = document.querySelector('.rb-res');
-    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, 40);
+  _drawnThen(function () { return document.querySelector('.rb-res'); }, function (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
 }
 window._rbOpenLeftovers = _rbOpenLeftovers;
 function _rbAiReadReply(raw, want) {
@@ -21884,13 +21938,13 @@ function _loadKeepOwn2() {
   var of = function (list, f) { return (Array.isArray(list) ? list : []).filter(f); };
   return {
     timeline: function (h) { var out = []; (h.data.assessments || []).forEach(function (a) { (a && a._timeline || []).forEach(function (t) { out.push(t); }); }); return out; },
-    findings: function (h) { return of(h.data.findings, function (f) { return f && f.assessment_id && !lt(f); }); },
-    findings_light: function (h) { return of(h.data.findings, lt); },
-    scan_findings: function (h) { return of(h.data.findings, function (f) { return f && f.scan_run_id && !f.assessment_id; }); },
+    findings: function (h) { return of(_fBoth(h.data), function (f) { return f && f.assessment_id && !lt(f); }); },
+    findings_light: function (h) { return of(_fBoth(h.data), lt); },
+    scan_findings: function (h) { return of(_fBoth(h.data), function (f) { return f && f.scan_run_id && !f.assessment_id; }); },
     comments: function (h) { return of(h.data.assessment_comments, function (c) { return !lt(c); }); },
     comments_light: function (h) { return of(h.data.assessment_comments, lt); },
-    qa_comments: function (h) { return of(h.data.qa_comments, function (c) { return !lt(c); }); },
-    qa_comments_light: function (h) { return of(h.data.qa_comments, lt); },
+    qa_comments: function (h) { return of(_qcBoth(h.data), function (c) { return !lt(c); }); },
+    qa_comments_light: function (h) { return of(_qcBoth(h.data), lt); },
     assessment_qa: function (h) { return Array.isArray(h.data.assessment_qa) && h.data.assessment_qa.length ? h.data.assessment_qa : null; },
     team_people: function () { return null; },
   };
@@ -22800,7 +22854,7 @@ function _workAidsOf(list) {
   (list || []).forEach(function (x) {
     var f = x;
     if (!(x && typeof x === 'object')) {
-      if (!byId) { byId = new Map(); (S.data.findings || []).forEach(function (y) { if (y) byId.set(y.id, y); }); }
+      if (!byId) { byId = new Map(); _fBoth().forEach(function (y) { if (y) byId.set(y.id, y); }); }
       f = byId.get(x);
     }
     if (f && f.assessment_id && aids.indexOf(f.assessment_id) < 0) aids.push(f.assessment_id);
@@ -22880,6 +22934,7 @@ function _workPut(ids, got) {
     var out = list.filter(function (r) { return !(r && set[r.assessment_id] && !seen[r.id] && _WORK.rows.has(r)); });
     return sortBy ? _rowsInOrder(out, sortBy, asc) : out;
   };
+  _fJoin(function (f) { return !!set[f.assessment_id]; });
   S.data.findings = fill(S.data.findings || [], got[0]);
   var tl = new Map();
   got[1].forEach(function (t) { var g = tl.get(t.assessment_id); if (!g) { g = []; tl.set(t.assessment_id, g); } g.push(t); });
@@ -22893,6 +22948,7 @@ function _workPut(ids, got) {
   });
   S.data.assessment_comments = fill(S.data.assessment_comments || [], got[2], 'created_at', true);
   if (got[3]) S.data.qa_comments = fill(S.data.qa_comments || [], got[3], 'created_at', true);
+  _fApart();
   ids.forEach(function (id) { _WORK.full[id] = true; });
 
   setTimeout(function () { try { _tlMarkInternal(); } catch (e) {} }, 0);
@@ -22959,7 +23015,7 @@ function _workWriteRefused(table, method, url, body) {
   var rows;
   try { var b = JSON.parse(body); rows = Array.isArray(b) ? b : [b]; } catch (e) { return false; }
   if (!rows.some(function (r) { return r && typeof r === 'object' && words.some(function (c) { return c in r; }); })) return false;
-  var list = (table === 'findings' ? S.data.findings : table === 'assessment_comments' ? S.data.assessment_comments : S.data.qa_comments) || [];
+  var list = (table === 'findings' ? _fBoth() : table === 'assessment_comments' ? S.data.assessment_comments : _qcBoth()) || [];
   var light = {};
   list.forEach(function (r) { if (_workRowLight(r)) light[r.id] = 1; });
   var ids = [], q = String(url).split('?')[1] || '', m;
@@ -23016,9 +23072,9 @@ async function _loadAllDataInner() {
   + ',self_scan_default_cooldown_hours,self_scan_window_start,self_scan_window_end'
   + ',self_scan_notify,self_scan_report';
 
-  var _settingsCols_staff = _settingsCols_base + ',scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,ai_pentest_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons';
+  var _settingsCols_staff = _settingsCols_base + ',archive_mode,archive_areas,scoper_enabled,tester_vpn_enabled,ai_soc_enabled,ai_grc_enabled,ai_purple_enabled,ai_phishing_enabled,ai_pentest_enabled,notify_proposal_signed,session_mfa_max_minutes,notes_prompt,caveats_prompt,contractor_rate,public_ip,exec_summary_prompt,finding_desc_prompt,finding_rem_prompt,retest_summary_prompt,email_templates,meeting_auto_invite,contact_integration,meeting_integration,ai_provider,ai_custom_model,ai_custom_url,ai_custom_format,ai_custom_max_tokens,ai_ollama_num_ctx,ai_requests_per_minute,ai_parallel_requests,ai_models,ai_helper,smtp_host,smtp_port,smtp_user,smtp_oauth_provider,smtp_oauth_user,smtp_from_name,smtp_from_email,auto_start_enabled,auto_start_time,auto_complete_enabled,auto_complete_time,automation_timezone,automation_workdays_only,auto_credentials_enabled,auto_credentials_time,auto_credentials_days,mail_outbox_enabled,mail_outbox_started_at,invoice_automation,invoice_auto_send_days,invoice_send_via,standard_field_prompts,teams_tenant_id,teams_client_id,teams_user_email,zoom_account_id,zoom_client_id,slack_channel_id,proposal_multi_year_enabled,proposal_subscription_enabled,proposal_custom_titles,plan_max_users,plan_max_clients,scan_min_severity,scan_ai_write,scan_ai_group,scan_client_visible_default,scan_exec_summary_prompt,scan_finding_prompt,scan_default_provider,scan_billing_mode,scan_billing_amount,scan_phase_default,scan_import_maps,cvss_version,date_format,self_scan_enabled,self_scan_default_provider_id,self_scan_type_providers,self_scan_lands,self_scan_billing,self_scan_price_pence,self_scan_stripe_price_id,self_scan_active_providers,self_scan_who,self_scan_target_policy,self_scan_require_auth,self_scan_auth_when,self_scan_auth_text,self_scan_frequencies,self_scan_price_daily_pence,self_scan_price_weekly_pence,self_scan_price_monthly_pence,self_scan_price_annual_pence,self_scan_stripe_sub_price_daily,self_scan_stripe_sub_price_weekly,self_scan_stripe_sub_price_monthly,self_scan_stripe_sub_price_annual,self_scan_self_hosted_only,self_scan_internal_enabled,self_scan_appliances,self_scan_max_targets,self_scan_default_cap,self_scan_default_cooldown_hours,self_scan_default_hour,self_scan_window_start,self_scan_window_end,self_scan_notify,self_scan_report,account_owner_id,scan_fields,vuln_report_fields,final_pdf_names,scan_summary_auto,finding_default_draft,google_place_id,qa_checklist,qa_checklist_on,qa_ai_enabled,qa_ai_prompt,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons';
 
-  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons' : _settingsCols_staff);
+  var _settingsCols = isClient ? _settingsCols_base + ',public_ip' : (isCon ? _settingsCols_base + ',archive_mode,archive_areas,ai_parallel_requests,ai_models,ai_helper,qa_checklist,qa_checklist_on,qa_submit_word,qa_submit_ticks,team_rules,panel_buttons,panel_icons' : _settingsCols_staff);
 
   p1.settings = _syncApi('1:settings', 'settings', _settingsCols);
 
@@ -23546,6 +23602,7 @@ async function _loadAllDataInner() {
       ? _rowsInOrder(_d(r2.comments).concat(_workMark(r2.comments_light)), 'created_at', true) : _d(r2.comments);
     if (!isClient) S.data.qa_comments = _lightIds.length
       ? _rowsInOrder(_d(r2.qa_comments).concat(_workMark(r2.qa_comments_light)), 'created_at', true) : _d(r2.qa_comments);
+    _fApart(true);
     _WK.old = _oldNow;
 
     if (!isClient) {
@@ -23582,6 +23639,7 @@ async function _loadAllDataInner() {
     S.data.files = [];
     S.data.assessment_comments = [];
     S.data.qa_comments = [];
+    _fApart(true);
     _WORK.old = {};
 
     S.data.assessment_qa = [];
@@ -24703,7 +24761,7 @@ function openChangePassword() {
   S.modal = { type: '_custom', html: h };
   document.body.style.overflow = 'hidden';
   render();
-  setTimeout(function() { var f = document.getElementById('cpCurrent'); if (f) f.focus(); }, 60);
+  _drawnThen('cpCurrent', function (f) { f.focus(); });
 }
 function _cpToggleReveal(btn) {
   var el = document.getElementById('cpNew');
@@ -25209,6 +25267,8 @@ async function init() {
     try { window.history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) {}
   }
 
+  window._pendingFeedback = _payParams.get('feedback');
+  if (window._pendingFeedback) window.history.replaceState({}, '', window.location.pathname + window.location.hash);
   window._pendingOpenPay = _payParams.get('pay');
   if (window._pendingOpenPay) {
     window.history.replaceState({}, '', window.location.pathname + window.location.hash);
@@ -25537,6 +25597,7 @@ async function init() {
     if (window._pendingPayment === 'success') { window._pendingPayment = null; await _payReturned(); }
     else if (window._pendingPayment === 'cancelled') { window._pendingPayment = null; toast('Payment cancelled', 'info'); }
 
+    _fbFromLink();
     if (window._pendingOpenPay && S.profile && S.data && Array.isArray(S.data.invoices)) {
       var _openId = window._pendingOpenPay;
       window._pendingOpenPay = null;
@@ -25642,6 +25703,7 @@ function _setupAuthListener() {
       render();
       if (window._pendingPayment === 'success') { window._pendingPayment = null; await _payReturned(); }
       else if (window._pendingPayment === 'cancelled') { window._pendingPayment = null; toast('Payment cancelled', 'info'); }
+      _fbFromLink();
       if (window._pendingOpenPay && S.profile && S.data && Array.isArray(S.data.invoices)) {
         var _openId2 = window._pendingOpenPay;
         window._pendingOpenPay = null;
@@ -25697,6 +25759,7 @@ function saveNavState() {
     if (S.qa_review_id) state.qaReviewId = S.qa_review_id;
     if (S.qa_review_id && S.qaRetest) state.qaRetest = 1;
     if (S.qaTab) state.qaTab = S.qaTab;
+    var secNow = _setSecNow(); if (secNow) state.setSec = secNow;
     if (S.calWeekOffset) state.calWeekOffset = S.calWeekOffset;
     if (S.calFilter && S.calFilter !== 'me') state.calFilter = S.calFilter;
     if (S.calFilterUsers && S.calFilterUsers.length) state.calFilterUsers = S.calFilterUsers;
@@ -25716,6 +25779,7 @@ function restoreNavState() {
     if (state.qaReviewId) S.qa_review_id = state.qaReviewId;
     if (state.qaReviewId) S.qaRetest = !!state.qaRetest;
     if (state.qaTab) S.qaTab = state.qaTab;
+    if (state.setSec) _setWant(state.setSec);
     if (state.calWeekOffset) S.calWeekOffset = state.calWeekOffset;
     if (state.calFilter) S.calFilter = state.calFilter;
     if (state.calFilterUsers) S.calFilterUsers = state.calFilterUsers;
@@ -25746,7 +25810,7 @@ function applyPendingRestore() {
     S.currentClient = (S.data.clients || []).find(function(x) { return x.id === state.clientId; }) || null;
   }
   if (state.findingId && S.data.findings) {
-    S.currentFinding = S.data.findings.find(function(x) { return x.id === state.findingId; }) || null;
+    S.currentFinding = _fFind(state.findingId);
   }
 
   try {
@@ -28337,9 +28401,7 @@ async function enrollWebAuthnGated() {
   S.modal = { type: '_custom', html: html };
   document.body.style.overflow = 'hidden';
   if (typeof render === 'function') render();
-  setTimeout(function() {
-    var inp = document.getElementById('addKeyCode'); if (inp) inp.focus();
-  }, 50);
+  _drawnThen('addKeyCode', function (inp) { inp.focus(); });
 }
 async function submitAddWebAuthnVerifyKey() {
   var errEl = document.getElementById('addKeyError');
@@ -28523,9 +28585,7 @@ function _openReplaceTotpVerifyModal() {
   S.modal = { type: '_custom', html: html };
   document.body.style.overflow = 'hidden';
   render();
-  setTimeout(function() {
-    var inp = document.getElementById('replaceTotpCode'); if (inp) inp.focus();
-  }, 50);
+  _drawnThen('replaceTotpCode', function (inp) { inp.focus(); });
 }
 async function submitReplaceTotpVerify() {
   var code = (document.getElementById('replaceTotpCode') || {}).value || '';
@@ -28588,10 +28648,10 @@ function _openTotpSetupModalInner(isReplace) {
     S.modal = { type: '_custom', html: html };
     document.body.style.overflow = 'hidden';
     render();
-    setTimeout(function() {
+    _drawnThen('profileMfaQrArea', function () {
       _renderQrCode(otpauthUri, 'profileMfaQrArea');
       var inp = document.getElementById('profileMfaCode'); if (inp) inp.focus();
-    }, 50);
+    });
   } catch (e) {
     toast('Could not generate authenticator: ' + e.message, 'error');
   }
@@ -28642,9 +28702,7 @@ async function confirmClearOwnTotp() {
   S.modal = { type: '_custom', html: html };
   document.body.style.overflow = 'hidden';
   render();
-  setTimeout(function() {
-    var inp = document.getElementById('clearTotpCode'); if (inp) inp.focus();
-  }, 50);
+  _drawnThen('clearTotpCode', function (inp) { inp.focus(); });
 }
 async function submitClearOwnTotp() {
   var code = (document.getElementById('clearTotpCode') || {}).value || '';
@@ -28738,9 +28796,7 @@ function _openAddMethodVerifyModal(targetMethod) {
   S.modal = { type: '_custom', html: html };
   document.body.style.overflow = 'hidden';
   render();
-  setTimeout(function() {
-    var inp = document.getElementById('addMethodTotpCode'); if (inp) inp.focus();
-  }, 50);
+  _drawnThen('addMethodTotpCode', function (inp) { inp.focus(); });
 }
 async function submitAddMethodVerifyTotp(targetMethod) {
   var code = (document.getElementById('addMethodTotpCode') || {}).value || '';
@@ -29418,6 +29474,10 @@ function renderLogin__portal() {
   h += '</div></div></div>';
   return h;
 }
+var _MOB_MORE = [['soc', 'SOC', 'radar'], ['grc', 'GRC', 'check'], ['monitoring', 'Monitoring', 'radar'], ['compliance', 'Compliance', 'check'], ['scans', 'Scans', 'radar'],
+  ['proposals', 'Proposals', 'proposal'], ['invoices', 'Invoices', 'doc'], ['clients', 'Clients', 'client'], ['meetings', 'Meetings', 'cal'], ['meet-calendar', 'Calendar', 'cal'],
+  ['contacts', 'Contacts', 'mail'], ['posture', 'Risks', 'shield'], ['assets', 'Assets', 'globe'], ['scoping', 'Scoping', 'proposal'], ['tester-vpn', 'VPN', 'shield'],
+  ['feedback', 'Feedback', 'star'], ['library', 'Library', 'library'], ['my-profile', 'Profile', 'user']];
 function renderMobBottomNav() {
   var isC = S.profile.role === 'client';
   var _mobNav = '<nav class="mob-bottom-nav">';
@@ -29439,6 +29499,15 @@ function renderMobBottomNav() {
     if (canAccessPage('qa')) _mobNav += '<button class="mob-nav-item' + ((S.page === 'qa' || S.page === 'qa-review') ? ' active' : '') + '" onclick="nav(\'qa\')">' + IC.qa + '<span>QA</span></button>';
 
     if (canAccessPage('calendar')) _mobNav += '<button class="mob-nav-item' + (S.page === 'calendar' ? ' active' : '') + '" onclick="nav(\'calendar\')">' + IC.cal + '<span>Calendar</span></button>';
+  }
+
+  if (!_conOff) {
+    var _mobHas = (_mobNav.match(/<button/g) || []).length;
+    _MOB_MORE.forEach(function (m) {
+      if (_mobHas >= 4 || _mobNav.indexOf("nav(\\'" + m[0] + "\\')") >= 0 || _mobNav.indexOf("nav('" + m[0] + "')") >= 0 || !canAccessPage(m[0])) return;
+      _mobHas++;
+      _mobNav += '<button class="mob-nav-item' + (S.page === m[0] || (S.page || '').indexOf(m[0] + '-') === 0 ? ' active' : '') + '" onclick="nav(\'' + m[0] + '\')">' + IC[m[2]] + '<span>' + m[1] + '</span></button>';
+    });
   }
   _mobNav += '<button class="mob-nav-item" onclick="toggleMobileMenu()">' + IC.menu + '<span>More</span></button>';
   _mobNav += '</nav>';
@@ -29572,6 +29641,7 @@ function renderApp() {
 function getTitle() {
 
   if (S.page === 'scan-detail') return _ssRunName(S.currentScanRun).toUpperCase();
+  if (_clientIdle()) return 'WELCOME';
   return { dashboard: 'DASHBOARD', assessments: 'ASSESSMENTS', 'assessment-detail': 'ASSESSMENT', 'finding-detail': 'FINDING', clients: 'CLIENTS', 'client-detail': 'CLIENT', users: 'USERS', library: 'LIBRARY', settings: 'SETTINGS', qa: 'QA', signatures: 'SIGN PROPOSALS', assign: 'ASSIGN TESTERS', findings: 'FINDINGS', retests: 'RETESTS', invoices: 'INVOICES', feedback: 'FEEDBACK', proposals: 'PROPOSALS', calendar: 'CALENDAR', 'meet-calendar': 'SALES CALENDAR', meetings: 'MEETINGS', contacts: 'CONTACTS', scoping: 'SCOPING', 'my-profile': 'PROFILE', subscription: 'SUBSCRIPTION', contractors: 'EXTERNAL', scans: 'SCANS', 'scan-detail': 'SCAN', 'qa-review': 'QA REVIEW', 'report-builder': 'DOCUMENT BUILDER', 'all-findings': 'FINDINGS', posture: 'RISK REGISTER', assets: 'ASSETS', 'tester-vpn': 'TESTER VPN', soc: 'SOC', 'soc-alerts': 'SOC', 'soc-incidents': 'SOC', 'soc-incident': 'SOC', 'soc-responses': 'SOC', 'soc-monitoring': 'SOC', 'soc-rules': 'SOC', 'soc-reports': 'SOC', monitoring: 'SECURITY MONITORING', grc: 'GRC', 'grc-programmes': 'GRC', 'grc-programme': 'GRC', 'grc-frameworks': 'GRC', compliance: 'COMPLIANCE', purple: 'PURPLE TEAM', 'purple-exercise': 'PURPLE TEAM', 'purple-client': 'PURPLE TEAM', phishing: 'PHISHING', 'phishing-campaign': 'PHISHING', 'phishing-client': 'PHISHING', notes: 'NOTES' }[S.page] || 'DASHBOARD';
 }
 function _headBeta() {
@@ -29582,7 +29652,7 @@ function renderHeaderSearch() {
 
   if (S.profile.role === 'client') {
     if (S.page !== 'findings') return '';
-    return '<div class="header-search"><input type="text" class="search-input" placeholder="Search findings..." value="' + esc(S.searchQuery) + '" oninput="setSearch(this.value)">' + IC.search + '</div>';
+    return '<div class="header-search"><input type="text" class="search-input" placeholder="Search..." aria-label="Search findings" value="' + esc(S.searchQuery) + '" oninput="setSearch(this.value)">' + IC.search + '</div>';
   }
 
   var pages = ['assessments', 'clients', 'library', 'users', 'proposals', 'contacts', 'invoices', 'meetings', 'feedback', 'scans', 'qa', 'all-findings'];
@@ -29994,80 +30064,119 @@ function _wizModalSync(inner) {
   }
 }
 var _FEATURE_MODULES = [
-    { key: 'proposals_enabled',    label: 'Proposals',      desc: 'Draft and send signed proposals to clients.', def: false, beta: true },
-    { key: 'invoices_enabled',     label: 'Invoices',       desc: 'Generate invoices and collect payment by card or bank.', def: false, beta: true },
-    { key: 'feedback_enabled',     label: 'Feedback',       desc: 'Collect client feedback and NPS-style ratings.', def: true },
-    { key: 'meetings_enabled',     label: 'Meetings', desc: 'Sales module: meeting requests, and tracking meetings with clients and prospects, each confirmed one with its Teams link. Runs with or without the Sales Calendar.', def: false, beta: true },
-    { key: 'meet_calendar_enabled',label: 'Sales Calendar', desc: 'Shared calendar view of booked meetings with clients and prospects. Independent of Meetings; either can run on its own.', def: false, beta: true },
 
-    { key: 'testing_calendar_enabled', label: 'Testing Calendar', desc: 'Week view of scheduled testing: who is on what, and when. This is the delivery calendar, not the sales one.', def: true },
-    { key: 'contacts_enabled',     label: 'Contacts',       desc: 'Store client contact records and inbound enquiries.', def: false, beta: true },
+    { key: 'assessments_enabled', label: 'Assessments', desc: 'Engagements with their phases, findings, evidence and reports.',
+      more: 'Engagements, phases, findings and the reports that come out of them. Off hides the area and its navigation; nothing is deleted and existing documents stay downloadable. Only turn this off if you sell scanning alone.', def: true },
 
-    { key: 'contractors_enabled',  label: 'External testers', desc: 'Hand engagements to external testers, alone or in teams from other consultancies. Each sees only the work handed to them.', def: false },
-    { key: 'dashboard_enabled',    label: 'Dashboard',      desc: 'Landing page with an overview of active work.', def: true },
-    { key: 'qa_enabled',           label: 'QA',             desc: 'A second pair of eyes on a report before it goes out: comments, suggested changes, and sign-off. Turn it off if reports go straight from the tester to the client.', def: true },
+    { key: 'testing_calendar_enabled', label: 'Testing Calendar', desc: 'The week\u2019s testing: who is on what, and when.',
+      needs: ['assessments_enabled'], under: 'assessments_enabled', def: true },
+    { key: 'qa_enabled', label: 'QA', desc: 'A second pair of eyes on each report before it goes out: comments, suggested changes and sign-off.',
+      more: 'A second pair of eyes on a report before it goes out: comments, suggested changes, and sign-off. Turn it off if reports go straight from the tester to the client.',
+      needs: ['assessments_enabled'], under: 'assessments_enabled', def: true },
 
-    { key: 'enable_checklists_runbooks', label: 'Checklists & Runbooks', desc: 'Methodology checklists and step-by-step runbooks attached to assessment phases, with an opt-in library holding a checklist for each phase type (web, internal, external, cloud, mobile, wireless), each suggested on matching phases once added. Fully editable and deletable.', def: true },
+    { key: 'enable_checklists_runbooks', label: 'Checklists & Runbooks', desc: 'Methodology checklists and step-by-step runbooks on each phase, from Pental\u2019s library or your own.',
+      more: 'Methodology checklists and step-by-step runbooks attached to assessment phases, with an opt-in library holding a checklist for each phase type (web, internal, external, cloud, mobile, wireless), each suggested on matching phases once added. Fully editable and deletable.',
+      needs: ['assessments_enabled'], under: 'assessments_enabled', def: true },
 
-    { key: 'assessments_enabled',  label: 'Assessments', desc: 'Engagements, phases, findings and the reports that come out of them. Off hides the area and its navigation; nothing is deleted and existing documents stay downloadable. Only turn this off if you sell scanning alone.', def: true },
-    { key: 'library_enabled',      label: 'Library', desc: 'Your own library of reusable findings, with descriptions and remediation your team has already agreed. Off hides the area; the entries are kept.', def: true },
+    { key: 'contractors_enabled', label: 'External testers', desc: 'Hand engagements to external testers, alone or in teams. Each sees only the work handed to them.',
+      needs: ['assessments_enabled'], under: 'assessments_enabled', def: false },
+    { key: 'dashboard_enabled', label: 'Dashboard', desc: 'The page everybody lands on: what is active, waiting on them and overdue.', def: true },
+    { key: 'library_enabled', label: 'Library', desc: 'Your own findings to reuse, with wording your team has agreed.',
+      more: 'Your own library of reusable findings, with descriptions and remediation your team has already agreed. Off hides the area; the entries are kept.', def: true },
 
-    { key: 'posture_enabled',      label: 'Risk Register', desc: 'Each client\u2019s issues across every engagement, one row per issue: open and overdue against your remediation targets, time to remediate, the trend by quarter, and MITRE ATT&CK and OWASP Top 10 mapping. Clients see their own unless you turn that off.', def: false },
-    { key: 'assets_enabled',       label: 'Assets', desc: 'Each client\u2019s hosts, ranges, domains and cloud resources with their owners, imported from Nmap, masscan, subfinder, amass, httpx and the cloud inventories. Every finding is paired with its asset and owner.', def: false },
-    { key: 'scanning_enabled',     label: 'Scans', desc: 'Connect your own scanner (Burp, Nessus, Tenable and others), import results, and let clients run scans against assets you approve. Off hides the area and its navigation for everyone.', def: false, beta: true },
+    { key: 'posture_enabled', label: 'Risk Register', desc: 'Each client\u2019s issues across every engagement: what is open and overdue, and how long fixes take.',
+      more: 'Each client\u2019s issues across every engagement, one row per issue: open and overdue against your remediation targets, time to remediate, the trend by quarter, and MITRE ATT&CK and OWASP Top 10 mapping. Clients see their own unless you turn that off.',
+      any: ['assessments_enabled', 'scanning_enabled'], def: false },
+    { key: 'assets_enabled', label: 'Assets', desc: 'Each client\u2019s hosts, domains and cloud resources with their owners, imported from your discovery tools.',
+      more: 'Each client\u2019s hosts, ranges, domains and cloud resources with their owners, imported from Nmap, masscan, subfinder, amass, httpx and the cloud inventories. Every finding is paired with its asset and owner.', def: false },
 
-    { key: 'trackers_enabled',     label: 'Issue Trackers', desc: 'Send findings to a client\u2019s own Jira, ServiceNow or another tracker, by hand or as they are released, and read the tickets back. Off hides the tracker cards and buttons, and nothing is sent; the connections are kept.', def: false },
+    { key: 'trackers_enabled', label: 'Issue Trackers', desc: 'Send findings to a client\u2019s Jira, ServiceNow or another tracker, and read the tickets back.',
+      more: 'Send findings to a client\u2019s own Jira, ServiceNow or another tracker, by hand or as they are released, and read the tickets back. Off hides the tracker cards and buttons, and nothing is sent; the connections are kept.',
+      any: ['assessments_enabled', 'scanning_enabled'], def: false },
+    { key: 'feedback_enabled', label: 'Feedback', desc: 'Clients rate your work and leave a testimonial, or a review on Google and other sites.', def: true },
 
-    { key: 'scoper_enabled',       label: 'Scoper', desc: 'Turn a scoping call\u2019s notes or a questionnaire into the tests, their days and a price, with options, assumptions and the questions still open, then into a proposal. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120508' },
+    { key: 'scoper_enabled', label: 'Scoper', desc: 'Turn a scoping call\u2019s notes into the tests, their days and a price.',
+      more: 'Turn a scoping call\u2019s notes or a questionnaire into the tests, their days and a price, with options, assumptions and the questions still open, then into a proposal. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120508' },
+    { key: 'proposals_enabled', label: 'Proposals', desc: 'Write proposals, send them and have them signed.', def: false, beta: true },
+    { key: 'invoices_enabled', label: 'Invoices', desc: 'Raise invoices and take payment by card or bank transfer.', def: false, beta: true },
+    { key: 'contacts_enabled', label: 'Contacts', desc: 'Enquiries from your website\u2019s contact form, and people you add yourself.', def: false, beta: true },
+    { key: 'meetings_enabled', label: 'Meetings', desc: 'Meeting requests and booked meetings, each confirmed one with its Teams link.',
+      more: 'Sales module: meeting requests, and tracking meetings with clients and prospects, each confirmed one with its Teams link. Runs with or without the Sales Calendar.', def: false, beta: true },
+    { key: 'meet_calendar_enabled', label: 'Sales Calendar', desc: 'Booked meetings on one shared calendar, made and moved there.', def: false, beta: true },
+    { key: 'scanning_enabled', label: 'Scans', desc: 'Drive your own scanner, import its results, and let clients scan the assets you approve.',
+      more: 'Connect your own scanner (Burp, Nessus, Tenable and others), import results, and let clients run scans against assets you approve. Off hides the area and its navigation for everyone.', def: false, beta: true },
 
-    { key: 'internal_testing_enabled', label: 'Internal Testing', desc: 'Test a client\u2019s internal network remotely: a testing appliance for each engagement, built on a tester\u2019s PC, runs inside their network and connects out to your firm\u2019s own hub, through which the engagement\u2019s testers reach it. Set up in Settings, Internal Testing.', def: false, beta: true, needsCol: '2025120510' },
+    { key: 'internal_testing_enabled', label: 'Internal Testing', desc: 'Test a client\u2019s internal network from your office, through an appliance that connects out to your own hub.',
+      more: 'Test a client\u2019s internal network remotely: a testing appliance for each engagement, built on a tester\u2019s PC, runs inside their network and connects out to your firm\u2019s own hub, through which the engagement\u2019s testers reach it. Set up in Settings, Internal Testing.',
+      needs: ['assessments_enabled'], def: false, beta: true, needsCol: '2025120510' },
 
-    { key: 'ai_pentest_enabled',   label: 'AI Pentesting', desc: 'AI tests an engagement\u2019s internal network by itself through its testing appliance: it finds the live hosts, scans and enumerates them with the appliance\u2019s tools, reads what each step showed and drafts each finding for your testers to review. Anything intrusive (guessing a password, Kerberoasting, a command of its own) waits for one of the engagement\u2019s testers to approve it. It works inside the targets they list, inside the engagement\u2019s scope, its dates and your testing hours, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of asks a month you set. It is off on each engagement until one of its testers turns it on, and they can pause it at any point. Needs Internal Testing.', def: false, beta: true, needsCol: '2025121344', needsVer: 2025121344 },
+    { key: 'ai_pentest_enabled', label: 'AI Pentesting', desc: 'AI finds, scans and checks the hosts through the appliance, and drafts each finding for your testers.',
+      more: 'AI tests an engagement\u2019s internal network by itself through its testing appliance: it finds the live hosts, scans and enumerates them with the appliance\u2019s tools, reads what each step showed and drafts each finding for your testers to review. Anything intrusive (guessing a password, Kerberoasting, a command of its own) waits for one of the engagement\u2019s testers to approve it. It works inside the targets they list, inside the engagement\u2019s scope, its dates and your testing hours, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of asks a month you set. It is off on each engagement until one of its testers turns it on, and they can pause it at any point.',
+      needs: ['internal_testing_enabled'], under: 'internal_testing_enabled', def: false, beta: true, needsCol: '2025121344', needsVer: 2025121344 },
 
-    { key: 'tester_vpn_enabled',   label: 'Tester VPN', desc: 'A VPN for each of your testers through your firm\u2019s own hub, made and watched on a page of its own: all of their traffic goes out from the hub\u2019s address, so a client can allow one fixed IP for your testing. Each tester downloads theirs from My Profile. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120512' },
+    { key: 'tester_vpn_enabled', label: 'Tester VPN', desc: 'A VPN for each tester through your own hub, so a client allows one fixed IP for your testing.',
+      more: 'A VPN for each of your testers through your firm\u2019s own hub, made and watched on a page of its own: all of their traffic goes out from the hub\u2019s address, so a client can allow one fixed IP for your testing. Each tester downloads theirs from My Profile. For admins and Senior Penetration Testers.', def: false, beta: true, needsCol: '2025120512' },
 
-    { key: 'soc_enabled',          label: 'SOC', desc: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac), a sensor of its own on their network (their devices\u2019 syslog, and Suricata with Proofpoint\u2019s Emerging Threats Open rules and your own on a mirror port of their switch) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
+    { key: 'purple_enabled', label: 'Purple Team', desc: 'Run MITRE ATT&CK techniques on an engagement, and record what the defenders saw of each.',
+      more: 'Purple team exercises on your engagements: your testers run MITRE ATT&CK techniques against a client, by hand or from the engagement\u2019s testing appliance, from Pental\u2019s library of Atomic Red Team\u2019s tests or their own, and the defenders, the client\u2019s own team on their Purple Team page or your SOC, say what each one raised. The results by tactic, and each technique nobody saw a finding on the engagement.',
+      needs: ['assessments_enabled'], def: false, beta: true, needsCol: '2025120517' },
 
-    { key: 'ai_soc_enabled',       label: 'AI SOC', desc: 'AI triages each alert your SOC raises: it closes a false alarm with its reason, puts a real one in an incident (one already open, or a new one), tells the client where they need to be told (emailed as your people\u2019s are), and proposes a response for a Senior SOC Analyst or an administrator to approve. Your firm\u2019s own AI does it, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of alerts a month you set; your people can step in at any point. Needs SOC.', def: false, beta: true, needsCol: '2025121325', needsVer: 2025121325 },
+    { key: 'ai_purple_enabled', label: 'AI Purple Team', desc: 'AI plans each exercise, sends its tests, says what your SOC saw and drafts the report.',
+      more: 'AI runs your purple team exercises with your testers and your SOC: it plans an exercise’s tests for the hosts your testers list, sends them to the engagement’s testing appliance inside the window agreed, says what your SOC saw of each from its alerts where your SOC defends, finishes the exercise once its window has closed, and drafts a Sigma rule for each miss and the summary of its report. Your firm’s own AI does it, in the portal of any of the engagement’s people (or your SOC’s) who has it open, from Pental’s prompts or your own, up to the number of steps a month you set. What reaches a client waits for one of your people, and they can pause it or step in at any point.',
+      needs: ['purple_enabled'], under: 'purple_enabled', def: false, beta: true, needsCol: '2025121340', needsVer: 2025121340 },
 
-    { key: 'grc_enabled',          label: 'GRC', desc: 'Governance, risk and compliance for your clients and your own firm: frameworks (NIST CSF 2.0, ISO/IEC 27001, SOC 2, PCI DSS, Cyber Essentials, UK GDPR, NIS2 and DORA built in, or your own) and how far each control is met, evidence and policies, the risk register and vendor risk, audits and questionnaires. Each client sees theirs, and does their part, on a Compliance page. Comes with two roles: GRC Analyst and Senior GRC Analyst.', def: false, beta: true, needsCol: '2025120515' },
+    { key: 'phishing_enabled', label: 'Phishing', desc: 'Phishing campaigns by email, text and call on an engagement, sent by your own hub from your own domains.',
+      more: 'Phishing campaigns on your engagements, held to what each engagement\u2019s scope names and to its dates. Your firm\u2019s own hub sends each person their email from your own domains, and serves the pages their link leads to: a landing page, and an awareness page in the client\u2019s branding. Texts and calls go from your firm\u2019s own Twilio account, sent by your hub or by Pental\u2019s servers, as you choose; a tester calls from the portal. What a page is given, what a reply says and a call\u2019s recording are kept encrypted with your firm\u2019s key. Each client sees their people\u2019s results on a page of their own, and marks who reported it. Set up in Settings, Phishing.',
+      needs: ['assessments_enabled'], def: false, beta: true, needsCol: '2025120518' },
 
-    { key: 'ai_grc_enabled',       label: 'AI GRC', desc: 'AI does your GRC people\u2019s steps as they come: it maps evidence to the controls it shows, assesses each control from its evidence and policies, answers the questionnaires your clients\u2019 customers send, drafts the policies you name, and proposes risks for what is not met. Your firm\u2019s own AI does it, in the portal of any of your GRC people who has it open, from Pental\u2019s prompts or your own, up to the number of steps a month you set. What goes to a client waits for one of your people, and they can pause it or step in at any point. Needs GRC.', def: false, beta: true, needsCol: '2025121337', needsVer: 2025121337 },
+    { key: 'ai_phishing_enabled', label: 'AI Phishing', desc: 'AI writes and runs a campaign inside the engagement\u2019s scope and dates.',
+      more: 'AI writes and runs a phishing campaign on an engagement: it reads the engagement and the client\u2019s own website, chooses one pretext from the client\u2019s own teams, writes each email, text, automated call and page and one follow-up, launches it inside the engagement\u2019s scope and dates, and drafts its report by department once it is finished. Your firm\u2019s own AI writes each step, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own; a person can pause it, ask again with a note, or write a step themselves.',
+      needs: ['phishing_enabled'], under: 'phishing_enabled', def: false, beta: true, needsCol: '2025121104', needsVer: 2025121104 },
 
-    { key: 'purple_enabled',       label: 'Purple Team', desc: 'Purple team exercises on your engagements: your testers run MITRE ATT&CK techniques against a client, by hand or from the engagement\u2019s testing appliance, from Pental\u2019s library of Atomic Red Team\u2019s tests or their own, and the defenders, the client\u2019s own team on their Purple Team page or your SOC, say what each one raised. The results by tactic, and each technique nobody saw a finding on the engagement. Needs Assessments.', def: false, beta: true, needsCol: '2025120517' },
+    { key: 'soc_enabled', label: 'SOC', desc: 'Watch your clients\u2019 systems: their events, your rules, and alerts worked into incidents.',
+      more: 'Watch your clients\u2019 systems around the clock: a Fluent Bit agent Pental sets up on their machines (with Microsoft\u2019s Sysmon on Windows, Sysmon for Linux and auditd on Linux, Apple\u2019s eslogger on a Mac), a sensor of its own on their network (their devices\u2019 syslog, and Suricata with Proofpoint\u2019s Emerging Threats Open rules and your own on a mirror port of their switch) and their own SIEM\u2019s alerts send to your firm\u2019s own hub, which runs SigmaHQ\u2019s high and critical rules and your own on every event and raises alerts your SOC works into incidents. Its own roles, SOC Analyst and Senior SOC Analyst, reach it alone. Set up in Settings, SOC.', def: false, beta: true, needsCol: '2025120514', needsVer: 2025121201 },
 
-    { key: 'ai_purple_enabled',    label: 'AI Purple Team', desc: 'AI runs your purple team exercises with your testers and your SOC: it plans an exercise’s tests for the hosts your testers list, sends them to the engagement’s testing appliance inside the window agreed, says what your SOC saw of each from its alerts where your SOC defends, finishes the exercise once its window has closed, and drafts a Sigma rule for each miss and the summary of its report. Your firm’s own AI does it, in the portal of any of the engagement’s people (or your SOC’s) who has it open, from Pental’s prompts or your own, up to the number of steps a month you set. What reaches a client waits for one of your people, and they can pause it or step in at any point. Needs Purple Team.', def: false, beta: true, needsCol: '2025121340', needsVer: 2025121340 },
+    { key: 'ai_soc_enabled', label: 'AI SOC', desc: 'AI triages each alert: it closes false alarms, opens incidents and proposes a response.',
+      more: 'AI triages each alert your SOC raises: it closes a false alarm with its reason, puts a real one in an incident (one already open, or a new one), tells the client where they need to be told (emailed as your people\u2019s are), and proposes a response for a Senior SOC Analyst or an administrator to approve. Your firm\u2019s own AI does it, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own, up to the number of alerts a month you set; your people can step in at any point.',
+      needs: ['soc_enabled'], under: 'soc_enabled', def: false, beta: true, needsCol: '2025121325', needsVer: 2025121325 },
 
-    { key: 'phishing_enabled',     label: 'Phishing', desc: 'Phishing campaigns on your engagements, held to what each engagement\u2019s scope names and to its dates. Your firm\u2019s own hub sends each person their email from your own domains, and serves the pages their link leads to: a landing page, and an awareness page in the client\u2019s branding. Texts and calls go from your firm\u2019s own Twilio account, sent by your hub or by Pental\u2019s servers, as you choose; a tester calls from the portal. What a page is given, what a reply says and a call\u2019s recording are kept encrypted with your firm\u2019s key. Each client sees their people\u2019s results on a page of their own, and marks who reported it. Set up in Settings, Phishing. Needs Assessments.', def: false, beta: true, needsCol: '2025120518' },
+    { key: 'grc_enabled', label: 'GRC', desc: 'Compliance for your clients and your own firm: frameworks, controls, evidence, risks and audits.',
+      more: 'Governance, risk and compliance for your clients and your own firm: frameworks (NIST CSF 2.0, ISO/IEC 27001, SOC 2, PCI DSS, Cyber Essentials, UK GDPR, NIS2 and DORA built in, or your own) and how far each control is met, evidence and policies, the risk register and vendor risk, audits and questionnaires. Each client sees theirs, and does their part, on a Compliance page. Comes with two roles: GRC Analyst and Senior GRC Analyst.', def: false, beta: true, needsCol: '2025120515' },
 
-    { key: 'ai_phishing_enabled',  label: 'AI Phishing', desc: 'AI writes and runs a phishing campaign on an engagement: it reads the engagement and the client\u2019s own website, chooses one pretext from the client\u2019s own teams, writes each email, text, automated call and page and one follow-up, launches it inside the engagement\u2019s scope and dates, and drafts its report by department once it is finished. Your firm\u2019s own AI writes each step, asked by your firm\u2019s hub, from Pental\u2019s prompts or your own; a person can pause it, ask again with a note, or write a step themselves. Needs Phishing.', def: false, beta: true, needsCol: '2025121104', needsVer: 2025121104 },
+    { key: 'ai_grc_enabled', label: 'AI GRC', desc: 'AI maps evidence, assesses controls and drafts policies, for your people to check.',
+      more: 'AI does your GRC people\u2019s steps as they come: it maps evidence to the controls it shows, assesses each control from its evidence and policies, answers the questionnaires your clients\u2019 customers send, drafts the policies you name, and proposes risks for what is not met. Your firm\u2019s own AI does it, in the portal of any of your GRC people who has it open, from Pental\u2019s prompts or your own, up to the number of steps a month you set. What goes to a client waits for one of your people, and they can pause it or step in at any point.',
+      needs: ['grc_enabled'], under: 'grc_enabled', def: false, beta: true, needsCol: '2025121337', needsVer: 2025121337 },
   ];
 var _MOD_GO = {
-  proposals_enabled: ['proposals', 'Its settings'],
-  invoices_enabled: ['finance', 'VAT and currency, under Finance'],
-  feedback_enabled: ['feedback', 'Its settings'],
-  meetings_enabled: ['integrations', 'Teams, under Integrations'],
-  contacts_enabled: ['integrations', 'Its contact form, under Integrations'],
-  contractors_enabled: ['@contractors', 'Open External'],
-  dashboard_enabled: ['dashboard', 'Its layout'],
-  qa_enabled: ['assessments', 'Its checklist, under Assessments'],
-  enable_checklists_runbooks: ['checklists', 'Its templates'],
-  assessments_enabled: ['assessments', 'Its settings'],
-  library_enabled: ['library', 'Pental\u2019s finding library'],
-  scanning_enabled: ['scanning', 'Its settings'],
-  scoper_enabled: ['scoper', 'Its rate card and rules'],
-  tester_vpn_enabled: ['@tester-vpn', 'Open Tester VPN'],
-  soc_enabled: ['soc', 'Its settings'],
-  grc_enabled: ['grc', 'Its settings'],
-  purple_enabled: ['purple', 'Its settings'],
-  phishing_enabled: ['phishing', 'Its settings'],
-  ai_phishing_enabled: ['ai', 'Its model and prompts, under AI'],
-  ai_soc_enabled: ['ai', 'Its model and prompts, under AI'],
-  ai_grc_enabled: ['ai', 'Its model and prompts, under AI'],
-  ai_purple_enabled: ['ai', 'Its model and prompts, under AI'],
-  internal_testing_enabled: ['internal', 'Its settings'],
-  ai_pentest_enabled: ['ai', 'Its model and prompts, under AI'],
-  trackers_enabled: ['@clients', 'Open Clients'],
+  assessments_enabled: [['@assessments', 'Open Assessments'], ['assessments', 'Its settings']],
+  testing_calendar_enabled: [['@calendar', 'Open Calendar']],
+  qa_enabled: [['@qa', 'Open QA'], ['assessments/qa', 'Its checklist, under Assessments']],
+  enable_checklists_runbooks: [['checklists', 'Its templates']],
+  contractors_enabled: [['@contractors', 'Open External']],
+  dashboard_enabled: [['@dashboard', 'Open Dashboard'], ['dashboard', 'Its layout']],
+  library_enabled: [['@library', 'Open Library'], ['library', 'Pental\u2019s finding library']],
+  posture_enabled: [['@posture', 'Open Risk Register']],
+  assets_enabled: [['@assets', 'Open Assets']],
+  trackers_enabled: [['@clients', 'Open Clients']],
+  feedback_enabled: [['@feedback', 'Open Feedback'], ['feedback', 'Its settings']],
+  scoper_enabled: [['@scoping', 'Open Scoping'], ['scoper', 'Its rate card and rules']],
+  proposals_enabled: [['@proposals', 'Open Proposals'], ['proposals', 'Its settings']],
+  invoices_enabled: [['@invoices', 'Open Invoices'], ['finance', 'VAT and currency, under Finance']],
+  contacts_enabled: [['@contacts', 'Open Contacts'], ['integrations/contact', 'Its contact form, under Integrations']],
+  meetings_enabled: [['@meetings', 'Open Meetings'], ['integrations/cal', 'Teams, under Integrations']],
+  meet_calendar_enabled: [['@meet-calendar', 'Open Sales Calendar']],
+  scanning_enabled: [['@scans', 'Open Scans'], ['scanning', 'Its settings']],
+  internal_testing_enabled: [['internal', 'Its settings']],
+  ai_pentest_enabled: [['ai/prompts', 'Its model and prompts, under AI']],
+  tester_vpn_enabled: [['@tester-vpn', 'Open Tester VPN']],
+  purple_enabled: [['@purple', 'Open Purple Team'], ['purple', 'Its settings']],
+  ai_purple_enabled: [['ai/prompts', 'Its model and prompts, under AI']],
+  phishing_enabled: [['@phishing', 'Open Phishing'], ['phishing', 'Its settings']],
+  ai_phishing_enabled: [['ai/prompts', 'Its model and prompts, under AI']],
+  soc_enabled: [['@soc', 'Open SOC'], ['soc', 'Its settings']],
+  ai_soc_enabled: [['ai/prompts', 'Its model and prompts, under AI']],
+  grc_enabled: [['@grc', 'Open GRC'], ['grc', 'Its settings']],
+  ai_grc_enabled: [['ai/prompts', 'Its model and prompts, under AI']],
 };
 function _modNoCol(m) {
   var s = S.data && S.data.settings;
@@ -30075,50 +30184,134 @@ function _modNoCol(m) {
   if (m && m.needsVer && typeof _sync !== 'undefined' && _sync && typeof _sync.lastVer === 'number' && _sync.lastVer > 0 && _sync.lastVer < m.needsVer) return true;
   return !!(m && m.needsCol && s && s.id && !Object.prototype.hasOwnProperty.call(s, m.key));
 }
-function wizStep_features() {
-  var s = (S.data && S.data.settings) || {};
+function _modOf(key) { return _FEATURE_MODULES.find(function (m) { return m.key === key; }) || null; }
+function _modSwOn(key) {
+  var m = _modOf(key);
+  return !!m && !_modNoCol(m) && (key === 'trackers_enabled' ? trackersEnabled() : _modOn(key));
+}
+function _modWants(key, on, seen) {
+  on = on || _modSwOn; seen = seen || {};
+  var m = _modOf(key), out = [];
+  if (!m || seen[key]) return out;
+  seen[key] = 1;
+  var add = function (k) { if (!on(k) && out.indexOf(k) < 0) out.push(k); _modWants(k, on, seen).forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); };
+  (m.needs || []).forEach(add);
+  if (m.any && !m.any.some(on)) add(m.any[0]);
+  return out;
+}
+function _modWaits(key, on) { on = on || _modSwOn; return on(key) ? _modWants(key, on) : []; }
+function _modStops(key, on) {
+  on = on || _modSwOn;
+  return _FEATURE_MODULES.filter(function (m) {
+    if (m.key === key || !on(m.key)) return false;
+    var without = function (k) { return k !== key && on(k); };
+    return !_modWants(m.key, on).length && _modWants(m.key, without).length > 0;
+  }).map(function (m) { return m.key; });
+}
+function _modNames(keys) { return _andList(keys.map(function (k) { var m = _modOf(k); return m ? m.label : k; })); }
+function _modNeedText(m) {
+  if (m.needs) return 'Needs ' + _modNames(m.needs);
+  if (m.any) return 'Needs ' + m.any.map(function (k) { return (_modOf(k) || {}).label; }).join(' or ');
+  return '';
+}
+function _modGoHtml(to, words) {
+  return '<button type="button" class="mod-go" onclick="event.preventDefault();event.stopPropagation();'
+    + (to.charAt(0) === '@' ? 'nav(\'' + to.slice(1) + '\')' : '_setGoTab(\'' + to + '\')') + '">' + esc(words) + '</button>';
+}
+function _modRowHtml(m, set) {
 
-  var modules = _FEATURE_MODULES;
-  var h = '';
+  var noCol = _modNoCol(m), on = _modSwOn(m.key), waits = on ? _modWaits(m.key) : [], id = esc(m.key);
+  var h = '<label class="mod-row' + (on ? ' is-on' : '') + (waits.length ? ' is-waiting' : '') + (m.under ? ' is-under' : '') + '" data-mod="' + id + '">'
+    + '<input type="checkbox" class="mod-sw" id="wiz_feat_' + id + '"' + (on ? ' checked' : '') + (noCol ? ' disabled' : '') + ' onchange="_modFlip(\'' + id + '\',this)">'
+    + '<div class="mod-main"><div class="mod-t">' + esc(m.label)
 
-  h += '<p class="mod-lead">Switch on the areas your firm uses. An area that is off is hidden from everyone’s navigation, and can be switched on again at any time.</p>';
+    + (m.beta ? '<span class="mod-beta">BETA</span>' : '')
+    + (m.needs || m.any ? '<span class="mod-need">' + esc(_modNeedText(m)) + '</span>' : '') + '</div>'
+    + '<div class="mod-d">' + esc(m.desc) + (noCol ? ' Your database needs the update to ' + esc(m.needsCol) + ' first: an administrator runs it from the banner at the top of the portal.' : '')
+    + (m.more ? ' <button type="button" class="mod-more" aria-expanded="false" onclick="event.preventDefault();event.stopPropagation();_modMore(this)">More</button>' : '') + '</div>'
+    + (m.more ? '<div class="mod-long" hidden>' + esc(m.more) + '</div>' : '');
+  return h + '<div class="mod-st" role="status">' + _modStateHtml(m.key, null, set) + '</div></div></label>';
+}
+function _modStateHtml(key, on, set) {
+  var m = _modOf(key), said = S._modSaid && S._modSaid.key === key && Date.now() - S._modSaid.at < 90000 ? S._modSaid : null, h = '';
+  if (!m || _modNoCol(m)) return '';
+  var isOn = (on || _modSwOn)(key), waits = isOn ? _modWaits(key, on) : [];
+  if (waits.length) {
+    return '<span class="mod-wait">' + IC.clock + ' Waiting for ' + esc(_modNames(waits)) + ': it does nothing until ' + (waits.length > 1 ? 'they are' : 'that is') + ' on.</span> '
+      + '<button type="button" class="mod-go" onclick="event.preventDefault();event.stopPropagation();_modWake(\'' + esc(key) + '\')">Turn On ' + esc(_modNames(waits)) + '</button>';
+  }
+  if (said && said.w === 'with' && isOn) h += '<span class="mod-said">' + esc(_modNames(said.keys)) + (said.keys.length > 1 ? ' went on with it, as it needs them.' : ' went on with it, as it needs it.') + '</span> ';
+  if (said && said.w === 'stops' && !isOn) h += '<span class="mod-said">' + esc(_modNames(said.keys)) + (said.keys.length > 1 ? ' stop with it, and come' : ' stops with it, and comes') + ' back with it.</span> ';
 
-  var _card = function(m) {
-    var cur = s[m.key];
-    var on = m.key === 'trackers_enabled' ? trackersEnabled() : (cur === undefined ? m.def : !!cur);
-
-    var _noCol = _modNoCol(m);
-    if (_noCol) on = false;
-    h += '<label class="mod-row' + (on ? ' is-on' : '') + '">';
-    h += '<input type="checkbox" class="mod-sw" id="wiz_feat_' + esc(m.key) + '"' + (on ? ' checked' : '') + (_noCol ? ' disabled' : '') + ' onchange="this.parentNode.classList.toggle(\'is-on\',this.checked)">';
-    h += '<div class="mod-main"><div class="mod-t">' + esc(m.label)
-
-      + (m.beta ? '<span class="mod-beta">BETA</span>' : '')
-      + '</div>';
-    h += '<div class="mod-d">' + esc(m.desc) + (_noCol ? ' Your database needs the update to ' + esc(m.needsCol) + ' first: Settings, Data.' : '') + '</div>';
-
-    var _go = _MOD_GO[m.key];
-    if (_go && on && S.page === 'settings' && !S.wizard && !S._embedSettings && (m.key === 'trackers_enabled' || _modOn(m.key))) {
-      h += '<button type="button" class="mod-go" onclick="event.preventDefault();event.stopPropagation();'
-        + (_go[0].charAt(0) === '@' ? 'nav(\'' + _go[0].slice(1) + '\')' : '_setGoTab(\'' + _go[0] + '\')') + '">' + esc(_go[1]) + '</button>';
+  if (!set || !isOn) return h;
+  var next = _modNext(key), go = _MOD_GO[key];
+  if (next) h += '<span class="mod-next">' + (next[1] ? IC.alert + ' ' : '') + esc(next[0]) + '</span> ' + (next[1] ? _modGoHtml(next[1], next[2]) : '');
+  (go || []).forEach(function (g) { if ((!next || next[1] !== g[0].split('/')[0]) && (g[0].charAt(0) !== '@' || canAccessPage(g[0].slice(1)))) h += _modGoHtml(g[0], g[1]); });
+  return h;
+}
+function _modMore(b) {
+  var l = b.closest('.mod-main').querySelector('.mod-long'), open = l.hidden;
+  l.hidden = !open; b.textContent = open ? 'Less' : 'More'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+async function _modFlip(key, el) {
+  var on = !!el.checked, inWiz = !!S.wizard || S.page !== 'settings' || S._embedSettings;
+  if (inWiz) {
+    var box = function (k) { return document.getElementById('wiz_feat_' + k); }, was = function (k) { return k === key ? !on : !!(box(k) || {}).checked; }, now = function (k) { return !!(box(k) || {}).checked; };
+    var keys = on ? _modWants(key, now) : _modStops(key, was);
+    if (on) keys.forEach(function (k) { var b = box(k); if (b && !b.disabled) b.checked = true; });
+    S._modSaid = keys.length ? { key: key, w: on ? 'with' : 'stops', keys: keys, at: Date.now() } : null;
+    _FEATURE_MODULES.forEach(function (m) {
+      var b = box(m.key), row = b && b.closest('.mod-row'); if (!row) return;
+      row.classList.toggle('is-on', b.checked); row.classList.toggle('is-waiting', b.checked && _modWaits(m.key, now).length > 0);
+      var st = row.querySelector('.mod-st'); if (st) st.innerHTML = _modStateHtml(m.key, now, false);
+    });
+    return;
+  }
+  var extra = on ? _modWants(key) : _modStops(key), put = {};
+  put[key] = on;
+  if (on) extra.forEach(function (k) { if (!_modNoCol(_modOf(k))) put[k] = true; });
+  await _modSave(put, extra.length ? { key: key, w: on ? 'with' : 'stops', keys: extra, at: Date.now() } : null);
+}
+async function _modWake(key) {
+  if (S.wizard || S.page !== 'settings' || S._embedSettings) { var b = document.getElementById('wiz_feat_' + key); if (b) await _modFlip(key, b); return; }
+  var put = {}, ks = _modWaits(key);
+  ks.forEach(function (k) { if (!_modNoCol(_modOf(k))) put[k] = true; });
+  if (ks.length) await _modSave(put, { key: key, w: 'with', keys: ks, at: Date.now() });
+}
+var _modQ = Promise.resolve();
+function _modSave(put, said) {
+  var s = S.data.settings || (S.data.settings = {}), was = {};
+  Object.keys(put).forEach(function (k) { was[k] = s[k]; s[k] = put[k]; });
+  S._modSaid = said; render();
+  _modQ = _modQ.then(async function () {
+    try {
+      var sid = s.id || await _ensureSettingsId();
+      var r = sid ? await _setPut(put, sid) : { error: { message: 'the settings could not be read' } };
+      if (r && r.error) throw r.error;
+      Object.assign(S.data.settings, put);
+    } catch (e) {
+      Object.assign(S.data.settings, was); S._modSaid = null;
+      _settingsSaveFailed(e && e.message ? e.message : 'unknown error');
     }
-    h += '</div>';
-    h += '</label>';
-  };
-  var core = modules.filter(function(m) { return !m.beta; }), beta = modules.filter(function(m) { return !!m.beta; });
-  h += '<div class="mod-h">Core</div>';
-  h += '<div class="mod-list">';
-  core.forEach(_card);
-  h += '</div>';
-  if (beta.length) {
-    h += '<div class="mod-h mod-h-beta">Beta</div>';
+    render();
+  });
+  return _modQ;
+}
+function wizStep_features() {
+
+  var modules = _FEATURE_MODULES, set = S.page === 'settings' && !S.wizard && !S._embedSettings;
+  var h = '<p class="mod-lead">Switch on the areas your firm uses. An area that is off is hidden from everyone’s navigation, and can be switched on again at any time.'
+    + (set ? ' Each switch is saved as you move it.' : '') + '</p>';
+
+  var list = function (beta) { return '<div class="mod-list">' + modules.filter(function (m) { return !!m.beta === beta; }).map(function (m) { return _modRowHtml(m, set); }).join('') + '</div>'; };
+  h += (set ? _setSec('core', 'Core') : '') + '<div class="mod-h">Core</div>' + list(false);
+  if (modules.some(function (m) { return !!m.beta; })) {
+    h += (set ? _setSec('beta', 'Beta') : '') + '<div class="mod-h mod-h-beta">Beta</div>';
 
     h += '<p class="mod-note">Newer areas we are still finishing. Off to begin with; switch one on to try it' + (S.wizard ? ', and the steps that set it up join this wizard' : '') + '.</p>';
-    h += '<div class="mod-list">';
-    beta.forEach(_card);
-    h += '</div>';
+    h += list(true);
   }
-  return h;
+  return h + (set ? _setSec('') : '');
 }
 function _settingsSaveFailed(err) {
 
@@ -30127,33 +30320,6 @@ function _settingsSaveFailed(err) {
   toast('Could not save. Your database may need the latest update, or contact support.', 'error');
 }
 window._settingsSaveFailed = _settingsSaveFailed;
-async function saveFeatureModules() {
-  try {
-    await wizSave_features();
-    toast('Settings saved', 'success');
-    render();
-  } catch (e) {
-    _settingsSaveFailed((e && e.message ? e.message : 'unknown error'));
-  }
-}
-window.saveFeatureModules = saveFeatureModules;
-async function wizSave_features() {
-  var s = S.data.settings || {};
-  var p = {};
-
-  (typeof _FEATURE_MODULES !== 'undefined' ? _FEATURE_MODULES : []).forEach(function (m) {
-    var el = document.getElementById('wiz_feat_' + m.key);
-
-    if (el && !_modNoCol(m)) p[m.key] = !!el.checked;
-  });
-  if (!Object.keys(p).length) return;
-
-  var _r;
-  if (s.id) _r = await _setPut(p, s.id);
-  else _r = await supabaseClient.from('settings').insert(p);
-  if (_r && _r.error) throw new Error(_errMsg(_r.error));
-  Object.assign(s, p);
-}
 function _aiHeadersInto(updateData) {
   var el = document.getElementById('set_ai_custom_headers');
   var clear = document.getElementById('set_ai_custom_headers_clear');
@@ -30163,7 +30329,7 @@ function _aiHeadersInto(updateData) {
 }
 window._aiHeadersInto = _aiHeadersInto;
 function _navSettingsTab(tab) {
-  S.settingsTab = tab;
+  tab = S.settingsTab = _setWant(tab);
   try { localStorage.setItem('pental_settings_tab', tab); } catch (e) {}
   nav('settings');
 }
@@ -30240,7 +30406,7 @@ function renderBreadcrumbs() {
   if (S.page === 'proposals') crumbs = [{ label: 'Proposals', active: true }];
 
   if (S.page === 'scoping' && S._sc && S._sc.cur) crumbs = [{ label: 'Scoping', onclick: 'scBack()' }, { label: S._sc.cur.client_name || 'New Scope', active: true }];
-  if (S.page === 'my-profile') crumbs = [{ label: 'Profile', active: true }];
+  if (S.page === 'my-profile') crumbs = [{ label: _clientIdle() ? 'Welcome' : 'Profile', active: true }];
 
   if (S.page === 'report-builder') {
 
@@ -30279,7 +30445,7 @@ function renderPage() {
   if (isContractor() && !contractorsEnabled() && S.page !== 'my-profile') return _conOffPage();
 
   if (!canAccessPage(S.page)) {
-    S.page = _defaultPage();
+    S.page = _pageInstead(S.page);
   }
 
   try {
@@ -30650,7 +30816,7 @@ window.addEventListener('popstate', function(e) {
     S.currentAssessment = (S.data.assessments || []).find(function(a) { return a.id === state.assessmentId; }) || null;
   }
   if (state.findingId) {
-    S.currentFinding = (S.data.findings || []).find(function(f) { return f.id === state.findingId; }) || null;
+    S.currentFinding = _fFind(state.findingId);
   }
   if (state.clientId) {
     S.currentClient = (S.data.clients || []).find(function(c) { return c.id === state.clientId; }) || null;
@@ -30666,6 +30832,14 @@ window.addEventListener('popstate', function(e) {
   render();
   _navSuppressHistory = false;
 });
+function _dataAdd(key, rows) {
+  var l = S.data[key] = S.data[key] || [];
+  [].concat(rows || []).forEach(function (row) {
+    if (!row) return;
+    var at = row.id ? l.findIndex(function (x) { return x && x.id === row.id; }) : -1;
+    if (at >= 0) l[at] = row; else l.push(row);
+  });
+}
 async function refreshAndStay(o) {
 
   var _behind = !!(o && o.behind);
@@ -30696,7 +30870,7 @@ async function refreshAndStay(o) {
     }
 
     if (S.currentFinding) {
-      var refreshedF = (S.data.findings || []).find(function(x) { return x.id === S.currentFinding.id; });
+      var refreshedF = _fFind(S.currentFinding.id);
       if (refreshedF) S.currentFinding = refreshedF;
     }
     render();
@@ -30740,6 +30914,20 @@ async function openM(t, id, extra) {
     }
   } catch (e) {}
   if (t === 'sign') { S._sigTab = 'draw'; S._sigFont = 'dancing'; S._sigName = ''; } if (t === 'invoiceview' || t === 'sign') { _showLoading(); try { await _ensurePdfTemplates(); } finally { _hideLoading(); } } S.modal = { type: t, id: id || null, extra: extra || null }; document.body.style.overflow = 'hidden'; render(); }
+async function _mReady(test, ms) {
+  var find = typeof test === 'function' ? test : function () { return document.getElementById(test); };
+  var t0 = Date.now(), el;
+  while (!(el = find())) {
+    if (Date.now() - t0 > (ms || 3000)) return null;
+    await new Promise(function (r) { setTimeout(r, 16); });
+  }
+  return el;
+}
+async function _drawnThen(test, fn, ms) {
+  for (var i = 0; _renderTimer && i < 400; i++) await new Promise(function (r) { setTimeout(r, 16); });
+  var el = await _mReady(test, ms);
+  if (el) { try { fn(el); } catch (e) {} }
+}
 var _mDirty = false;
 var _mTyped = [];
 var _mPaint = null;
@@ -33481,7 +33669,7 @@ function _e2eMyCardShell() {
   if (_e2eOff() || !E2E.avail || !E2E.on) return '';
   setTimeout(function () { _e2eMyLoad(false); }, 0);
   return '<div class="card mb-4" data-e2e-mine><div class="card-header"><span class="card-title">' + _E2E_LOCK.replace('<svg ', '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px" ')
-    + ' End-to-end encryption</span></div><div class="card-body" id="e2eMine">' + _e2eMyHtml(_e2eMyMemo ? _e2eMyMemo.v : null) + '</div></div>';
+    + ' End-to-End Encryption</span></div><div class="card-body" id="e2eMine">' + _e2eMyHtml(_e2eMyMemo ? _e2eMyMemo.v : null) + '</div></div>';
 }
 window._e2eMyCardShell = _e2eMyCardShell;
 var _e2eMyMemo = null;
@@ -33589,7 +33777,7 @@ function _e2eSettingsHtml() {
   if (_e2eOff() || !E2E.avail) return '';
   setTimeout(function () { _e2eSetLoad(false); }, 0);
   return '<div class="card mt-4" id="e2eFirmCard"><div class="card-header"><span class="card-title">' + _E2E_LOCK.replace('<svg ', '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px" ')
-    + ' End-to-end encryption</span></div><div class="card-body" id="e2eFirm">' + _e2eSetHtml(_e2eSetMemo) + '</div></div>';
+    + ' End-to-End Encryption</span></div><div class="card-body" id="e2eFirm">' + _e2eSetHtml(_e2eSetMemo) + '</div></div>';
 }
 window._e2eSettingsHtml = _e2eSettingsHtml;
 async function _e2eSetLoad(force) {
@@ -35117,6 +35305,7 @@ function _mkCanReopen(m) {
     case 'kb': return !m.id || has('library', m.id);
     case 'meeting': return !m.id || has('meetings', m.id);
     case 'client': return !m.id || has('clients', m.id);
+    case 'feedback': return !m.id || has('assessments', m.id);
     default: return !!m.id && has('assessments', m.id);
   }
 }
@@ -35314,7 +35503,7 @@ function viewFinding(fid, aid, _waited, _wkRead) {
 
   if (!_waited && !(S.page === 'finding-detail' && S.currentFinding && S.currentFinding.id === fid)
     && typeof _pageLeaving === 'function' && _pageLeaving(function () { viewFinding(fid, aid); })) return;
-  var f = (S.data.findings || []).find(function(x) { return x.id === fid; });
+  var f = _fFind(fid);
 
   var a = (S.data.assessments || []).find(function(x) {
     return x.id === (aid || (f && f.assessment_id));
@@ -35866,14 +36055,15 @@ function renderAssessments() {
   if (q) _allAssessments = _allAssessments.filter(function(a) { return (a.name || '').toLowerCase().indexOf(q) >= 0 || (_displayType(a) || a.type || '').toLowerCase().indexOf(q) >= 0 || (a.job_code || '').toLowerCase().indexOf(q) >= 0 || getClientName(a.client_id).toLowerCase().indexOf(q) >= 0; });
   var list = _allAssessments.filter(function(a) { return !_isArchived(a); });
 
-  var h = '';
+  var h = '', _asNew = '';
 
-  if (!isC && (canManage() || canEdit())) {
+  if (!isC && (canManage() || canEdit()) && !_arOn('assessments')) _asNew = _pgNew("openM('assessment')", 'New Assessment', true);
+  else if (!isC && (canManage() || canEdit())) {
 
     var _delCount = list.filter(function(a) { return String(a && a.status || '') === 'delivered'; }).length;
     h += '<div class="page-header"><div class="flex gap-2" style="flex-wrap:wrap">';
-    h += '<button class="btn btn-primary" onclick="openM(\'assessment\')">' + IC.plus + ' New Assessment</button>';
-    if (canManage() && _delCount && !_arArchivedTab('assessments')) h += '<button class="btn btn-ghost btn-sm" onclick="archiveDeliveredAssessments()" style="border-radius:6px;color:var(--gray)">' + IC.x + ' Archive ' + _delCount + ' Delivered</button>';
+    h += _pgNew("openM('assessment')", 'New Assessment');
+    if (canManage() && _delCount && _arPuts('assessments') && !_arArchivedTab('assessments')) h += '<button class="btn btn-ghost btn-sm" onclick="archiveDeliveredAssessments()" style="border-radius:6px;color:var(--gray)">' + IC.archive + ' Archive ' + _delCount + ' Delivered</button>';
     h += '</div></div>';
   }
 
@@ -35896,7 +36086,7 @@ function renderAssessments() {
 
   if (!isC && _arArchivedTab('assessments')) {
     var _arAss = _allAssessments.filter(_isArchived).sort(_sortDesc);
-    h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.x + ' Archived</span><span class="badge">' + _arAss.length + '</span></div>';
+    h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.archive + ' Archived</span><span class="badge">' + _arAss.length + '</span></div>';
     h += renderAssessmentTable(_arAss, isC, { scope: 'as-arch', ar: 'assessments' });
     h += '</div>';
     return h + _arBarHtml('assessments');
@@ -35932,7 +36122,8 @@ function renderAssessments() {
       return true;
     }).sort(_sortDesc);
     if (myAssessments.length) {
-      h += '<div class="card mb-4" id="sec-as-mine"><div class="card-header"><span class="card-title">' + IC.user + ' My Assessments</span><span class="badge">' + myAssessments.length + '</span></div>';
+      h += '<div class="card mb-4" id="sec-as-mine"><div class="card-header"><span class="card-title">' + IC.user + ' My Assessments</span>' + _asNew + '<span class="badge">' + myAssessments.length + '</span></div>';
+      _asNew = '';
       h += renderAssessmentTable(myAssessments, isC, { scope: 'as-mine', ar: 'assessments' });
       h += '</div>';
     }
@@ -35945,7 +36136,8 @@ function renderAssessments() {
       return true;
     }).sort(_sortDesc);
     if (otherAssessments.length || !isContractor()) {
-    h += '<div class="card mb-4" id="sec-as-other"><div class="card-header"><span class="card-title">' + IC.list + ' Other Assessments</span><span class="badge">' + otherAssessments.length + '</span></div>';
+    h += '<div class="card mb-4" id="sec-as-other"><div class="card-header"><span class="card-title">' + IC.list + ' Other Assessments</span>' + _asNew + '<span class="badge">' + otherAssessments.length + '</span></div>';
+    _asNew = '';
 
     var _otherArchN = _arNArch('assessments', _allAssessments.filter(function (a) { return !myAssessments.length || a.lead_id !== u.id; }));
     h += renderAssessmentTable(otherAssessments, isC, { scope: 'as-other', ar: 'assessments', archN: _otherArchN });
@@ -35959,7 +36151,8 @@ function renderAssessments() {
     }).sort(_sortDesc);
     if (finishedAssessments.length) {
       h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.check
-        + ' Finished</span><span class="badge">' + finishedAssessments.length + '</span></div>';
+        + ' Finished</span>' + _asNew + '<span class="badge">' + finishedAssessments.length + '</span></div>';
+      _asNew = '';
       h += renderAssessmentTable(finishedAssessments, isC, { scope: 'as-done', ar: 'assessments' });
       h += '</div>';
     }
@@ -35969,6 +36162,8 @@ function renderAssessments() {
 
     h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.assess + ' Assessments</span><span class="badge">' + clientList.length + '</span></div>' + renderAssessmentTable(clientList, isC, { scope: 'as-client' }) + '</div>';
   }
+
+  if (_asNew) h = '<div class="page-header">' + _pgNew("openM('assessment')", 'New Assessment') + '</div>' + h;
 
   if (!isC) h += _arBarHtml('assessments');
   return h;
@@ -36143,9 +36338,7 @@ function renderAssessmentTable(list, isC, opts) {
     if (_colInv) h += '<td>' + renderInvoiceStatus(a, isC) + '</td>';
     if (_showFb) h += '<td>' + renderFeedbackStatus(a, isC) + '</td>';
 
-    if (!isC && canManage()) h += '<td><div class="flex gap-1">' + (_isArchived(a)
-      ? '<button class="btn btn-ghost btn-table" onclick="event.stopPropagation();restoreAssessment(\'' + a.id + '\')" title="Restore" style="color:var(--green-ink)">' + IC.refresh + '</button>'
-      : '<button class="btn btn-ghost btn-table" onclick="event.stopPropagation();archiveAssessment(\'' + a.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button>') + '<button class="btn btn-ghost btn-table" onclick="event.stopPropagation();deleteAssessment(\'' + a.id + '\')" title="Delete" style="color:var(--red-text)">' + IC.trash + '</button></div></td>';
+    if (!isC && canManage()) h += '<td><div class="flex gap-1">' + _arRowHtml('assessments', a, { cls: 'btn btn-ghost btn-table', stop: true, del: 'deleteAssessment(\'' + a.id + '\')' }) + '</div></td>';
     h += '</tr>';
   });
 
@@ -36809,8 +37002,7 @@ function renderAssessmentDetail() {
       + '<rect x="9" y="9" width="13" height="13" rx="2"/>'
       + '<path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
   }
-  if (canManage()) _btns += '<button class="btn btn-ghost btn-sm" onclick="archiveAssessment(\'' + a.id + '\')" style="color:var(--gray)" title="Archive assessment">' + IC.x + '</button>';
-  if (canManage()) _btns += '<button class="btn btn-ghost btn-sm" onclick="deleteAssessment(\'' + a.id + '\')" style="color:var(--red-text)" title="Delete assessment">' + IC.trash + '</button></span>';
+  if (canManage()) _btns += _arRowHtml('assessments', a, { del: 'deleteAssessment(\'' + a.id + '\')' }) + '</span>';
 
   var _leadName = !isClient && a.lead_id ? getTesterName(a.lead_id) : null;
   var _leadChip = '';
@@ -37192,7 +37384,7 @@ function renderAssessmentDetail() {
       }
       if (!_usesProposalTpl && proposal.status === 'draft' && (canManage() || isContractor())) h += '<button class="btn btn-primary btn-sm" onclick="sendForSigning(\'' + proposal.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem">' + IC.send + ' Send</button>';
       if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="duplicateProposal(\'' + proposal.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem" title="Duplicate"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
-      if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="deleteProposal(\'' + proposal.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem;color:var(--red-text)" title="Delete proposal">' + IC.trash + '</button>';
+      if (canManage()) h += _arRowHtml('proposals', proposal, { style: 'font-size:0.7rem;padding:0.2rem 0.5rem;', del: 'deleteProposal(\'' + proposal.id + '\')' });
       h += '</div></div>';
 
       if (_pRow) {
@@ -37261,7 +37453,7 @@ function renderAssessmentDetail() {
         } else {
           h += _renderDocxDownloadButton('invoice', invoice.id, 'downloadInvoice', {label:'DOCX'});
         }
-        if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="deleteInvoice(\'' + invoice.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem;color:var(--red-text)" title="Delete invoice">' + IC.trash + '</button>';
+        if (canManage()) h += _invRowHtml(invoice, { style: 'font-size:0.7rem;padding:0.2rem 0.5rem;' });
         h += '</div></div>';
 
         if (!_docxAutoPdfOn('invoice')) {
@@ -37306,7 +37498,7 @@ function renderAssessmentDetail() {
           if (hasStripe()) h += '<button class="btn btn-primary btn-sm" onclick="payInvoice(\'' + invoice.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem">' + IC.cash + ' Pay</button>';
           if (hasBankPayment()) h += '<button class="btn btn-success btn-sm" onclick="markPaidByBank(\'' + invoice.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem">' + IC.check + ' Bank</button>';
         }
-        if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="deleteInvoice(\'' + invoice.id + '\')" style="font-size:0.7rem;padding:0.2rem 0.5rem;color:var(--red-text)" title="Delete invoice">' + IC.trash + '</button>';
+        if (canManage()) h += _invRowHtml(invoice, { style: 'font-size:0.7rem;padding:0.2rem 0.5rem;' });
         h += '</div></div></div>';
       }
     }
@@ -38283,6 +38475,8 @@ function renderAssessmentDetail() {
     }
   }
 
+  if (!isClient) h += _fArchHtml((S.data.findings_archived || []).filter(function (f) { return f.assessment_id === a.id; }), 'a:' + a.id);
+
   var appendices = [];
   try { appendices = a.appendices ? (typeof a.appendices === 'string' ? JSON.parse(a.appendices) : a.appendices) : []; } catch(e) {}
 
@@ -38572,8 +38766,7 @@ async function postComment(assessmentId, parentId) {
 
     if (error) throw error;
     if (data && data[0]) {
-      S.data.assessment_comments = S.data.assessment_comments || [];
-      S.data.assessment_comments.push(data[0]);
+      _dataAdd('assessment_comments', data[0]);
     }
 
     if (el.isContentEditable) el.innerHTML = ''; else el.value = '';
@@ -38809,11 +39002,13 @@ function renderFindingDetail() {
 
   var isClient = S.profile.role === 'client';
 
+  var _arcd = !isClient && !!f.archived_at, _mayEd = canEdit() && !_arcd;
+
   if (isClient && !f.client_visible && a && !isDeliveredApproved(a)) return '<div class="empty-page"><p>This finding is not available yet.</p><button class="btn btn-secondary" onclick="nav(\'assessments\')">Back to Assessments</button></div>';
 
   var h = '<div class="card mb-4">';
 
-  var _fCode = (typeof _isScanFinding === 'function' && _isScanFinding(f))
+  var _fCode = (typeof _isScanFinding === 'function' && _isScanFinding(f)) || _arcd
     ? '' : _findCodeOf(f, a);
   h += '<div class="fd-bar" style="padding:0.85rem 1.5rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;row-gap:0.55rem;border-bottom:1px solid var(--border)">';
   if (_fCode) h += '<span class="mono" style="color:var(--accent-ink);font-size:0.8rem;font-weight:700;letter-spacing:0.02em">' + esc(_fCode) + '</span>';
@@ -38829,12 +39024,13 @@ function renderFindingDetail() {
   var _sevStyle = (typeof _sevBadgeStyle === 'function' && _SEV_BADGE_KEYS.indexOf(String(f.severity || '').toLowerCase()) !== -1)
     ? _sevBadgeStyle(String(f.severity).toLowerCase()) : null;
 
-  var _fdEdits = canEdit() && (!isContractor() || f.created_by === S.profile.id || _conOnWork((S.data.assessments || []).find(function (x) { return x.id === f.assessment_id; })));
+  var _fdEdits = _mayEd && (!isContractor() || f.created_by === S.profile.id || _conOnWork((S.data.assessments || []).find(function (x) { return x.id === f.assessment_id; })));
   h += '<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;row-gap:0.4rem">';
 
   var _fdDraft = '';
   try { _fdDraft = _findingDraftBadge(f) || ''; } catch (e) { _fdDraft = ''; }
-  if (_fdDraft) h += _fdDraft.replace(/^\s+/, '');
+  if (_arcd) h += badge('gray', 'Archived');
+  if (_fdDraft && !_arcd) h += _fdDraft.replace(/^\s+/, '');
   h += _fdPill(_ffLabel('severity'), _sevName(f.severity || 'info'), _sevStyle,
                _sevStyle ? null : 'badge-' + String(f.severity || 'info'), false, 'severity');
   if (_ffEnabled('cvss') && _ffClientSees('cvss') && f.cvss && f.cvss > 0) {
@@ -38863,7 +39059,7 @@ function renderFindingDetail() {
     _facts.push({ label: label, value: value, html: html || '', key: key || '' });
   };
 
-  if (_ffEnabled('cwe') && _ffClientSees('cwe')) _pushFact(_ffLabel('cwe'), f.cwe || '', '', 'cwe');
+  if (_ffEnabled('cwe') && _ffClientSees('cwe')) _pushFact(_ffLabel('cwe'), _cweSaid(f.cwe), '', 'cwe');
   if (_ffEnabled('attack') && _ffClientSees('attack')) _pushFact(_ffLabel('attack'), _attackTidy(f.attack), _attackHtml(f.attack), 'attack');
   if (_ffEnabled('category') && _ffClientSees('category')) _pushFact(_ffLabel('category'), f.category || '', '', 'category');
   (function () {
@@ -38894,12 +39090,13 @@ function renderFindingDetail() {
   h += '</div>';
 
   h += '<div class="fd-acts" style="margin-left:auto;display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;row-gap:0.4rem">';
+  var _actsAt = h.length;
 
   if (_fdEdits && !(typeof _isScanFinding === 'function' && _isScanFinding(f))) h += _fdSwitches(f);
 
   if (_fdEdits) h += '<button class="btn btn-ghost btn-sm" onclick="_fdEditLeave();openM(\'finding\',\'' + f.id + '\',\'' + f.assessment_id + '\')" style="font-size:0.75rem" title="Open this finding in the full editor">' + IC.edit + ' Full Editor</button>';
   if (_fdEdits && _fvOn()) h += '<button class="btn btn-ghost btn-sm fv-open" onclick="_fvOpen(' + jsArg(f.id) + ')" style="font-size:0.75rem" title="This finding’s earlier versions, beside it as it is now">' + IC.versions + ' Versions</button>';
-  if (canEdit() && _libUseOn()) h += '<button class="btn btn-ghost btn-sm" onclick="addToKB(\'' + f.id + '\')" style="font-size:0.75rem">' + IC.library + ' Library</button>';
+  if (_mayEd && _libUseOn()) h += '<button class="btn btn-ghost btn-sm" onclick="addToKB(\'' + f.id + '\')" style="font-size:0.75rem">' + IC.library + ' Library</button>';
 
   if (!(typeof _isScanFinding === 'function' && _isScanFinding(f)) && _canExportFindingsDoc()) {
     h += _fxButtonHtml('_fxOneExport', f.id, { what: 'Download this finding', variant: 'ghost', style: 'font-size:0.75rem', ids: { pdf: 'fdPdfBtn', docx: 'fdDocxBtn' } });
@@ -38910,9 +39107,10 @@ function renderFindingDetail() {
   }
   h += _shrBtnHtml('finding', f.id, null, { style: 'font-size:0.75rem' });
 
-  if ((isClient || canEdit()) && _retestAskable(f) && _canRetestFinding(f)) {
+  if ((isClient || _mayEd) && _retestAskable(f) && _canRetestFinding(f)) {
     h += '<button class="btn btn-primary btn-sm" onclick="requestRetest(\'' + f.id + '\')" style="font-size:0.75rem">' + IC.refresh + ' ' + (isClient ? 'Request Retest' : 'Mark for Retest') + '</button>';
   }
+  if (_arcd) h = h.slice(0, _actsAt) + _arRowHtml('findings', f, { words: true, del: '_arDelete(\'findings\',[\'' + f.id + '\'])' });
   h += '</div>';
   h += '</div>';
 
@@ -38922,13 +39120,14 @@ function renderFindingDetail() {
 
   if (_fdEdits && _fdEditing(f, 'title')) h += _fdTitleEditHtml(f);
   else {
-    h += '<h1 style="font-family:var(--font-display);font-size:1.15rem;font-weight:700;margin:0;letter-spacing:0.02em">' + _findingTitleHtml(f) + '</h1>';
+    h += '<h1 style="font-family:var(--font-display);font-size:1.15rem;font-weight:700;margin:0;letter-spacing:0.02em' + (_fdEdits ? ';max-width:calc(100% - 2.6rem)' : '') + '">' + _findingTitleHtml(f) + '</h1>';
     if (_fdEdits) h += '<button type="button" class="btn btn-ghost btn-sm fd-edit-btn fd-title-edit" onclick="_fdEditOpen(\'' + f.id + '\',\'title\')" title="Edit the title here" aria-label="Edit the title">' + IC.edit + '</button>';
   }
   h += _e2eBadge(_e2eStateRow('assessments', f.assessment_id) || { id: f.assessment_id, client_id: f.client_id });
 
   if (_fdEdits) h += '\u0001FD_ADD\u0001';
   h += '</div>';
+  if (_arcd) h += '<p class="hint fd-arch-say">Archived ' + esc(fmtDate(f.archived_at)) + '. It is in no report or count.</p>';
 
   h += '</div>';
 
@@ -38938,7 +39137,7 @@ function renderFindingDetail() {
     : ((S.data.assessments || []).find(function(x) { return x.id === f.assessment_id; }) || S.currentAssessment);
   var _figP = _figPlan(_figA);
 
-  if (canEdit() && f.retest_status === 'requested') {
+  if (_mayEd && f.retest_status === 'requested') {
 
     var _rtD = _retestDraftOf(f);
 
@@ -38954,15 +39153,15 @@ function renderFindingDetail() {
 
   if (f.retest_results && f.retest_status !== 'requested' && (!isClient || _retestClientVisible(f))) {
 
-    var _rtEdOpen = !!(canEdit() && S._rtEditOpen && S._rtEditOpen.id === f.id && S._rtEditOpen.status === f.retest_status);
+    var _rtEdOpen = !!(_mayEd && S._rtEditOpen && S._rtEditOpen.id === f.id && S._rtEditOpen.status === f.retest_status);
     h += '<div class="card mb-4"><div class="card-header"><span class="rt-head"><span class="card-title">' + esc(_ffLabel('retest_results')) + '</span>' + _retestWhenHtml(f) + '</span>';
-    if (canEdit()) {
+    if (_mayEd) {
       h += '<div class="flex gap-2" style="align-items:center">' + _retestVisSwitchHtml(f, false);
       h += '<button class="btn btn-ghost btn-sm" onclick="toggleRetestEdit(\'' + f.id + '\')" id="retestEditBtn">' + (_rtEdOpen ? IC.x + ' Cancel' : IC.edit + ' Edit') + '</button></div>';
     }
     h += '</div>';
     h += '<div class="card-body rich-content" id="retestResultsDisplay"' + (_rtEdOpen ? ' style="display:none"' : '') + '>' + _portalFigForField('retest_results')(renderHtmlContent(f.retest_results)) + '</div>';
-    if (canEdit()) {
+    if (_mayEd) {
       h += '<div id="retestEditPanel"' + (_rtEdOpen ? '' : ' style="display:none"') + '>';
       h += '<div class="card-body" style="border-top:1px solid var(--border)">';
       if (!!((S.data.settings || {}).ai_provider || S._hasAiKey)) h += _rtAiActsHtml('retestResultsEditor');
@@ -39308,7 +39507,7 @@ function _fdEditOpen(id, key) {
     var fid = _FF_FORM_IDS[key];
     _fdEditLeave();
     openM('finding', id, f.assessment_id);
-    if (fid) setTimeout(function () { var x = document.getElementById(fid); if (x) { try { _ffFocusMissing({ el: x }); } catch (e) {} } }, 350);
+    if (fid) _drawnThen(fid, function () { setTimeout(function () { var x = document.getElementById(fid); if (x) { try { _ffFocusMissing({ el: x }); } catch (e) {} } }, 200); });
     return true;
   }
   if (typeof _workFirst === 'function' && _workFirst(_workAidsOf([id]), function () { _fdEditOpen(id, asked); })) return true;
@@ -39506,7 +39705,7 @@ function _fdFactsRead() {
   if ((el = _fdFactsEl('mCat'))) o.category = String(el.value || '').trim();
   if ((el = _fdFactsEl('mCv'))) o.cvss = parseFloat(el.value) || 0;
   if ((el = _fdFactsEl('mCvVec'))) o.cvss_vector = String(el.value || '') || null;
-  if ((el = _fdFactsEl('mCw'))) o.cwe = String(el.value || '').trim();
+  if ((el = _fdFactsEl('mCw'))) o.cwe = _cweSaid(el.value);
   if ((el = _fdFactsEl('mAtt'))) o.attack = _attackTidy(el.value);
   _fdFactsCfs().forEach(function (cf) {
     var c = _fdFactsEl('cfld_' + cf.id);
@@ -43596,18 +43795,15 @@ function renderClients() {
   var q = S.searchQuery.toLowerCase();
   if (q) list = list.filter(function(c) { return (c.name || '').toLowerCase().indexOf(q) >= 0; });
 
-  var h = '<div class="page-header">';
-  if (canManage() || isContractor()) h += '<button class="btn btn-primary" onclick="openM(\'client\')">' + IC.plus + ' New Client</button>';
-  h += '</div>';
-
-  h = _pgRow(h, _arTabsHtml('clients', list));
+  var _clTabs = _arTabsHtml('clients', list), _clNew = canManage() || isContractor() ? _pgNew("openM('client')", 'New Client', !_clTabs) : '';
+  var h = _clTabs ? _pgRow('<div class="page-header">' + _clNew + '</div>', _clTabs) : '';
   var _arCl = _arArchivedTab('clients');
   var _clArchN = _arNArch('clients', list);
   list = _arOnTab('clients', list);
 
   var _colAssess = typeof assessmentsEnabled !== 'function' || assessmentsEnabled();
   var _colScans = typeof scanningEnabled === 'function' && scanningEnabled();
-  h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.client + (_arCl ? ' Archived Clients' : ' Clients') + '</span><span class="badge">' + list.length + '</span></div>'
+  h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.client + (_arCl ? ' Archived Clients' : ' Clients') + '</span>' + (_clTabs ? '' : _clNew) + '<span class="badge">' + list.length + '</span></div>'
     + _chipBarHtml('cl-list', [], _CLIENT_SORTS)
     + '<div class="mob-table"><table class="dt"><thead><tr>' + _arTh('clients') + '<th class="c-main">Client</th><th class="c-break">Contact</th>'
     + (_colAssess ? '<th>Assessments</th>' : '')
@@ -43627,7 +43823,7 @@ function renderClients() {
     h += '<td><div class="flex gap-1">';
     h += '<button class="btn btn-ghost btn-sm" onclick="viewClient(\'' + c.id + '\')" title="View">' + IC.eye + '</button>';
     if (canManage() || (isContractor() && c.created_by === S.profile.id)) h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'client\',\'' + c.id + '\')" title="Edit">' + IC.edit + '</button>';
-    if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="deleteClient(\'' + c.id + '\')" title="Delete" style="color:var(--red-text)">' + IC.trash + '</button>';
+    if (canManage()) h += _arRowHtml('clients', c, { del: 'deleteClient(\'' + c.id + '\')' });
     h += '</div></td></tr>';
   });
 
@@ -44787,7 +44983,7 @@ function renderKbLinkModal() {
   h += '<input class="form-input" id="kbLinkQ" placeholder="Search the library"'
     + ' oninput="_libLinkFilter(this.value)" value="' + esc(S._libLinkQ || '') + '" style="margin-bottom:0.6rem">';
   h += '<div id="kbLinkList">' + _libLinkListHtml(S._libLinkQ || '') + '</div>';
-  h += '</div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeM()">Cancel</button></div>';
+  h += '</div>';
   return h + '</div></div>';
 }
 function _libLinkMatch(title, q) {
@@ -44836,7 +45032,7 @@ function _richEditorHtml(id, html, placeholder) {
 
   h += '<button type="button" onmousedown="event.preventDefault();insertPageBreak(\'' + id + '\')" title="Page break (starts a new page in the report)">&#8863; Page Break</button>';
   h += '<button type="button" onmousedown="event.preventDefault();execCmd(\'removeFormat\')" title="Clear formatting">Clear</button>';
-  h += '<span class="hint" style="margin-left:auto">Paste screenshots (Ctrl+V)</span>';
+  h += '<span class="hint ed-hint">Paste screenshots (Ctrl+V)</span>';
   h += '</div>';
   h += '<div class="rich-editor" id="' + esc(id) + '" contenteditable="true" style="min-height:220px"'
     + (placeholder ? ' data-placeholder="' + esc(placeholder) + '"' : '') + '>'
@@ -45336,7 +45532,7 @@ function renderApproveTargetModal() {
     + '<button class="btn btn-primary" onclick="_ssSaveTarget(\'' + esc(clientId) + '\')">'
 
     + esc((S.modal || {}).then === 'scan'
-            ? _ssTargetWords().save + ' and scan'
+            ? _ssTargetWords().save + ' and Scan'
             : _ssTargetWords().save)
     + '</button></div>';
   return h;
@@ -45485,7 +45681,7 @@ function renderClientDetail() {
       h += '<td><div class="flex gap-1">';
       h += _propDlBtn(p, 'btn btn-ghost btn-table', '', 'PDF', _smDocBtnLabel('doc_proposal'));
       if (canManage()) h += '<button class="btn btn-ghost btn-table" onclick="reopenProposal(\'' + p.id + '\')" title="Reopen as Draft">' + IC.edit + '</button>';
-      if (canManage()) h += '<button class="btn btn-ghost btn-table" onclick="archiveProposal(\'' + p.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button>';
+      if (canManage()) h += _arRowHtml('proposals', p, { cls: 'btn btn-ghost btn-table', del: 'deleteProposal(\'' + p.id + '\')' });
       h += '</div></td>';
       h += '</tr>';
     });
@@ -45529,7 +45725,7 @@ function renderClientDetail() {
       h += '</td>';
       h += '<td><div class="flex gap-1">';
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'proposal\',\'' + p.id + '\',\'' + c.id + '\')" title="Edit">' + IC.edit + '</button>';
-      if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="archiveProposal(\'' + p.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button>';
+      if (canManage()) h += _arRowHtml('proposals', p, { del: 'deleteProposal(\'' + p.id + '\')' });
       h += '</div></td>';
       h += '</tr>';
     });
@@ -45553,7 +45749,7 @@ function renderClientDetail() {
       h += '<td><div class="flex gap-1" onclick="event.stopPropagation()">';
       h += _propDlBtn(p, 'btn btn-ghost btn-sm', '', 'Download', _smDocBtnLabel('doc_proposal'), '', pAssessment);
       if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="duplicateProposal(\'' + p.id + '\')" title="Duplicate"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
-      if (canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="archiveProposal(\'' + p.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button>';
+      if (canManage()) h += _arRowHtml('proposals', p, { del: 'deleteProposal(\'' + p.id + '\')' });
       h += '</div></td>';
       h += '</tr>';
     });
@@ -45637,7 +45833,7 @@ function renderClientDetail() {
     if (_cdColLoa) h += '<td onclick="event.stopPropagation()">' + renderLoAColumn(a) + '</td>';
     if (_showFbCd) h += '<td onclick="event.stopPropagation()">' + renderFeedbackStatus(a, false) + '</td>';
 
-    if (canManage()) h += '<td onclick="event.stopPropagation()"><div class="flex gap-1"><button class="btn btn-ghost btn-table" onclick="archiveAssessment(\'' + a.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button><button class="btn btn-ghost btn-table" onclick="deleteAssessment(\'' + a.id + '\')" title="Delete" style="color:var(--red-text)">' + IC.trash + '</button></div></td>';
+    if (canManage()) h += '<td onclick="event.stopPropagation()"><div class="flex gap-1">' + _arRowHtml('assessments', a, { cls: 'btn btn-ghost btn-table', del: 'deleteAssessment(\'' + a.id + '\')' }) + '</div></td>';
     h += '</tr>';
   });
   var _cdColCount = 3 + (_idsOn('assessment') ? 1 : 0) + (_cdColFindings ? 1 : 0) + (_cdColComments ? 1 : 0) + (_cdColProp ? 1 : 0) + (_cdColReport ? 1 : 0) + (_cdColLoa ? 1 : 0) + (_showFbCd ? 1 : 0) + (canManage() ? 1 : 0);
@@ -45789,7 +45985,7 @@ function renderClientDetail() {
             h += '<button class="btn btn-ghost btn-table" onclick="viewInvoiceInXero(\'' + inv.id + '\')" title="Open in Xero" style="color:#13B5EA">↗</button>';
           }
         }
-        if (canManage()) h += '<button class="btn btn-ghost btn-table" onclick="archiveInvoice(\'' + inv.id + '\')" title="Archive" style="color:var(--gray)">' + IC.x + '</button>';
+        if (canManage()) h += _invRowHtml(inv, { cls: 'btn btn-ghost btn-table' });
         h += '</div></td>';
       }
       h += '</tr>';
@@ -45872,15 +46068,15 @@ function renderUsers() {
   list.forEach(function(u) {
     h += '<div class="mob-card">';
     h += '<div class="mob-card-head">' + _plPersonHtml(u, isAccountOwner(u.id) ? '' : '') + _roleBadge(u.role) + '</div>';
-    if (_canSendTo(u)) h += '<div class="mob-card-badges">' + _sendButtons(u, true) + '</div>';
+    if (_canSendTo(u) || canModifyUser(u)) h += '<div class="mob-card-badges">' + _sendButtons(u, true);
     if (canModifyUser(u)) {
-      h += '<div class="mob-card-badges">';
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'viewcontractor\',\'' + u.id + '\')" style="color:var(--blue-ink)">' + IC.eye + ' Details</button>';
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'userrole\',\'' + u.id + '\')">' + IC.edit + ' Role</button>';
       if (_canResetMfaFor(u)) h += '<button class="btn btn-ghost btn-sm" onclick="adminResetMfa(\'' + u.id + '\', ' + jsArg(u.name) + ')" style="color:#d97706">' + IC.key + ' Reset MFA</button>';
       if (canHandOverTo(u)) h += '<button class="btn btn-ghost btn-sm" data-handover onclick="handOverAccount(\'' + u.id + '\')" style="color:var(--accent-ink)">' + IC.owner + ' Hand Over</button>';
-      h += '<button class="btn btn-ghost btn-sm btn-danger" onclick="deleteUser(\'' + u.id + '\')">' + IC.trash + '</button></div>';
+      h += '<button class="btn btn-ghost btn-sm btn-danger" onclick="deleteUser(\'' + u.id + '\')">' + IC.trash + '</button>';
     }
+    if (_canSendTo(u) || canModifyUser(u)) h += '</div>';
     h += '</div>';
   });
   h += '</div></div>';
@@ -45896,21 +46092,18 @@ function renderLibrary() {
   var sevOrder = {critical:0, high:1, medium:2, low:3, info:4};
   list = list.slice().sort(function(a, b) { var s = sevRank(a.severity) - sevRank(b.severity); return s !== 0 ? s : (b.cvss||0) - (a.cvss||0); });
 
-  var h = '<div class="page-header">';
-  if (canEdit()) h += '<button class="btn btn-primary" onclick="openM(\'kb\')">' + IC.plus + ' New Template</button>';
-  h += '</div>';
-
-  h = _pgRow(h, _arTabsHtml('library', list));
+  var _libTabs = _arTabsHtml('library', list), _libNew = canEdit() ? _pgNew("openM('kb')", 'New Template', !_libTabs) : '';
+  var h = _libTabs ? _pgRow('<div class="page-header">' + _libNew + '</div>', _libTabs) : '';
   var _arL = _arArchivedTab('library');
   var _libArchN = _arNArch('library', list);
   list = _arOnTab('library', list);
 
-  h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.library + (_arL ? ' Archived' : ' Library') + '</span><span class="badge">' + list.length + '</span></div><div class="mob-table"><table class="dt"><thead><tr>' + _arTh('library');
+  h += '<div class="card"><div class="card-header"><span class="card-title">' + IC.library + (_arL ? ' Archived' : ' Library') + '</span>' + (_libTabs ? '' : _libNew) + '<span class="badge">' + list.length + '</span></div><div class="mob-table"><table class="dt"><thead><tr>' + _arTh('library');
 
   var _libCols = [
     { k: 'category', get: function (k) { return '<td>' + esc(k.category || '') + '</td>'; } },
     { k: 'severity', get: function (k) { return '<td>' + badge(k.severity, k.severity) + '</td>'; } },
-    { k: 'cwe', get: function (k) { return '<td class="mono">' + esc(k.cwe || '') + '</td>'; } },
+    { k: 'cwe', get: function (k) { return '<td class="mono cwe-td">' + _cweHtml(k.cwe) + '</td>'; } },
   ].filter(function (c) {
 
     try {
@@ -45931,9 +46124,8 @@ function renderLibrary() {
     h += '<td><div class="flex gap-1">';
     var _canEditThis = canEdit() && (!isContractor() || k.created_by === S.profile.id);
     if (_canEditThis) {
-      if (_arL && _arMay('library', k)) h += '<button class="btn btn-ghost btn-sm" onclick="_arMove(\'library\',[\'' + k.id + '\'],false)" title="Restore" style="color:var(--green-ink)">' + IC.refresh + '</button>';
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'kb\',\'' + k.id + '\')" title="Edit">' + IC.edit + '</button>';
-      h += '<button class="btn btn-ghost btn-sm btn-danger" onclick="deleteKB(\'' + k.id + '\')" title="Delete">' + IC.trash + '</button>';
+      h += _arRowHtml('library', k, { del: 'deleteKB(\'' + k.id + '\')' });
     } else {
       h += '<button class="btn btn-ghost btn-sm" onclick="openM(\'kb\',\'' + k.id + '\')" title="View">' + IC.eye + '</button>';
     }
@@ -45952,7 +46144,7 @@ function renderLibrary() {
     h += '<div class="mob-card-head"><div class="mob-card-title">' + _arCardBox('library', k, k.title) + esc(k.title) + '</div></div>';
     h += '<div class="mob-card-badges">' + badge(k.severity, k.severity);
     if (k.category) h += ' <span class="badge" style="font-size:0.7rem">' + esc(k.category) + '</span>';
-    if (k.cwe) h += ' <span class="badge mono" style="font-size:0.7rem">' + esc(k.cwe) + '</span>';
+    if (_cweSaid(k.cwe)) h += ' <span class="badge mono" style="font-size:0.7rem">' + esc(k.cwe) + '</span>';
     h += '</div></div>';
   });
   h += '</div></div>';
@@ -46442,6 +46634,15 @@ function _astClientOf(f) {
   var a = _drawGet('assessments', f.assessment_id);
   return a ? a.client_id : null;
 }
+function _fbClientPage() { return !!(S.profile && S.profile.role === 'client' && feedbackEnabled() && !_clientAssessmentsOn(S.profile.client_id)); }
+function _fbFromLink() {
+  var v = window._pendingFeedback;
+  if (!v || !S.profile || !S.data || !Array.isArray(S.data.feedback)) return;
+  window._pendingFeedback = null;
+  if (S.profile.role !== 'client' || !feedbackEnabled()) return;
+  var a = (S.data.assessments || []).find(function (x) { return x.id === v; });
+  setTimeout(function () { try { openFeedback(a ? a.id : ''); } catch (e) {} }, 300);
+}
 function _oneLines() {
   document.querySelectorAll('.paylock h1,.gate h1').forEach(function (h) {
     h.style.fontSize = '';
@@ -46775,7 +46976,7 @@ async function _apiRevokeAll() {
 window._apiRevokeAll = _apiRevokeAll;
 function renderMyProfile__portal() {
   var u = S.profile;
-  if (!u || u.role === 'client') return '<div class="empty-page"><h2>Access Restricted</h2></div>';
+  if (!u || u.role === 'client') return _clientIdleHtml();
 
   var h = '<div class="mp">', L = '', R = '';
   h += '<div class="card mp-id"><div class="mp-id-in"><div class="mp-who">';
@@ -47243,13 +47444,134 @@ async function submitConPay() {
 } finally { _hideLoading(); }
 }
 function _isArchived(item) { return !!item.archived_at; }
+var _ARF_SINCE = 2025122503;
+function _fBoth(d) { d = d || (S && S.data) || {}; var l = d.findings || [], a = d.findings_archived; return a && a.length ? l.concat(a) : l; }
+function _qcBoth(d) { d = d || (S && S.data) || {}; var l = d.qa_comments || [], a = d.qa_archived; return a && a.length ? _rowsInOrder(l.concat(a), 'created_at', true) : l; }
+function _fFind(id) { return _fBoth().find(function (x) { return x && x.id === id; }) || null; }
+function _fJoin(test) {
+  var d = S.data, l = (d && d.findings_archived) || [];
+  var back = l.length ? l.filter(function (f) { return f && test(f); }) : [];
+  if (!back.length) return;
+  var is = {}; back.forEach(function (f) { is[f.id] = 1; });
+  d.findings_archived = l.filter(function (f) { return f && !is[f.id]; });
+  d.findings = (d.findings || []).concat(back);
+}
+function _fApart(fresh) {
+  var d = S.data;
+  if (!d || !Array.isArray(d.findings)) return;
+  var held = fresh ? [] : d.findings_archived || [], said = fresh ? [] : d.qa_archived || [];
+  var out = d.findings.filter(function (f) { return f && f.archived_at; }), back = held.filter(function (f) { return f && !f.archived_at; });
+  if (!out.length && !held.length && !said.length) { d.findings_archived = []; d.qa_archived = []; return; }
+  var now = {}, on = {}, arch = {};
+  out.forEach(function (f) { now[f.id] = 1; });
+  if (out.length || back.length) {
+    var here = {};
+    d.findings.forEach(function (f) { if (f && !f.archived_at) here[f.id] = 1; });
+    d.findings = d.findings.filter(function (f) { return !(f && f.archived_at); }).concat(back.filter(function (f) { return !here[f.id]; }));
+  }
+  d.findings_archived = held.filter(function (f) { return f && f.archived_at && !now[f.id]; }).concat(out);
+  if (!Array.isArray(d.qa_comments)) return;
+  d.findings_archived.forEach(function (f) { arch[f.id] = 1; });
+  var gone = d.qa_comments.filter(function (c) { return c && c.finding_id && arch[c.finding_id]; }), seen = {}, moved = {};
+  var come = said.filter(function (c) { return c && !arch[c.finding_id]; });
+  if (gone.length) { gone.forEach(function (c) { moved[c.id] = 1; }); d.qa_comments = d.qa_comments.filter(function (c) { return !(c && moved[c.id]); }); }
+  if (come.length) {
+    d.findings.forEach(function (f) { if (f) on[f.id] = 1; });
+    d.qa_comments.forEach(function (c) { if (c) seen[c.id] = 1; });
+    come = come.filter(function (c) { return on[c.finding_id] && !seen[c.id]; });
+    if (come.length) d.qa_comments = _rowsInOrder(d.qa_comments.concat(come), 'created_at', true);
+  }
+  d.qa_archived = said.filter(function (c) { return c && arch[c.finding_id] && !moved[c.id]; }).concat(gone);
+}
+window._fApart = _fApart;
+function _fArchMay(f) {
+  return !isContractor() || f.created_by === S.profile.id || _conOnWork((S.data.assessments || []).find(function (x) { return x.id === f.assessment_id; }));
+}
+async function _arDelFindings(ids) {
+  try { await _workEnsureFindings(ids, { retry: true }); } catch (e) {}
+  var gone = [], files = [];
+  for (var i = 0; i < ids.length; i++) {
+    var f = _fFind(ids[i]), own = f && !_workRowLight(f) ? _collectFindingStoragePaths(f) : [];
+    var res = await _deleteFindingRow(ids[i]);
+    if (res.error || !res.data || !res.data.length) continue;
+    gone.push(ids[i]); files = files.concat(own);
+  }
+  if (files.length) await _removeUnshared(files, { skipFindingIds: gone });
+  S.data.findings_archived = (S.data.findings_archived || []).filter(function (f) { return gone.indexOf(f.id) < 0; });
+
+  if (S.page === 'finding-detail' && S.currentFinding && gone.indexOf(S.currentFinding.id) >= 0) {
+    var a = (S.data.assessments || []).find(function (x) { return x.id === S.currentFinding.assessment_id; });
+    S.currentFinding = null; S.currentAssessment = a || null; S.page = a ? 'assessment-detail' : 'all-findings';
+  }
+  return gone;
+}
+function _fArchHtml(list, scope, o) {
+  o = o || {};
+  if (!_arOn('findings') || !list || !list.length) return '';
+  var st = _arSt(), on = !!(st.open && st.open[scope]);
+  var h = '<div class="card mb-4 f-arch" data-f-arch="' + esc(scope) + '"><div class="card-header"><span class="card-title">' + IC.archive + ' Archived Findings</span>'
+    + '<div class="flex gap-2" style="align-items:center"><span class="badge">' + list.length + '</span>'
+    + '<button type="button" class="btn btn-ghost btn-sm" aria-expanded="' + on + '" onclick="_fArchOpen(' + jsArg(scope) + ')">' + (on ? 'Hide' : 'Show') + '</button></div></div>';
+  if (!on) return h + '</div>';
+  var rows = list.slice().sort(function (a, b) { return String(b.archived_at || '').localeCompare(String(a.archived_at || '')); });
+  var shown = _sfWindow('arch:' + scope, rows);
+  var from = function (f) {
+    if (_isScanFinding(f)) { var run = (S.data.scan_runs || []).find(function (x) { return x.id === (f.scan_run_id || (Array.isArray(f.scan_run_ids) ? f.scan_run_ids[0] : null)); }); return run ? _ssRunName(run) : 'A scan'; }
+    var a = (S.data.assessments || []).find(function (x) { return x.id === f.assessment_id; });
+    return (a && a.name) || '';
+  };
+  var drawn = function (f, fn) { return _rtNeeds(f) ? _rtWith(f, fn) : fn(); };
+  var acts = function (f, o2) { return _arRowHtml('findings', f, Object.assign({ del: '_arDelete(\'findings\',[\'' + f.id + '\'])' }, o2)); };
+  var title = function (f) { return String(f.title || '').trim() || 'Untitled'; };
+  h += '<p class="hint f-arch-say">In no report or count. Restoring one puts it back as it was.</p>';
+  h += '<div class="mob-table"><table class="dt"><thead><tr>' + _arTh('findings') + '<th class="c-main">Finding</th><th>' + esc(_ffLabel('severity')) + '</th><th>' + esc(_ffLabel('status')) + '</th>'
+    + (o.from ? '<th>From</th>' : '') + '<th>Archived</th><th style="text-align:center">Actions</th></tr></thead><tbody>'
+    + shown.map(function (f) {
+      return drawn(f, function () {
+        return '<tr data-f-ar="' + f.id + '">' + _arTd('findings', f, title(f))
+          + '<td class="clickable" onclick="viewFinding(\'' + f.id + '\',\'' + (f.assessment_id || '') + '\')"><strong>' + _findingTitleHtml(f) + '</strong></td><td>' + badge(f.severity, f.severity) + '</td><td>' + badge(f.status, f.status) + '</td>'
+          + (o.from ? '<td class="small-text">' + esc(from(f)) + '</td>' : '') + '<td class="small-text">' + esc(fmtDate(f.archived_at)) + '</td><td class="fa-cell"><div class="flex gap-1">' + acts(f) + '</div></td></tr>';
+      });
+    }).join('') + '</tbody></table></div>';
+  h += '<div class="mob-cards" style="display:none">' + shown.map(function (f) {
+    return drawn(f, function () {
+      return '<div class="mob-card" data-f-ar="' + f.id + '" onclick="viewFinding(\'' + f.id + '\',\'' + (f.assessment_id || '') + '\')"><div class="mob-card-head"><div class="mob-card-title">' + _arCardBox('findings', f, title(f)) + _findingTitleHtml(f) + '</div><div class="mob-card-sub">'
+        + esc((o.from && from(f) ? from(f) + ', archived ' : 'Archived ') + fmtDate(f.archived_at)) + '</div></div><div class="mob-card-badges">' + badge(f.severity, f.severity) + ' ' + badge(f.status, f.status) + '</div>'
+        + '<div class="mob-card-acts" onclick="event.stopPropagation()">' + acts(f, { stop: true, words: true }) + '</div></div>';
+    });
+  }).join('') + '</div>' + _sfMoreHtml('arch:' + scope, shown.length, rows.length);
+  return h + '</div>' + _arBarHtml('findings');
+}
+function _fArchOpen(scope) {
+  var st = _arSt(), was = !!(st.open && st.open[scope]);
+  st.open = {}; st.sel.findings = {}; st.pick.findings = !was;
+  if (!was) st.open[scope] = true;
+  render();
+}
+window._fArchOpen = _fArchOpen;
+async function _bulkArchiveFindings() {
+  var ids = _findingSelIds();
+  if (!ids.length || !_arPuts('findings')) return;
+  var done = await _arMove('findings', ids, true);
+  if (done.length) _clearFindingSel();
+}
+window._bulkArchiveFindings = _bulkArchiveFindings;
 var _AR_SINCE = 2025112901;
 var _ARP = null;
 function _arDefs() {
   if (_ARP) return _ARP;
-  var inS = function (key) { return function (id) { return (S.data[key] || []).find(function (x) { return x && x.id === id; }); }; };
+  var inS = function (key) { var f = function (id) { return (S.data[key] || []).find(function (x) { return x && x.id === id; }); }; f.key = key; return f; };
   var roles = function (list) { return function () { return !!(S.profile && list.indexOf(S.profile.role) >= 0); }; };
   _ARP = {
+
+    findings: { table: 'findings', since: _ARF_SINCE, def: 'off', own: true, one: 'finding', many: 'findings', find: _fFind, rows: _fBoth,
+      can: canEdit, rowCan: _fArchMay, canDel: canDeleteFinding, del: function (ids) { return _arDelFindings(ids); },
+
+      after: function (rows, arch) {
+        rows.forEach(function (f) { if (arch) { f.archived_shown = !!f.client_visible; f.client_visible = false; } else { f.client_visible = !!(f.client_visible || f.archived_shown); f.archived_shown = null; } });
+        _fApart();
+      },
+      delNote: 'Their evidence and what was said of them in review go with them.' },
     assessments: { table: 'assessments', one: 'assessment', many: 'assessments', find: inS('assessments'), can: canManage, canDel: canManage,
       del: function (ids) { return _arDelAssessments(ids); },
       delNote: 'Their findings, files, comments, QA notes and timelines go with them, and so do the proposals and invoices made for them.' },
@@ -47290,9 +47612,138 @@ function _arDefs() {
       can: function () { return !!(S.profile && (['admin', 'senior', 'standard'].indexOf(S.profile.role) >= 0 || (isContractor() && contractorsLibraryOn()))); },
       rowCan: function (k) { return !isContractor() || (k && k.created_by === S.profile.id); },
       canDel: canManage,
-      del: function (ids) { return _arDelLibrary(ids); } }
+      del: function (ids) { return _arDelLibrary(ids); } },
+
+    'grc-programmes': _arThrough('programme', 'programmes', function () { return _grcSt().programmes || []; }, function () { return _grcManager(); }, function (p) { return p.status !== 'active'; },
+      'rpc_grc_remove', 'programme', function () { return _grcLoad(true); }, 'Everything in them goes with them: their controls, evidence and its files, policies, risks, vendors, audits and questionnaires.'),
+    purple: _arThrough('exercise', 'exercises', function () { return _purSt().list || []; }, function () { return _purManager(); }, function (x) { return x.status !== 'running'; },
+      'rpc_purple_remove', 'exercise', function () { return _purLoad(true); }, 'Every test in them goes with them. The findings their misses became stay on their engagements.'),
+    phishing: _arThrough('campaign', 'campaigns', function () { return _phiSt().list || []; }, function () { return _phiManager(); }, function (x) { return x.status === 'draft' || x.status === 'finished'; },
+      'rpc_phish_remove', 'campaign', function () { return _phiLoad(true); }, 'Their people and everything that happened to them go with them.')
   };
   return _ARP;
+}
+function _arThrough(one, many, rows, may, idle, rpc, kind, load, note) {
+  var area = { programme: 'grc-programmes', exercise: 'purple', campaign: 'phishing' }[one];
+  return { since: _ARF_SINCE, notYet: { programme: 'This programme is active: pause it or end it first, then archive it.', exercise: 'This exercise is running: finish it first, then archive it.',
+      campaign: 'This campaign has not finished: finish it or hold it back first, then archive it.' }[one], one: one, many: many, rows: rows, find: function (id) { return rows().find(function (x) { return x.id === id; }) || null; },
+    can: may, canDel: may, rowCan: function (x) { return !!x.archived_at || idle(x); }, delNote: note,
+    write: async function (ids, arch) {
+      var res = await _safeRpc('rpc_archive_put', { p_area: area, p_ids: ids, p_on: !!arch }), d = res && res.data;
+      if (!d || !d.success) throw new Error((d && d.error) || _errMsg(res && res.error) || 'the database did not answer');
+      return d.done || [];
+    },
+    del: async function (ids) {
+      var gone = [];
+      for (var i = 0; i < ids.length; i++) {
+        var res = await _safeRpc(rpc, { p_kind: kind, p_id: ids[i] }), d = res && res.data;
+        if (!d || !d.success) { if (!gone.length) throw new Error((d && d.error) || _errMsg(res && res.error) || 'the database did not answer'); continue; }
+        if (d.files && d.files.length) await _grcFilesGone(d.files);
+        gone.push(ids[i]);
+      }
+      await load();
+      return gone;
+    } };
+}
+var _AR_CHOICES = [['first', 'Archive, Then Delete', 'Each row has Archive, with Undo. Delete is in the archive.'],
+  ['both', 'Archive or Delete', 'Each row has both.'],
+  ['off', 'Delete Only', 'Each row has Delete. What is archived now stays in the archive until you restore or delete it.']];
+function _arAreas() {
+  var a = ((S.data && S.data.settings) || {}).archive_areas;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { a = null; } }
+  return a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+}
+function _arMode(page) {
+  var ok = function (v) { return v === 'first' || v === 'both' || v === 'off'; }, own = page ? _arAreas()[page] : null, d = page ? _arDefs()[page] : null;
+  if (ok(own)) return own;
+  if (d && d.def) return d.def;
+  var m = ((S.data && S.data.settings) || {}).archive_mode;
+  return ok(m) ? m : 'first';
+}
+function _arPuts(page) { return _arMode(page) !== 'off' && _arOn(page); }
+function _arAny(page) { var d = _arDef(page); return !!d && (d.rows ? d.rows() : S.data[d.find.key] || []).some(function (r) { return _arIsArch(page, r); }); }
+function _arMayDel(page, r) {
+  var d = _arDef(page);
+  if (!r || !d || !d.canDel || !d.canDel() || (d.delOk && !d.delOk(r))) return false;
+  return _arIsArch(page, r) || _arMode(page) !== 'first' || !_arOn(page);
+}
+function _arRowHtml(page, r, o) {
+  o = o || {};
+  if (!r) return '';
+  var arch = _arIsArch(page, r), h = '';
+  var b = function (js, title, ic, ink) {
+    return '<button type="button" class="' + (o.cls || 'btn btn-ghost btn-sm') + '"' + (o.modal ? ' data-mleft' : '') + ' onclick="' + (o.stop ? 'event.stopPropagation();' : '') + js + '" title="' + title + '"' + (o.words || o.modal ? '' : ' aria-label="' + title + '"') + ' style="' + (o.style || '') + 'color:var(--' + ink + ')">'
+      + ic + (o.words || o.modal ? ' ' + title : '') + '</button>';
+  };
+  var move = function (to) { return (o.modal ? '_arFromModal(' : '_arMove(') + '\'' + page + '\',' + (o.modal ? '\'' + esc(r.id) + '\'' : '[\'' + esc(r.id) + '\']') + ',' + to + ')'; };
+  var d = _arDef(page);
+  if (d && d.notYet && !arch && _arPuts(page) && !_arMay(page, r)) h += b('_arNotYet(\'' + page + '\')', 'Archive', IC.archive, 'gray');
+  if (_arMay(page, r)) h += arch ? b(move(false), 'Restore', IC.refresh, 'green-ink') : _arMode(page) !== 'off' ? b(move(true), 'Archive', IC.archive, 'gray') : '';
+  if (o.del && _arMayDel(page, r)) h += b(o.del, 'Delete', IC.trash, 'red-text');
+  return h;
+}
+function _arNotYet(page) { toast(_arDef(page).notYet, 'info'); }
+window._arNotYet = _arNotYet;
+function _arFootHtml(page, id, del) { return _arRowHtml(page, _arDef(page).find(id) || { id: id }, { modal: true, del: del }); }
+async function _arFromModal(page, id, to) {
+  if (_mIsDirty()) { toast('Save what you have changed first, or cancel it.', 'info'); return; }
+  var was = S.modal, done = await _arMove(page, [id], to);
+  if (done.length && S.modal === was) closeM();
+}
+function _arAreaList() {
+  var is = function (f) { return typeof f === 'function' && !!f(); };
+  return [['assessments', 'Assessments', is(assessmentsEnabled)], ['findings', 'Findings', is(_findingsAreaOn)], ['clients', 'Clients', true],
+    ['proposals', 'Proposals', is(proposalsEnabled)], ['invoices', 'Invoices', is(invoicesEnabled)], ['contacts', 'Contact Requests', is(contactsEnabled)],
+    ['meetings', 'Meetings', is(meetingsEnabled)], ['feedback', 'Feedback', is(feedbackEnabled)], ['retests', 'Retest Requests', is(assessmentsEnabled)],
+    ['scans', 'Scans', is(scanningEnabled)], ['library', 'Library', is(libraryEnabled)], ['assets', 'Assets', is(assetsEnabled)],
+    ['grc-programmes', 'GRC Programmes', is(grcEnabled)], ['purple', 'Purple Team Exercises', is(purpleEnabled)], ['phishing', 'Phishing Campaigns', is(phishingEnabled)]];
+}
+function _arSettingsHtml() {
+  var s = S.data.settings || {}, own = Object.prototype.hasOwnProperty, has = own.call(s, 'archive_mode'), areas = own.call(s, 'archive_areas');
+  var list = areas ? _arAreaList().filter(function (x) { return x[2]; }) : [];
+
+  var m = areas ? list.reduce(function (t, x) { var v = _arMode(x[0]); return x[0] === 'retests' && t !== 'off' && v !== 'off' ? t : t === '' || t === v ? v : 'mixed'; }, '') : _arMode();
+  var h = '<div class="card mb-4" id="set_archive"><div class="card-header"><span class="card-title">' + IC.archive + ' Archiving and Deleting</span>'
+    + (has ? '<span style="margin-left:auto;font-size:0.66rem;color:var(--green-ink);border:1px solid rgba(34,197,94,0.3);background:rgba(34,197,94,0.08);padding:0.1rem 0.4rem;border-radius:99px;font-weight:600">Saved automatically</span>' : '') + '</div><div class="card-body">';
+  if (!has) return h + '<p class="set-p" style="margin-bottom:0">Each row has Archive, and Delete is on the Archived tab. Changing that needs your database\u2019s latest update.</p></div></div>';
+  h += '<p class="set-p">What each row in your lists offers your team' + (areas ? ': the same in every area, or area by area.' : '.') + '</p>'
+    + '<div class="ar-choices" role="radiogroup" aria-label="' + (areas ? 'In every area' : 'Archiving and deleting') + '">' + _AR_CHOICES.map(function (c) {
+      return '<button type="button" class="ar-choice' + (c[0] === m ? ' is-on' : '') + '" role="radio" aria-checked="' + (c[0] === m) + '" onclick="_arModeSet(\'' + c[0] + '\')"><span class="ar-dot" aria-hidden="true"></span><span><b>' + c[1] + '</b><span>' + c[2] + '</span></span></button>';
+    }).join('') + '</div>';
+  if (!areas) return h + '<p class="set-p" style="margin:0.7rem 0 0">Choosing it area by area needs your database\u2019s latest update.</p></div></div>';
+  h += '<div class="form-label ar-areas-t">Area by Area</div><div class="ar-areas">' + list.map(function (x) {
+    var v = _arMode(x[0]), only = x[0] === 'retests';
+    var opts = only ? [['first', 'Archive'], ['off', 'No Archive']] : _AR_CHOICES;
+    return '<label class="ar-area" for="ar_area_' + x[0] + '"><span>' + esc(x[1]) + '</span><select class="form-select" id="ar_area_' + x[0] + '" onchange="_arAreaSet(\'' + x[0] + '\',this.value)">'
+      + opts.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === (only && v === 'both' ? 'first' : v) ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></label>';
+  }).join('') + '</div>';
+  return h + '</div></div>';
+}
+function _arModeSet(v) {
+  if (!_AR_CHOICES.some(function (c) { return c[0] === v; })) return;
+  var patch = { archive_mode: v };
+  if (Object.prototype.hasOwnProperty.call(S.data.settings || {}, 'archive_areas')) { patch.archive_areas = {}; _arAreaList().forEach(function (x) { patch.archive_areas[x[0]] = v; }); }
+  return _arPutChoice(patch);
+}
+window._arModeSet = _arModeSet;
+function _arAreaSet(page, v) {
+  if (v === _arMode(page) || !_AR_CHOICES.some(function (c) { return c[0] === v; })) return;
+  var all = Object.assign({}, _arAreas());
+  all[page] = v;
+  return _arPutChoice({ archive_areas: all });
+}
+window._arAreaSet = _arAreaSet;
+async function _arPutChoice(patch) {
+  var was = {}, keys = Object.keys(patch);
+  var put = function (from) { keys.forEach(function (k) { S.data.settings[k] = from[k]; }); };
+  try {
+    var sid = (S.data.settings || {}).id || await _ensureSettingsId();
+    keys.forEach(function (k) { was[k] = S.data.settings[k]; });
+    put(patch); render();
+    var res = await _setPut(patch, sid);
+    if (res && res.error) throw res.error;
+    put(patch);
+  } catch (e) { put(was); render(); toast('Could not save that: ' + (e.message || e), 'error'); }
 }
 function _arDef(page) { return _arDefs()[page] || null; }
 function _arOn(page) {
@@ -47316,7 +47767,10 @@ function _arPick(page) {
   try { var b = document.querySelector('[data-ar-pick="' + page + '"]'); if (b) b.focus({ preventScroll: true }); } catch (e) {}
 }
 window._arPick = _arPick;
-function _arTab(page) { return _arOn(page) && _arSt().tab[page] === 'archived' ? 'archived' : 'active'; }
+function _arTab(page) {
+  if ((_arDef(page) || {}).own) return 'archived';
+  return _arOn(page) && _arSt().tab[page] === 'archived' && (_arMode(page) !== 'off' || _arAny(page)) ? 'archived' : 'active';
+}
 function _arArchivedTab(page) { return _arTab(page) === 'archived'; }
 function _arOnTab(page, rows) {
   var want = _arArchivedTab(page);
@@ -47333,6 +47787,7 @@ function _arGo(page, tab) {
 }
 window._arGo = _arGo;
 function _arQuickSets(page) {
+  if (!_arPuts(page)) return [];
   var may = function (r) { return _arMay(page, r) && !_arIsArch(page, r); };
   if (page === 'retests') return [['Retested', (_retestLists().done || []).filter(may)]];
   if (page === 'meetings') {
@@ -47363,15 +47818,21 @@ function _arTabsHtml(page, rows, mid) {
       + '" data-ar-tab="' + k + '" onclick="_arGo(\'' + page + '\',\'' + k + '\')">' + label + '<span class="ar-n">' + c + '</span></button>';
   };
 
-  var pk = _arPicking(page), d = _arDef(page);
+  var pk = _arPicking(page), d = _arDef(page), mode = _arMode(page), del = d.canDel();
+  var does = t === 'archived' ? 'archive, restore or delete' : mode === 'off' ? 'delete' : mode === 'both' && del ? 'archive or delete' : 'archive';
   var sel = '<button type="button" class="btn btn-ghost btn-sm ar-pick" data-ar-pick="' + page + '" aria-pressed="' + (pk ? 'true' : 'false') + '"'
-    + ' title="' + esc(pk ? 'Take the boxes away' : 'Tick ' + d.many + ' to archive' + (t === 'archived' ? ', restore or delete' : '') + ' them together') + '"'
+    + ' title="' + esc(pk ? 'Take the boxes away' : 'Tick ' + d.many + ' to ' + does + ' them together') + '"'
     + ' onclick="_arPick(\'' + page + '\')">' + (pk ? 'Done' : 'Select') + '</button>';
+
+  if (mode === 'off' && !a) return del || mid ? '<div class="ar-tabs-row ar-solo">' + (mid ? '<div class="ar-mid">' + mid + '</div>' : '') + (del ? sel : '') + '</div>' : '';
   var qk = '';
   if (t === 'active') _arQuickSets(page).forEach(function (q, i) {
-    if (q[1].length) qk += '<button type="button" class="btn btn-ghost btn-sm ar-quick" data-ar-quick="' + page + '" onclick="_arQuick(\'' + page + '\',' + i + ')" title="' + esc('Archive every one of these, with Undo') + '">' + IC.x + ' Archive ' + q[1].length + ' ' + esc(q[0]) + '</button>';
+    if (q[1].length) qk += '<button type="button" class="btn btn-ghost btn-sm ar-quick" data-ar-quick="' + page + '" onclick="_arQuick(\'' + page + '\',' + i + ')" title="' + esc('Archive every one of these, with Undo') + '">' + IC.archive + ' Archive ' + q[1].length + ' ' + esc(q[0]) + '</button>';
   });
   return '<div class="ar-tabs-row"><div class="ar-tabs" role="tablist" aria-label="Active or archived" data-ar-tabs="' + page + '">' + b('active', 'Active', n) + b('archived', 'Archived', a) + '</div>' + (mid ? '<div class="ar-mid">' + mid + '</div>' : '') + qk + sel + '</div>';
+}
+function _pgNew(js, label, head) {
+  return '<button class="btn btn-primary' + (head ? ' btn-sm' : '') + '" onclick="' + js + '">' + IC.plus + ' ' + label + '</button>';
 }
 function _pgRow(head, tabs) {
   if (!tabs || !/<(?:button|a|select|input)\b/.test(head)) return head + tabs;
@@ -47400,7 +47861,8 @@ function _arBarHtml(page) {
   if (t === 'active') {
 
     if (page === 'retests' && _raOn()) h += '<button type="button" class="btn btn-primary btn-sm" data-ar-do="assign" onclick="_rtAssign(_arIds(\'retests\'),\'take\')">' + IC.user + ' Assign to Me</button>';
-    h += '<button type="button" class="btn ' + (page === 'retests' && _raOn() ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-ar-do="archive" onclick="_arDo(\'' + page + '\',\'archive\')">' + IC.x + ' Archive</button>';
+    if (_arMode(page) !== 'off') h += '<button type="button" class="btn ' + (page === 'retests' && _raOn() ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-ar-do="archive" onclick="_arDo(\'' + page + '\',\'archive\')">' + IC.archive + ' Archive</button>';
+    if (_arMode(page) !== 'first' && d.canDel && d.canDel()) h += '<button type="button" class="btn btn-danger btn-sm" data-ar-do="delete" onclick="_arDo(\'' + page + '\',\'delete\')">' + IC.trash + ' Delete</button>';
   } else {
     h += '<button type="button" class="btn btn-primary btn-sm" data-ar-do="restore" onclick="_arDo(\'' + page + '\',\'restore\')">' + IC.refresh + ' Restore</button>';
     if (d.canDel && d.canDel()) h += '<button type="button" class="btn btn-danger btn-sm" data-ar-do="delete" onclick="_arDo(\'' + page + '\',\'delete\')">' + IC.trash + ' Delete</button>';
@@ -47443,6 +47905,7 @@ function _arTick(cb) {
   _arSel(page)[id] = !!cb.checked;
 
   _arBoxes(page).forEach(function (x) { if (x !== cb && x.getAttribute('data-id') === id) x.checked = cb.checked; });
+  if (page === 'findings' && cb.checked && _findingSelIds().length) document.querySelectorAll('.fsel').forEach(function (x) { x.checked = false; }), _findingSelChanged();
   _arSync(page);
 }
 window._arTick = _arTick;
@@ -47517,7 +47980,11 @@ async function _arMove(page, ids, arch, o) {
   var done = [];
   _showLoading();
   try {
-    var gs = Object.keys(groups);
+    var gs = d.write ? [] : Object.keys(groups);
+    if (d.write) {
+      done = await d.write(rows.map(function (r) { return r.id; }), arch);
+      rows.forEach(function (r) { if (done.indexOf(r.id) >= 0) r.archived_at = arch ? new Date().toISOString() : null; });
+    }
     for (var g = 0; g < gs.length; g++) {
       var G = groups[gs[g]];
       await _inParts(G.ids, function (part) {
@@ -47533,6 +48000,7 @@ async function _arMove(page, ids, arch, o) {
   } finally { _hideLoading(); }
   var s = _arSel(page);
   done.forEach(function (id) { delete s[id]; });
+  if (d.after && done.length) d.after(rows.filter(function (r) { return done.indexOf(r.id) >= 0; }), arch);
   render();
   var refused = rows.length - done.length;
   if (o.quiet) {
@@ -47567,8 +48035,9 @@ function _arUndoToast(msg, undo) {
 }
 async function _arDelete(page, ids) {
   var d = _arDef(page);
-  if (!d || !d.del || !(d.canDel && d.canDel()) || !_arArchivedTab(page)) return;
-  var rows = ids.map(d.find).filter(function (r) { return r && _arIsArch(page, r); });
+  var from = _arArchivedTab(page);
+  if (!d || !d.del || !(d.canDel && d.canDel()) || !(from || _arMode(page) !== 'first')) return;
+  var rows = ids.map(d.find).filter(function (r) { return r && _arIsArch(page, r) === from; });
   var ok = d.delOk ? rows.filter(d.delOk) : rows;
   var kept = rows.length - ok.length;
   if (!ok.length) { toast(d.delNo || ('None of those can be deleted'), 'info'); return; }
@@ -47576,7 +48045,7 @@ async function _arDelete(page, ids) {
     + (d.delNote ? '<p style="margin-top:0.5rem">' + esc(d.delNote) + '</p>' : '')
     + (kept ? '<p style="margin-top:0.5rem">' + esc(_arCount(d, kept)) + ' of those selected ' + (kept === 1 ? 'is' : 'are') + ' kept. ' + esc(d.delNo || '') + '</p>' : '')
     + '<p style="color:var(--red-text);font-weight:600;margin-top:0.5rem">This cannot be undone.</p>';
-  if (!(await confirmAsync(msg, { title: 'Delete ' + (ok.length === 1 ? d.one : d.many), confirmText: 'Delete', danger: true }))) return;
+  if (!(await confirmAsync(msg, { title: 'Delete ' + (ok.length === 1 ? d.one : d.many).replace(/\b(?!of\b)[a-z]/g, function (c) { return c.toUpperCase(); }), confirmText: 'Delete', danger: true }))) return;
   var gone = [], refused = null;
   _showLoading();
   try { gone = (await d.del(ok.map(function (r) { return r.id; }))) || []; }
@@ -47632,10 +48101,6 @@ async function _archiveItems(table, items, label) {
   if (!items.length) { toast('Nothing to archive', 'info'); return; }
   var page = { assessments: 'assessments', proposals: 'proposals', invoices: 'invoices' }[table];
   return _arMove(page, items.map(function (i) { return i.id; }), true);
-}
-async function _restoreItem(table, id, label) {
-  var page = { assessments: 'assessments', proposals: 'proposals', invoices: 'invoices' }[table];
-  return _arMove(page, [id], false);
 }
 function archiveDeliveredAssessments() { _archiveItems('assessments', (S.data.assessments||[]).filter(function(a){return a.status==='delivered'&&!_isArchived(a);}), 'Delivered Assessments'); }
 async function duplicateAssessment(id) {
@@ -47698,11 +48163,6 @@ async function duplicateAssessment(id) {
   } finally { _hideLoading(); }
 }
 window.duplicateAssessment = duplicateAssessment;
-function archiveAssessment(id) {
-  if (!canManage()) return;
-  return _arMove('assessments', [id], true);
-}
-function restoreAssessment(id) { _restoreItem('assessments', id, 'Assessment'); }
 async function _arDelAssessments(ids) {
   var items = (S.data.assessments || []).filter(function (a) { return ids.indexOf(a.id) >= 0; });
   if (!items.length) return [];
@@ -47718,7 +48178,7 @@ async function _arDelAssessments(ids) {
   try { await _workEnsure(ids, { retry: true }); } catch (e) {}
   try {
     var _evPaths = [];
-    (S.data.findings || []).filter(function(f) { return ids.indexOf(f.assessment_id) >= 0 && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
+    _fBoth().filter(function(f) { return ids.indexOf(f.assessment_id) >= 0 && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
       _evPaths = _evPaths.concat(_collectFindingStoragePaths(f));
     });
     if (_evPaths.length) { await supabaseClient.storage.from('assessment-files').remove(_evPaths); }
@@ -47804,11 +48264,12 @@ function renderCalendarPage(mode) {
   var statusLabels = { draft: 'Pending', active: 'Active', completed: 'Completed', delivered: 'Delivered' };
   var needsLead = allAssessments.filter(function(a) { return !a.lead_id && _assTier(a) !== 2; });
 
-  var h = '<div class="page-header" style="flex-wrap:wrap;gap:0.5rem"><div style="display:flex;align-items:center;gap:0.5rem">';
+  var h = '<div class="page-header" style="flex-wrap:wrap;gap:0.5rem"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.5rem">';
   h += '<button class="btn btn-ghost btn-sm" onclick="S.calWeekOffset--;render()" style="padding:4px 6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>';
   h += '<button class="btn btn-ghost btn-sm" onclick="S.calWeekOffset=0;render()" style="font-size:0.72rem;font-family:var(--font-mono);padding:4px 8px">Today</button>';
   h += '<button class="btn btn-ghost btn-sm" onclick="S.calWeekOffset++;render()" style="padding:4px 6px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>';
-  h += '<span class="mono" style="font-size:0.82rem;font-weight:600;margin-left:0.3rem">' + days[0].getDate() + ' ' + monthNames[days[0].getMonth()] + ' - ' + days[6].getDate() + ' ' + monthNames[days[6].getMonth()] + ' ' + days[6].getFullYear() + '</span>';
+  h += '<span class="mono" style="font-size:0.82rem;font-weight:600;margin-left:0.3rem;white-space:nowrap">' + days[0].getDate() + ' ' + monthNames[days[0].getMonth()] + ' - ' + days[6].getDate() + ' ' + monthNames[days[6].getMonth()] + ' ' + days[6].getFullYear() + '</span>';
+  if (!testingMode && _mtgMay()) h += '<button class="btn btn-primary btn-sm" onclick="_calNew()" style="white-space:nowrap">' + IC.plus + ' New Meeting</button>';
   h += '</div>';
 
   h += '<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">';
@@ -47967,8 +48428,32 @@ function renderCalendarPage(mode) {
     return h;
   }
 
+  var _calAt = function (m) { var p = String(m.meeting_time || '09:00').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); };
+  var _calMins = function (m) { return Math.max(30, parseInt(m.duration_minutes, 10) || 30); };
+  var _calShown = allMeetings.filter(function (m) {
+    if (dayStrs.indexOf(m.meeting_date) < 0) return false;
+    var who = allAtt.filter(function (a) { return a.meeting_id === m.id && a.status === 'joined'; }).map(function (a) { return a.user_id; });
+    if (m.assigned_to) who.push(m.assigned_to);
+    return S.calFilter === 'everyone' || who.some(function (u) { return showUserIds.indexOf(u) >= 0; });
+  });
+  var hrFrom = 8, hrTo = 18;
+  _calShown.forEach(function (m) { hrFrom = Math.min(hrFrom, Math.floor(_calAt(m) / 60)); hrTo = Math.max(hrTo, Math.min(24, Math.ceil((_calAt(m) + _calMins(m)) / 60))); });
+
+  var _calLane = {};
+  dayStrs.forEach(function (ds) {
+    var day = _calShown.filter(function (m) { return m.meeting_date === ds; }).sort(function (a, b) { return _calAt(a) - _calAt(b) || _calMins(b) - _calMins(a); });
+    var group = [], ends = [], until = -1;
+    var close = function () { group.forEach(function (g) { _calLane[g.id] = [g.lane, ends.length]; }); group = []; ends = []; until = -1; };
+    day.forEach(function (m) {
+      var a = Math.floor(_calAt(m) / 30) * 30, z = a + Math.ceil(_calMins(m) / 30) * 30, l = 0;
+      if (group.length && a >= until) close();
+      while (l < ends.length && ends[l] > a) l++;
+      ends[l] = z; until = Math.max(until, z); group.push({ id: m.id, lane: l });
+    });
+    close();
+  });
   var timeSlots = [];
-  for (var hr = 8; hr < 18; hr++) { timeSlots.push(String(hr).padStart(2, '0') + ':00'); timeSlots.push(String(hr).padStart(2, '0') + ':30'); }
+  for (var hr = hrFrom; hr < hrTo; hr++) { timeSlots.push(String(hr).padStart(2, '0') + ':00'); timeSlots.push(String(hr).padStart(2, '0') + ':30'); }
 
   var cellH = 28;
   var colW = 'calc((100% - 52px) / 7)';
@@ -47991,47 +48476,38 @@ function renderCalendarPage(mode) {
   h += '<div style="position:relative">';
   timeSlots.forEach(function(t, ti) {
     var isHour = t.endsWith(':00');
-    h += '<div style="display:flex;height:' + cellH + 'px;border-bottom:1px ' + (isHour ? 'solid' : 'dotted') + ' ' + (isHour ? 'var(--border)' : 'rgba(255,255,255,0.03)') + '">';
-    h += '<div style="width:52px;flex-shrink:0;padding-right:6px;text-align:right;font-size:0.62rem;font-family:var(--font-mono);color:var(--gray);line-height:' + cellH + 'px">' + (isHour ? t : '') + '</div>';
+
+    h += '<div class="cal-row' + (isHour ? '' : ' is-half') + '" style="height:' + cellH + 'px"><div class="cal-hr">' + (isHour ? t : '') + '</div>';
     days.forEach(function(d, di) {
       var isToday = dayStrs[di] === todayStr;
-      h += '<div style="flex:1;border-left:1px solid var(--border);' + (isToday ? 'background:rgba(234,179,8,0.03)' : '') + '"></div>';
+
+      h += '<div' + (_mtgMay() ? ' class="cal-slot" title="New meeting, ' + dayNames[di] + ' ' + days[di].getDate() + ' ' + monthNames[days[di].getMonth()] + ', ' + t + '" onclick="_calNew(\'' + dayStrs[di] + '\',\'' + t + '\')"' : '') + ' style="flex:1;border-left:1px solid var(--border);' + (isToday ? 'background-color:rgba(234,179,8,0.03)' : '') + '"></div>';
     });
     h += '</div>';
   });
 
-  allMeetings.forEach(function(mtg) {
+  _calShown.forEach(function(mtg) {
     var di = dayStrs.indexOf(mtg.meeting_date);
-    if (di < 0) return;
     var mtgAtt = allAtt.filter(function(a) { return a.meeting_id === mtg.id && a.status === 'joined'; });
-    var mtgUserIds = mtgAtt.map(function(a) { return a.user_id; });
-    if (mtg.assigned_to) mtgUserIds.push(mtg.assigned_to);
-    var visible = S.calFilter === 'everyone' || mtgUserIds.some(function(uid) { return showUserIds.indexOf(uid) >= 0; });
-    if (!visible) return;
-
-    var tp = mtg.meeting_time ? mtg.meeting_time.split(':') : ['09', '00'];
-    var mtgHr = parseInt(tp[0]) || 9;
-    var mtgMin = parseInt(tp[1]) || 0;
-    if (mtgHr < 8) mtgHr = 8;
-    var slotIdx = Math.max(0, (mtgHr - 8) * 2 + (mtgMin >= 30 ? 1 : 0));
-    var durSlots = Math.max(1, Math.ceil((mtg.duration_minutes || 30) / 30));
+    var slotIdx = Math.floor((_calAt(mtg) - hrFrom * 60) / 30);
+    var durSlots = Math.max(1, Math.min(timeSlots.length - slotIdx, Math.ceil(_calMins(mtg) / 30)));
     var top = slotIdx * cellH;
     var height = durSlots * cellH;
+    var lane = _calLane[mtg.id] || [0, 1];
 
-    var left = 'calc(52px + ' + di + ' * ' + colW + ' + 2px)';
-    var width = 'calc(' + colW + ' - 6px)';
+    var left = 'calc(52px + ' + di + ' * ' + colW + ' + 2px + ' + lane[0] + ' * (' + colW + ' - 4px) / ' + lane[1] + ')';
+    var width = 'calc((' + colW + ' - 4px) / ' + lane[1] + ' - 2px)';
 
     var pc = '#6264a7', pk = '--ink-d:' + _sevReadable(pc, false) + ';--ink-l:' + _sevReadable(pc, true) + ';';
     var pLabels = { teams: 'Teams' };
     var attInitials = mtgAtt.map(function(a) { return (_nameNow(a.user_id, a.user_name) || '?')[0]; }).join('');
+    var may = _mtgMay(), link = _mtgLink(mtg);
 
-    h += '<div onclick="joinMeetingLink(\'' + mtg.id + '\')" style="position:absolute;top:' + top + 'px;left:' + left + ';width:' + width + ';min-height:' + Math.max(height - 1, cellH - 1) + 'px;background:' + pc + '22;border:1px solid ' + pc + '55;border-left:3px solid ' + pc + ';cursor:pointer;z-index:5;border-radius:3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:2px 6px" title="' + esc(mtg.client_name) + ' - ' + esc(mtg.meeting_time) + ' (' + (pLabels[mtg.meeting_type] || 'Teams') + ')' + (mtg.meeting_link ? '&#10;Click to join' : '&#10;Click to edit') + '">';
-    h += '<div class="cal-ink" style="' + pk + 'font-size:0.6rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere">' + esc(mtg.client_name) + '</div>';
+    h += '<div class="cal-mtg" role="button" tabindex="0" onclick="openM(\'meeting\',\'' + mtg.id + '\')" onkeydown="if((event.key===\'Enter\'||event.key===\' \')&&event.target===this){event.preventDefault();this.click()}" style="top:' + top + 'px;left:' + left + ';width:' + width + ';min-height:' + Math.max(height - 1, cellH - 1) + 'px;background:' + pc + '22;border:1px solid ' + pc + '55;border-left:3px solid ' + pc + '" title="' + esc(mtg.client_name) + ', ' + esc(mtg.meeting_time) + (link ? ', ' + (pLabels[mtg.meeting_type] || 'Teams') : '') + (may ? '&#10;Open it to change it' : '') + '">';
+    h += '<div class="cal-mtg-t"><span class="cal-ink" style="' + pk + '">' + esc(mtg.client_name) + '</span>'
+      + (link ? '<a class="cal-ink cal-mtg-j" style="' + pk + '" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" title="Join the Teams meeting" onclick="event.stopPropagation()">Join</a>' : '') + '</div>';
     if (height >= cellH * 2) {
-      h += '<div style="font-size:0.52rem;color:var(--gray);overflow-wrap:anywhere">' + esc(mtg.meeting_time) + ' ' + (pLabels[mtg.meeting_type] || '') + (attInitials ? ' · ' + attInitials : '') + '</div>';
-    }
-    if (mtg.meeting_link && height >= cellH * 3) {
-      h += '<div class="cal-ink" style="' + pk + 'font-size:0.5rem;margin-top:1px">Click to join</div>';
+      h += '<div class="cal-mtg-d">' + esc(mtg.meeting_time) + ' ' + (pLabels[mtg.meeting_type] || '') + (attInitials ? ' \u00b7 ' + attInitials : '') + (mtg.status === 'pending' ? ' \u00b7 to confirm' : '') + '</div>';
     }
     h += '</div>';
   });
@@ -54274,15 +54750,21 @@ function renderStaffFindings() {
 
   var _assF = assessmentsEnabled();
   var _any = (_assF ? mineWritten.length + otherWritten.length : 0) + (_scans ? scanFindings.length : 0);
+
+  var _arcF = _fArchHtml((S.data.findings_archived || []).filter(function (f) {
+    var a = byId[f.assessment_id];
+    return !(a && _isArchived(a)) && (_isScanFinding(f) ? _scans : _assF);
+  }), 'all', { from: true });
   if (!_any) {
-    h += '<div class="card"><div class="card-body"><p class="text-muted">No findings yet.</p></div></div>';
-    return h;
+    h += '<div class="card mb-4"><div class="card-body"><p class="text-muted">No findings yet.</p></div></div>';
+    return h + _arcF;
   }
 
   if (_assF) h += _staffFindingsCardHtml(mineWritten, 'My Assessment Findings', { scope: 'sf-mine' });
   if (_assF) h += _staffFindingsCardHtml(otherWritten, 'Other Assessment Findings', { scope: 'sf-other' });
   if (_scans) h += _staffFindingsCardHtml(scanFindings, 'Scan Findings', { scan: true, scope: 'sf-scan' });
 
+  h += _arcF;
   h += _findingBulkBarHtml(false);
   return h;
 }
@@ -54468,7 +54950,7 @@ function renderSettings__portal() {
   if (_SET_MOVED[S.settingsTab]) {
     var _wasTab = S.settingsTab;
     S.settingsTab = _SET_MOVED[_wasTab];
-    if (_wasTab === 'report_templates') setTimeout(function () { var el = document.getElementById('set_doc_report'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 80);
+    if (_wasTab === 'report_templates') setTimeout(function () { var el = document.getElementById('set_doc_report'); if (el && el.scrollIntoView) { _aiSecHas(el); el.scrollIntoView({ block: 'start' }); } }, 80);
   }
 
   try { localStorage.setItem('pental_settings_tab', S.settingsTab); } catch(e) {}
@@ -54606,6 +55088,7 @@ function renderSettings__portal() {
   h += '<button class="settings-tabs-scroll settings-tabs-scroll-right" type="button" aria-label="Scroll tabs right" onclick="_scrollSettingsTabs(1)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>';
   h += '</div>';
   h += '</nav><div class="set-main">';
+  var _secAt = h.length;
 
   requestAnimationFrame(function() {
     _updateSettingsTabScrollArrows();
@@ -54726,7 +55209,7 @@ function renderSettings__portal() {
   h += '</div></div>';
 
   var _notifColor = s.notification_color || '#f97316';
-  var _toastColor = s.toast_success_color || '#22c55e';
+  var _toastColor = _toastGreen(s);
   h += '<div style="flex:0 1 auto;min-width:0;max-width:100%"><div class="form-label" style="margin-bottom:0.35rem;font-size:0.8rem">Alerts</div>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end">';
 
@@ -55033,6 +55516,7 @@ function renderSettings__portal() {
   if (_st === 'assessments') {
   if (assessmentsEnabled()) {
 
+  h += _setSec('codes', 'Codes and Types');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.doc + ' Reference Codes</span></div><div class="card-body">';
   h += '<p class="hint" style="margin-bottom:0.6rem">Engagements are numbered (TSST-002), and the code appears in tables, on the engagement, in exports and in your documents.</p>';
   h += '<label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;cursor:pointer">';
@@ -55068,6 +55552,7 @@ function renderSettings__portal() {
   h += '<button class="btn btn-primary" onclick="saveSettings()">Save Lead Tester Card</button>';
   h += '</div></div>';
 
+  h += _setSec('sections', 'Assessment Sections');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.doc + ' Assessment Sections</span></div><div class="card-body">';
 
   h += '<p class="hint" style="margin-bottom:0.6rem">Every assessment section your reports can use. Rename a heading, give it an icon, or add your own with the button below.</p>';
@@ -55104,26 +55589,30 @@ function renderSettings__portal() {
 
   if (_st === 'library') {
 
-    h += _lbiCardHtml();
+    h += _setSec('library', 'Finding Library');
     h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.library + ' Finding Library</span></div><div class="card-body">';
     h += _flibBrowserHtml();
     h += '<p class="hint" style="margin-top:1rem">Your own library is the <a href="#" onclick="event.preventDefault();nav(\'library\')">Library page</a>: what you add is there. Whether every finding you write is added to your library, and whether a rewritten finding replaces its wording, are under <a href="#" onclick="event.preventDefault();_setGoTab(\'findings\')">Findings</a>.</p>';
     h += '</div></div>';
+    h += _setSec('import', 'Import') + _lbiCardHtml();
   }
   if (_st === 'findings') {
 
   if (!canManage()) {
     h += '<div class="card"><div class="card-body"><p class="sub-text">Finding field configuration is managed by administrators.</p></div></div>';
   } else {
+  var _ffSecLib = !libraryEnabled() ? 'Importing from Scanners' : typeof REPORTER !== 'undefined' && REPORTER ? 'The Library' : 'Library and Import';
 
-  h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Finding Fields</span></div><div class="card-body">';
+  h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' + _setSecTitle([['fields', 'Finding Fields'], ['new', 'New Findings and CVSS'], ['library', _ffSecLib], ['appendix', 'Appendices and Figures'], ['export', 'Exporting Findings']]) + '</span></div><div class="card-body">';
 
   var _ffLib = libraryEnabled();
 
+  h += _setSec('fields', 'Fields');
   h += '<p class="hint" style="margin-bottom:0.75rem">Every finding field your reports can use. Rename a field' + (_ffLib ? ', choose its kind and how AI writes it, and whether it is reused from the Library.' : ', and choose its kind and how AI writes it.') + ' A renamed field is renamed on the finding form, in the finding view and in reports.' + (_ffLib ? ' A reused field is stored on the Library entry and pulled in when you load that entry, for example Description. Fields that are not reused stay specific to each engagement, for example Evidence.' : '') + '</p>';
   h += _rtStripHtml('fields');
 
   var _nfs = (S._ffPend && 'newFinding' in S._ffPend) ? S._ffPend.newFinding : _newFindingState();
+  h += _setSec('new', 'New Findings and CVSS');
   h += '<div class="form-group nf-state" style="margin-bottom:0.85rem"><label for="set_new_finding">New Findings Are Saved As</label>'
     + '<select class="form-input" id="set_new_finding" style="max-width:200px">'
     + '<option value="draft"' + (_nfs === 'draft' ? ' selected' : '') + '>Draft</option>'
@@ -55149,6 +55638,7 @@ function renderSettings__portal() {
     + 'Either way the score is worked out from the metrics chosen, 4.0\'s as FIRST\'s calculator works it out.</p></div>';
   h += '</div></div>';
 
+  h += _setSec('fields', 'Fields');
   h += '<div class="sg-wrap sg-wrap-ff' + (_ffLib ? '' : ' sg-nolib') + '">';
   h += '<div class="sg-row sg-ff sg-head"><span>Field label</span>' + (_ffLib ? '<span>Reuse from Library</span>' : '') + '<span title="The reports whose engagements show it">Used by</span><span style="text-align:right">Token</span><span></span></div>';
   [{ key: 'title', label: 'Title' }, { key: 'severity', label: 'Severity' }].forEach(function(t) {
@@ -55226,6 +55716,7 @@ function renderSettings__portal() {
   h += '<button class="btn btn-secondary btn-sm" style="margin-top:0.5rem" onclick="_addCustomFindingField()">+ Add Custom Field</button>';
   h += '<p class="hint" style="margin-top:0.6rem">A field you add here is on for the Default' + (_rdMainOf('') ? ', and kept out of its report until its Word file has the field\u2019s placeholder (press the placeholder on its row to copy it)' : '') + '. Switch it on for another report, and put it in the order you want, on that report\u2019s own list above.' + (_ffLib ? ' Tick Reuse to also store it on Library entries so it is pulled in when you load one.' : '') + '</p>';
 
+  h += _setSec('library', _ffSecLib);
   if (libraryEnabled()) {
   h += '<div style="margin-top:1.1rem;padding-top:0.9rem;border-top:1px solid var(--border)">';
   h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:0.3rem">The Library</div>';
@@ -55270,6 +55761,7 @@ function renderSettings__portal() {
   var _apxTool = (typeof REPORTER !== 'undefined' && REPORTER);
 
   var _apxAuto = _apxAutoOn();
+  h += _setSec('appendix', 'Appendices and Figures');
   h += '<div id="ffApxLong" style="margin-top:1.1rem;padding-top:0.9rem;border-top:1px solid var(--border)">';
   h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:0.3rem">Long Evidence to an Appendix</div>';
   h += '<label class="ff-apx-auto"><input type="checkbox" id="ff_apx_auto"' + (_apxAuto ? ' checked' : '') + ' onchange="_apxAutoView(this.checked)"><span>Move long evidence to an appendix by itself</span></label>';
@@ -55286,8 +55778,9 @@ function renderSettings__portal() {
 
   h += _ffNamesHtml();
 
+  h += _setSec('');
   h += '<div style="margin-top:1.1rem;padding-top:0.9rem;border-top:1px solid var(--border)">';
-  h += '<div style="font-size:0.8rem;font-weight:700;margin-bottom:0.3rem">Exporting Findings</div>';
+  h += '<div class="ff-sec-h" style="font-size:0.8rem;font-weight:700;margin-bottom:0.3rem">Exporting Findings</div>';
   h += '<p class="hint" style="margin-bottom:0.6rem">Your team can always export findings: to Excel, and as a document from a finding or the findings list, a PDF unless you give the findings export a Word template of your own under Documents (then that Word file, or the PDF made from it where its PDF is made automatically). Turn these on to give clients the same in their portal, for the findings you have released to them. A client is given a PDF, never a Word file.</p>';
   h += '<label style="display:flex;align-items:center;gap:0.5rem;font-size:0.85rem;cursor:pointer">';
   h += '<input type="checkbox" id="ff_export_clients"' + (_ffExportClients() ? ' checked' : '') + '>';
@@ -55300,10 +55793,11 @@ function renderSettings__portal() {
   h += '</label>';
   h += '</div>';
 
+  h += _setSec('fields', 'Fields');
   h += '<div style="font-size:0.68rem;color:var(--gray);margin-top:0.75rem;margin-bottom:0.35rem">Saves the finding field settings, custom fields, ' + (libraryEnabled() ? 'library, ' : '') + 'import and export settings and AI prompts above.</div>';
   h += '<button class="btn btn-primary" style="margin-top:0.75rem" onclick="saveFindingFieldsConfig()">Save Field Settings</button>';
   h += '<button class="btn btn-ghost btn-sm" style="margin-top:0.75rem;margin-left:0.5rem" onclick="_ffResetDefaults()" title="Restore the built-in field names, order and toggles">Reset to Defaults</button>';
-  h += '</div></div>';
+  h += _setSec('') + '</div></div>';
 
   }
   }
@@ -55356,8 +55850,8 @@ function renderSettings__portal() {
   h += '</select><p class="sub-text" style="margin-top:0.25rem">Defaults to the currency used at signup.' + (_finUses.length ? ' Applies to ' + _andList((_financeOn() ? ['your day rate'] : []).concat(_finUses)) + '.' : '') + '</p></div>';
   h += '<div class="form-group"><label>Currency Symbol</label><input type="text" class="form-input" id="set_currency_symbol" value="' + esc(_curSymbolVal) + '" maxlength="5" placeholder="£"><p class="sub-text" style="margin-top:0.25rem">Auto-fills when currency is changed. Override manually if needed.</p></div></div>';
   if (_financeOn()) {
-    h += '<div class="form-group"><label>Day Rate (' + _curSym() + ', ex. VAT)</label><input type="number" class="form-input" id="set_dayrate" value="' + (s.day_rate || 750) + '"></div>';
-    h += '<div class="form-row"><div class="form-group"><label>VAT Rate (%)</label><input type="number" class="form-input" id="set_vat_rate" value="' + (s.vat_rate != null ? s.vat_rate : 20) + '" step="0.1" min="0" max="100" placeholder="20"></div>';
+    h += '<div class="form-row form-row-3"><div class="form-group"><label>Day Rate (' + _curSym() + ', ex. VAT)</label><input type="number" class="form-input" id="set_dayrate" value="' + (s.day_rate || 750) + '"></div>';
+    h += '<div class="form-group"><label>VAT Rate (%)</label><input type="number" class="form-input" id="set_vat_rate" value="' + (s.vat_rate != null ? s.vat_rate : 20) + '" step="0.1" min="0" max="100" placeholder="20"></div>';
   } else {
     h += '<div class="form-row">';
   }
@@ -55374,16 +55868,16 @@ function renderSettings__portal() {
     h += '<div style="padding:0.7rem 0.9rem;border-radius:8px;background:rgba(var(--accent-rgb),0.06);border:1px solid rgba(var(--accent-rgb),0.15);margin-bottom:0.9rem;font-size:0.8rem;color:var(--text);line-height:1.55">';
     h += '<div style="display:flex;align-items:flex-start;gap:0.5rem">';
     h += '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-ink);flex-shrink:0;margin-top:2px"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
-    h += '<div><strong>Tip:</strong> Accepting card payments? You can enable <strong>Stripe</strong> in the Integrations step later, and your invoice emails will include a secure "Pay now" button alongside the bank details entered here.</div>';
+    h += '<div><strong>Tip:</strong> Accepting card payments? You can connect <strong>Stripe</strong> ' + (S.wizard ? 'in the Integrations step later' : 'under Integrations') + ', and your invoice emails will include a secure "Pay now" button alongside the bank details entered here.</div>';
     h += '</div></div>';
   }
-  h += '<div class="form-group"><label>Account Name</label><input type="text" class="form-input" id="set_bank_account_name" value="' + esc(s.bank_account_name || '') + '"></div>';
-  h += '<div class="form-group"><label>Bank Name</label><input type="text" class="form-input" id="set_bank_name" value="' + esc(s.bank_name || '') + '"></div>';
-  h += '<div class="form-group"><label>Sort Code</label><input type="text" class="form-input" id="set_sort" value="' + esc(s.bank_sort_code || '') + '"></div>';
-  h += '<div class="form-group"><label>Account Number</label><input type="text" class="form-input" id="set_account" value="' + esc(s.bank_account_number || '') + '"></div>';
+  h += '<div class="form-row"><div class="form-group"><label>Account Name</label><input type="text" class="form-input" id="set_bank_account_name" value="' + esc(s.bank_account_name || '') + '"></div>';
+  h += '<div class="form-group"><label>Bank Name</label><input type="text" class="form-input" id="set_bank_name" value="' + esc(s.bank_name || '') + '"></div></div>';
+  h += '<div class="form-row"><div class="form-group"><label>Sort Code</label><input type="text" class="form-input" id="set_sort" value="' + esc(s.bank_sort_code || '') + '"></div>';
+  h += '<div class="form-group"><label>Account Number</label><input type="text" class="form-input" id="set_account" value="' + esc(s.bank_account_number || '') + '"></div></div>';
 
-  h += '<div class="form-group"><label>IBAN <span style="font-size:0.72rem;font-weight:400;color:var(--gray)">(optional; for transfers from abroad, or instead of a sort code)</span></label><input type="text" class="form-input mono" id="set_bank_iban" maxlength="40" value="' + esc(s.bank_iban || '') + '"></div>';
-  h += '<div class="form-group"><label>BIC / SWIFT <span style="font-size:0.72rem;font-weight:400;color:var(--gray)">(optional)</span></label><input type="text" class="form-input mono" id="set_bank_bic" maxlength="11" value="' + esc(s.bank_bic || '') + '"></div>';
+  h += '<div class="form-row"><div class="form-group"><label>IBAN <span style="font-size:0.72rem;font-weight:400;color:var(--gray)">(optional; for transfers from abroad, or instead of a sort code)</span></label><input type="text" class="form-input mono" id="set_bank_iban" maxlength="40" value="' + esc(s.bank_iban || '') + '"></div>';
+  h += '<div class="form-group"><label>BIC / SWIFT <span style="font-size:0.72rem;font-weight:400;color:var(--gray)">(optional)</span></label><input type="text" class="form-input mono" id="set_bank_bic" maxlength="11" value="' + esc(s.bank_bic || '') + '"></div></div>';
   h += '<div style="font-size:0.68rem;color:var(--gray);margin-top:0.75rem;margin-bottom:0.35rem">Saves the fields above.</div>';
   h += '<button class="btn btn-primary mt-2" onclick="saveSettings()">Save Bank Details</button>';
   h += '</div></div>';
@@ -55409,9 +55903,9 @@ function renderSettings__portal() {
 
   if (_st === 'assessments' && assessmentsEnabled()) {
 
-  h += _teamSettingsHtml();
+  h += _setSec('team', 'Testers and Reviewers') + _teamSettingsHtml();
 
-  if (qaEnabled()) h += _qaClSettingsHtml();
+  if (qaEnabled()) h += _setSec('qa', 'QA') + _qaClSettingsHtml();
   }
 
   if (_st === 'proposals') {
@@ -55709,7 +56203,7 @@ function renderSettings__portal() {
 
   var _auJobs = [];
   if (invoicesEnabled()) _auJobs.push('sends an invoice once its delay has passed', 'marks an unpaid invoice overdue the day after its due date');
-  if (meetingsEnabled()) _auJobs.push('marks a meeting completed once it has ended');
+  if (_mtgAny()) _auJobs.push('marks a meeting completed once it has ended');
   var _auList = _auJobs.length <= 2 ? _auJobs.join(' and ') : _auJobs.slice(0, -1).join(', ') + ', and ' + _auJobs[_auJobs.length - 1];
   h += '<p style="color:var(--gray);margin-bottom:0.6rem;font-size:0.82rem">' + (assessmentsEnabled()
     ? 'Assessments start, complete and send credential reminders on a schedule that runs every 15 minutes, whether or not anybody is signed in.'
@@ -55934,7 +56428,7 @@ function renderSettings__portal() {
 
   var _invMissing = [];
 
-  if (meetingsEnabled()) {
+  if (_mtgAny()) {
 
   if (!s.teams_tenant_id || !s.teams_client_id) _invMissing.push({label:'Teams',tab:'integrations'});
   if (!s.email_enabled) _invMissing.push({label:'Email',tab:'notifications'});
@@ -56082,7 +56576,8 @@ function renderSettings__portal() {
   (EmailKit ? EmailKit.GROUPS : []).forEach(function(g) {
     var inGroup = _tpls.filter(function(t) { return t.group === g.key; });
     if (!inGroup.length) return;
-    h += '<div style="margin-top:1.4rem;font-size:0.72rem;color:var(--gray);text-transform:uppercase;letter-spacing:0.08em;font-weight:700">' + esc(g.label) + '</div>';
+    h += _setSec(String(g.key).toLowerCase().replace(/[^a-z0-9]/g, ''), _tplGroupName(g));
+    h += '<div class="tpl-group">' + esc(_tplGroupName(g)) + '</div>';
     inGroup.forEach(function(tpl) {
       var ed = _isEmailTemplateEdited(tpl.key);
       h += '<div class="tpl-row" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0.75rem 0;border-bottom:1px solid var(--border)">';
@@ -56097,18 +56592,17 @@ function renderSettings__portal() {
     });
   });
 
-  h += '</div></div>';
+  h += _setSec('') + '</div></div>';
 
   }
 
   if (_st === 'scanning') {
 
-    h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.shield
-      + ' Scans</span></div><div class="card-body">';
-
+    h += _setSec('scanners', 'Scanners');
     h += _collectorsCardHtml();
     h += _scanProvidersHtml();
 
+    h += _setSec('self', 'Self-Service');
     h += '<div class="card mt-4"><div class="card-header"><span class="card-title">'
       + IC.radar + ' Self-Service Scanning</span></div><div class="card-body">';
     h += '<p class="sub-text" style="margin-bottom:0.8rem;line-height:1.6">Your customer runs a scan themselves, '
@@ -56385,9 +56879,9 @@ function renderSettings__portal() {
     h += '</div>';
     h += '<button class="btn btn-primary" onclick="saveSelfScanSettings()">Save Schedules and Pricing</button>';
     h += '</div></div>';
-    h += '</div></div>';
 
-    h += '<div class="card mb-4"><div class="card-header"><span class="card-title">Imported Results</span></div><div class="card-body">';
+    h += _setSec('imports', 'Imported Results');
+    h += '<div class="card mb-4 mt-4"><div class="card-header"><span class="card-title">Imported Results</span></div><div class="card-body">';
     h += '<div class="form-group"><label>Lowest Severity to Keep</label>';
     h += '<select class="form-input" id="set_scan_min_severity">';
     [['info','Keep everything, including informational'],['low','Discard informational'],
@@ -56451,7 +56945,7 @@ function renderSettings__portal() {
     + 'and every field you have AI write, each with its own instructions from Settings, Findings. Your own '
     + 'collectors group a scan as it finishes; one from a customer\u2019s collector is grouped once someone here has Pental open. '
     + 'A later scan adds to the same findings and marks fixed, with the date, what it no longer finds. '
-    + 'Your instructions for grouping are under <a onclick="S.settingsTab=\'findings\';render()" style="color:var(--accent-ink);cursor:pointer;font-weight:600">Settings, Findings</a>.</p>';
+    + 'Your instructions for grouping are under <a onclick="_setGoTab(\'findings/library\')" style="color:var(--accent-ink);cursor:pointer;font-weight:600">Settings, Findings</a>.</p>';
 
   var _dfSum = (window._SM_DEFAULT_PROMPTS || {}).scan_exec_summary || '';
   var _dfFind = (window._SM_DEFAULT_PROMPTS || {}).scan_finding || '';
@@ -56507,6 +57001,7 @@ function renderSettings__portal() {
     }
     h += '</div></div>';
 
+    h += _setSec('pipeline', 'Pipeline');
     h += '<div class="card mb-4"><div class="card-header"><span class="card-title">Posting Results from a Pipeline</span></div><div class="card-body">';
     h += '<p class="sub-text" style="margin-top:0">If a scan runs in CI, it can post its output rather than somebody '
       + 'uploading it afterwards. It is read by the same readers as an upload and merged into existing findings the same way.</p>';
@@ -56588,6 +57083,7 @@ function renderSettings__portal() {
 
   var _cfInteg = s.contact_integration || {};
   if (contactsEnabled()) {
+  h += _setSec('contact', 'Contact Form');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.mail + ' Contact Form Integration</span></div><div class="card-body">';
   h += '<p style="color:var(--gray);margin-bottom:1rem;font-size:0.85rem;line-height:1.6">Connect your website contact form to Pental so enquiries appear in the Contacts page. Choose your integration method below and follow the instructions.</p>';
   var _cfMethod = _cfInteg.method || 'api';
@@ -56621,6 +57117,7 @@ function renderSettings__portal() {
   }
 
   if (invoicesEnabled() || scanningEnabled()) {
+  h += _setSec('pay', 'Payments and Accounts');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title">' + IC.cash + ' Stripe Payments</span></div><div class="card-body">';
   h += '<p style="color:var(--gray);margin-bottom:1rem;font-size:0.85rem">Configure Stripe for online card payments. ' + (invoicesEnabled() && scanningEnabled() ? 'Clients can pay invoices directly via Stripe Checkout, and pay for the scans they run.' : invoicesEnabled() ? 'Clients can pay invoices directly via Stripe Checkout.' : 'Customers can pay for the scans they run.') + '</p>';
   h += '<div class="checkbox-row" style="margin-bottom:1rem"><input type="checkbox" id="set_stripe_enabled"' + (s.stripe_enabled ? ' checked' : '') + '><label for="set_stripe_enabled">Enable Stripe Payments</label></div>';
@@ -56830,11 +57327,12 @@ function renderSettings__portal() {
   h += '</div></div>';
   }
 
-  h += _pmSettingsCardHtml();
+  h += _setSec('vaults', 'Password Managers') + _pmSettingsCardHtml();
 
+  h += _setSec('cal', _mtgAny() ? 'Meetings and Calendar' : 'Microsoft Teams');
   h += '<div class="card mt-4"><div class="card-header"><span class="card-title">' + IC.cal + ' Microsoft Teams Integration</span></div><div class="card-body">';
 
-  h += '<p style="color:var(--text);margin-bottom:1rem">' + (meetingsEnabled()
+  h += '<p style="color:var(--text);margin-bottom:1rem">' + (_mtgAny()
     ? 'Connect Microsoft Teams to automatically create meeting links when meetings are confirmed.'
     : 'Your application in Microsoft Entra, which SharePoint &amp; Drive can use to keep your files in SharePoint.') + '</p>';
 
@@ -56853,8 +57351,8 @@ function renderSettings__portal() {
   h += '<div class="form-group"><label class="form-label" style="font-size:0.78rem">Organiser (email or object ID)</label><input class="form-input" type="text" id="set_teams_user_email" value="' + esc(s.teams_user_email || '') + '" placeholder="organiser@company.com" autocomplete="off" style="font-size:0.85rem"></div></div>';
   h += '</div>';
 
-  if (meetingsEnabled()) h += '<div style="margin-top:1rem;padding:0.75rem;background:rgba(98,100,167,0.06);border:1px solid rgba(98,100,167,0.15);border-radius:6px;font-size:0.78rem;color:var(--text)">';
-  if (meetingsEnabled()) h += '<strong>How it works:</strong> When a meeting is confirmed, your portal\'s own database asks Microsoft for the Teams meeting with your application, saves the join link on the meeting, and the calendar invites carry it. The secret stays in your database: Pental\'s servers never see it, nor the meeting. A confirmed meeting without a link gets one from <b>Make Teams Link</b> on the meeting.</div>';
+  if (_mtgAny()) h += '<div style="margin-top:1rem;padding:0.75rem;background:rgba(98,100,167,0.06);border:1px solid rgba(98,100,167,0.15);border-radius:6px;font-size:0.78rem;color:var(--text)">';
+  if (_mtgAny()) h += '<strong>How it works:</strong> When a meeting is confirmed, your portal\'s own database asks Microsoft for the Teams meeting with your application, saves the join link on the meeting, and the calendar invites carry it. The secret stays in your database: Pental\'s servers never see it, nor the meeting. A confirmed meeting without a link gets one from <b>Make Teams Link</b> on the meeting.</div>';
 
   h += '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem">';
   h += '<button class="btn btn-primary" onclick="saveMeetingIntegrations()">Save Integration Settings</button>';
@@ -56863,7 +57361,7 @@ function renderSettings__portal() {
   h += '</div></div>';
 
   var _mtgInteg = s.meeting_integration || {};
-  if (meetingsEnabled()) {
+  if (_mtgAny()) {
   h += '<div class="card mt-4"><div class="card-header"><span class="card-title">' + IC.cal + ' Booking & Calendar Tools</span></div><div class="card-body">';
   h += '<p style="color:var(--gray);margin-bottom:1rem;font-size:0.85rem;line-height:1.6">Meetings are added here in Pental (Meetings, New meeting), and a confirmed one gets its Teams link from your own database once Microsoft Teams is set up above. Pental does not take meetings from other booking or calendar tools (Calendly, Google Calendar, Outlook, Zapier): there is no address to send them to.</p>';
   h += '<div class="form-group" style="margin-top:0.5rem"><label>Notes</label><textarea class="form-textarea" id="set_mtg_notes" rows="3" placeholder="How your team books meetings, for whoever sets them up here...">' + esc(_mtgInteg.notes || '') + '</textarea></div>';
@@ -56876,6 +57374,7 @@ function renderSettings__portal() {
   if (_st === 'ai') {
 
   h += '<div id="set_ai_section">';
+  var _aiAt = h.length;
   h += '<div class="card mt-4"><div class="card-header"><span class="card-title">' + IC.ai + ' AI Settings</span></div><div class="card-body">';
 
   h += '<p style="color:var(--gray);font-size:0.8rem;margin-bottom:1rem">Choose the provider and model for Pental Report\'s AI features. A hosted provider\'s key is stored with your settings and never sent back to the browser. <span id="ai_route_note">' + esc(_aiRouteText(_aiSide.at ? _aiSide.cap : null, s.ai_provider || 'groq', !_aiSide.at)) + '</span> With Ollama, requests go from your browser to your own machine.' + (function () {
@@ -57154,15 +57653,16 @@ function renderSettings__portal() {
 
   h += '</div></div>';
 
-  if (!S.wizard && S.profile && S.profile.role === 'admin') { h += _aiWifCardHtml(s); h += _aiUseCardHtml(s); h += _aipCardsHtml(); h += _aiHelperCardHtml(s); h += _ntFirmCardHtml(); }
+  if (!S.wizard && S.profile && S.profile.role === 'admin') h = h.slice(0, _aiAt) + _aiSecsHtml(h.slice(_aiAt), s);
   h += '</div>';
   }
 
   if (_st === 'security') {
   h += '<div id="set_security_section">';
 
-  h += _e2eSettingsHtml();
+  h += _setSec('e2e', 'Encryption') + _e2eSettingsHtml();
 
+  h += _setSec('signin', 'Sign-In and Sessions');
   h += '<div class="card mt-4"><div class="card-header"><span class="card-title">' + IC.lock + ' Security</span></div><div class="card-body">';
 
   h += '<div class="set-two">';
@@ -57261,6 +57761,7 @@ function renderSettings__portal() {
   h += '<button class="btn btn-primary mt-2" onclick="saveSettings()">Save Security Settings</button>';
   h += '</div></div>';
 
+  h += _setSec('devices', 'Your Devices');
   h += '<div class="card mt-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Active Sessions</span><button class="btn btn-ghost btn-sm" onclick="window.__activeSessionsHtml=null;loadActiveSessions(true)" title="Refresh" style="padding:2px 8px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg></button></div><div class="card-body">';
   h += '<p class="sub-text" style="margin-bottom:0.8rem">Devices currently signed in to your account. You can revoke any session to force that device to sign in again.</p>';
 
@@ -57268,7 +57769,7 @@ function renderSettings__portal() {
   h += '<div style="margin-top:0.75rem;display:flex;gap:0.5rem;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" onclick="revokeOtherSessions()" id="btn_revoke_others"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg> Sign Out Other Devices</button></div>';
   h += '</div></div>';
 
-  h += '</div>';
+  h += _setSec('') + '</div>';
 
   if (!window.__activeSessionsHtml) {
     setTimeout(function() { if (typeof loadActiveSessions === 'function') loadActiveSessions(); }, 100);
@@ -57307,7 +57808,7 @@ function renderSettings__portal() {
   } else {
   h += '<div id="set_data_section">';
 
-  if (assessmentsEnabled()) h += _migPanelHtml();
+  if (assessmentsEnabled()) h += _setSec('moving', 'Moving In') + _migPanelHtml();
 
   var _pl = getPlanLimits();
   var _planName = _pl.label;
@@ -57317,6 +57818,7 @@ function renderSettings__portal() {
   function _fmtLimit(n) { return n === Infinity ? 'Unlimited' : n.toLocaleString(); }
   function _barColor(pct) { return pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--notification-color)' : 'var(--accent)'; }
 
+  h += _setSec('');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg> ' + (_pl.perTester ? 'Seats' : 'Plan Usage') + '</span><span class="badge" style="background:rgba(var(--accent-rgb),0.15);color:var(--accent-ink)">' + esc(_planName) + '</span></div><div class="card-body">';
 
   h += '<div style="margin-bottom:1rem"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.35rem"><span style="font-size:0.82rem;font-weight:600">Internal Users</span><span style="font-size:0.78rem;color:var(--gray)">' + _uCount + ' / ' + _fmtLimit(_pl.users) + (_pl.perTester && _pl.users !== Infinity ? (_pl.users === 1 ? ' seat' : ' seats') : '') + '</span></div>';
@@ -57331,6 +57833,8 @@ function renderSettings__portal() {
   h += '</div></div>';
 
   if (!S._embedSettings) {
+  h += _setSec('archive', 'Archiving and Deleting') + _arSettingsHtml();
+  h += _setSec('backup', 'Backup and Downloads');
 
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Back Up Your Data</span></div><div class="card-body">';
   h += '<p class="set-p">Everything in one .zip: clients, assessments, findings, Library entries, checklists and runbooks, user accounts, settings and branding, with every uploaded file (evidence, avatars, logos and templates). Your AI key is left out, and is entered again after a restore. Pental restores the same file, so this is also how your work moves to Pental.</p>';
@@ -57351,6 +57855,7 @@ function renderSettings__portal() {
   var _dlInv = invoicesEnabled();
   var _dlWhat = [_dlRep ? 'assessments' : '', _dlProp ? 'proposals' : '', _dlInv ? 'invoices' : ''].filter(Boolean);
   if (_dlWhat.length) {
+  h += _setSec('backup', 'Backup and Downloads');
   h += '<div class="card mb-4"><div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> ' + (_dlRep ? 'Download All Reports' : 'Download All Documents') + '</span></div><div class="card-body">';
   h += '<p style="color:var(--gray);margin-bottom:0.8rem;font-size:0.8rem">Generate and download PDF ' + (_dlRep ? 'reports' : 'documents') + ' for all ' + _andList(_dlWhat) + ' as a single ZIP file. This may take a moment depending on the number of documents.</p>';
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">';
@@ -57362,7 +57867,7 @@ function renderSettings__portal() {
   h += '<div id="pdf_download_progress" style="display:none;margin-top:0.8rem"><div style="display:flex;align-items:center;gap:8px"><div style="width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:xspin .8s linear infinite"></div><span id="pdf_download_status" style="font-size:0.78rem;color:var(--gray)">Generating...</span></div></div>';
   h += '</div></div>';
   }
-  h += '</div>';
+  h += _setSec('') + '</div>';
   }
   }
 
@@ -57371,10 +57876,11 @@ function renderSettings__portal() {
     h += '<div class="card mb-4"><div class="card-header"><span class="card-title">Feature Modules</span></div><div class="card-body">';
 
     h += wizStep_features();
-    h += '<div style="margin-top:0.9rem"><button class="btn btn-primary" onclick="saveFeatureModules()">Save Modules</button></div>';
     h += '</div></div>';
     h += '</div>';
   }
+
+  h = h.slice(0, _secAt || 0) + _setSecsHtml(_stOriginal, h.slice(_secAt || 0));
 
   if (_st === 'feature') {
   h += '<div id="set_feature_section">';
@@ -57477,6 +57983,20 @@ function _buildSettingsSearchIndex() {
           parent = parent.parentElement;
         }
         if (isNested) return;
+
+        var secs = Array.prototype.filter.call(card.querySelectorAll('div[data-ai-sec]'), function (b) { return b.id; });
+        if (secs.length > 1) {
+          var seen = {};
+          secs.forEach(function (b) {
+            var k = b.getAttribute('data-ai-sec'), body = (b.textContent || '').trim().replace(/\s+/g, ' ');
+            if (!body) return;
+            if (seen[k]) { seen[k].searchText += ' ' + body.toLowerCase(); return; }
+            var ex = Array.prototype.map.call(b.querySelectorAll('input[placeholder],textarea[placeholder],[aria-label],[title],input[value]'), function (el) { return [el.placeholder, el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('value')].filter(Boolean).join(' '); }).join(' ');
+            var name = b.getAttribute('aria-label') || k;
+            index.push(seen[k] = { tabId: tab.id, tabLabel: tab.label, tabIcon: tab.icon, heading: name, preview: body.slice(0, 140), searchText: (name + ' ' + body + ' ' + ex).toLowerCase(), anchor: b.id });
+          });
+          return;
+        }
 
         var heading = card.querySelector('h1,h2,h3,h4,.card-title');
         var headingText = (heading && heading.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 120);
@@ -57641,6 +58161,7 @@ window._settingsSearchJump = function(tabId, anchor) {
     if (anchor) {
       var el = document.getElementById(anchor);
       if (el) {
+        _aiSecHas(el);
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         var origBg = el.style.background;
@@ -57964,8 +58485,9 @@ function toggleCustomAIFields() {
     if (el) el.style.display = p === provider ? '' : 'none';
   });
 
-  var _wifCard = document.getElementById('aiWifCard');
+  var _wifCard = document.getElementById('aiWifCard'), _wifTab = document.querySelector('[data-ai-sec-tab="wif"]');
   if (_wifCard) _wifCard.style.display = provider === 'anthropic' ? '' : 'none';
+  if (_wifTab) _wifTab.hidden = provider !== 'anthropic';
 
   var _inp = document.getElementById('set_ai_custom_model');
   var _st0 = (S.data && S.data.settings) || {};
@@ -60269,7 +60791,7 @@ async function duplicateChecklistTemplate(id) {
     var res = await supabaseClient.from('checklists_runbooks').insert(payload).select('*');
     if (res.error) { toast('Duplicate failed: ' + _errMsg(res.error), 'error'); return; }
     var row = res.data && res.data[0];
-    if (row) S.data.checklists_runbooks.push(row);
+    _dataAdd('checklists_runbooks', row);
     toast('Duplicated "' + src.name + '"', 'success');
     render();
   } catch (err) {
@@ -61631,7 +62153,7 @@ function renderTemplateEditorModal() {
 }
 function _tplH(title, desc, extra) {
 
-  return '<div class="tpl-h" style="margin-bottom:0.5rem;margin-top:1.25rem' + (extra ? ';display:flex;flex-wrap:wrap;align-items:center;column-gap:0.5rem' : '') + '">'
+  return '<div class="tpl-h"' + (extra ? ' style="display:flex;flex-wrap:wrap;align-items:center;column-gap:0.5rem"' : '') + '>'
     + '<div style="font-weight:700;font-size:0.88rem;color:var(--text)">' + title + '</div>'
     + (extra ? '<span class="tpl-h-ctl" style="margin-left:auto">' + extra + '</span>' : '')
     + (desc ? '<div style="font-size:0.72rem;color:var(--gray);margin-top:1px' + (extra ? ';flex-basis:100%' : '') + '">' + desc + '</div>' : '') + '</div>';
@@ -65214,18 +65736,19 @@ function renderClientModal() {
   var m = S.modal;
   var c = m.id ? (S.data.clients || []).find(function(x) { return x.id === m.id; }) : null;
   var isEdit = !!c;
+  var _clPre = (!isEdit && m.extra && typeof m.extra === 'object' && m.extra) || {};
 
   var _cameFrom = window._clientReturnModal;
   var _backBtn = (_cameFrom && _cameFrom.type)
     ? '<button class="btn btn-ghost btn-sm" data-dismiss onclick="_clientModalBack()" style="margin-right:0.5rem" title="' + (isEdit ? 'Back to the form you came from' : 'Back without creating') + '">&larr; Back</button>'
     : '';
   var h = '<div class="modal-header"><div class="pf-head"><h2 class="modal-title">' + (isEdit ? 'Edit Client' : 'New Client') + '</h2>'
-    + '<div class="pf-sub">' + (isEdit ? 'Their name, and who to contact there.' : 'A company you work for.') + '</div></div>'
+    + '<div class="pf-sub">' + (isEdit ? 'Their name, and who to contact there.' : esc(_clPre.why || 'A company you work for.')) + '</div></div>'
     + '<div style="display:flex;align-items:center">' + _backBtn + '<button class="btn-close" onclick="closeM()" title="Close">&times;</button></div></div>';
 
   h += '<div class="modal-body pf-body" onkeydown="_pfEnter(event, \'_clSaveClose\')">';
   h += '<div class="pf-field"><label class="pf-label" for="cl_name">Company Name</label>'
-    + '<input type="text" class="form-input" id="cl_name" value="' + esc(c ? c.name : '') + '" placeholder="e.g. Harbourline Ltd" autocomplete="organization" oninput="this.classList.remove(\'pf-bad\')"></div>';
+    + '<input type="text" class="form-input" id="cl_name" value="' + esc(c ? c.name : _clPre.name || '') + '" placeholder="e.g. Harbourline Ltd" autocomplete="organization" oninput="this.classList.remove(\'pf-bad\')"></div>';
 
   if (!isEdit) {
 
@@ -65233,7 +65756,7 @@ function renderClientModal() {
       + '<div class="pf-section-note">Each person gets an email to sign in. You can also add people later, from the client’s page.</div></div>'
       + '<span class="pf-tag">Optional</span></div>';
     h += '<div class="pf-cols" aria-hidden="true"><span>Name</span><span>Email</span><span></span></div>';
-    h += '<div id="cl_portal_rows">' + _clPortalRowHtml(0) + '</div>';
+    h += '<div id="cl_portal_rows">' + _clPortalRowHtml(0, _clPre.person) + '</div>';
     h += '<button type="button" class="pf-add" onclick="_clAddPortalRow()">' + IC.plus + ' Add Another Person</button>';
     h += '</div>';
   } else {
@@ -65278,7 +65801,7 @@ function renderClientModal() {
   return h;
 }
 function _clDeleteBtn(id) {
-  return '<button class="btn btn-ghost btn-sm" data-mleft onclick="deleteClient(\'' + id + '\')" style="color:var(--red-text)" title="Delete client and all associated data">' + IC.trash + ' Delete</button>';
+  return _arFootHtml('clients', id, 'deleteClient(\'' + id + '\')');
 }
 function _pcreateSecsHtml(p, viewOnly) {
   var h = '';
@@ -65299,6 +65822,7 @@ function _pcreateSecsHtml(p, viewOnly) {
       _content = _rewriteStorageSrc(p ? (p[_d.col] || '') : '');
       _edId = (_k === 'notes') ? 'pNotes' : 'pcreate_' + _d.col;
     }
+    if (viewOnly && !_ppHas(_content)) return;
 
     var _cvHtml = '';
     if (!viewOnly && _smHasClient(_k)) {
@@ -65425,8 +65949,8 @@ function renderAssessmentModal() {
     h += '</div>';
   }
 
-  h += '<div class="proposal-section pp-half"><h4>Title</h4>';
-  h += '<div class="form-group" style="margin-bottom:0"><div style="display:flex;gap:0.5rem;align-items:center"><input class="form-input" id="aTi" value="' + esc(a ? (a.name || '') : '') + '" placeholder="e.g. Web Application Assessment" style="flex:1">';
+  h += '<div class="proposal-section pp-half ttl-sec"><h4>Title</h4>';
+  h += '<div class="form-group" style="margin-bottom:0"><div class="ttl-row" style="display:flex;gap:0.5rem;align-items:center"><input class="form-input" id="aTi" value="' + esc(a ? (a.name || '') : '') + '" placeholder="e.g. Web Application Assessment" style="flex:1">';
   h += _titleGenBtn('aTi', 'aClient');
   h += '</div></div>';
   h += '</div>';
@@ -65574,7 +66098,7 @@ function renderAssessmentModal() {
   h += '</div>';
 
   h += '<div class="modal-footer">';
-  if (isEdit && canManage()) h += '<button class="btn btn-ghost btn-sm" onclick="deleteAssessment(\'' + a.id + '\')" style="color:var(--red-text);margin-right:auto">' + IC.trash + ' Delete</button>';
+  if (isEdit && canManage()) h += '<span style="margin-right:auto;display:inline-flex;gap:0.35rem">' + _arFootHtml('assessments', a.id, 'deleteAssessment(\'' + a.id + '\')') + '</span>';
   h += '<button class="btn btn-secondary" onclick="closeM()">Cancel</button>';
   h += '<button class="btn btn-primary" onclick="saveAssessment()">' + (isEdit ? 'Update' : 'Create') + '</button>';
   h += '</div>';
@@ -65836,7 +66360,7 @@ async function saveAssessment() {
               client_visible: (S.profile && S.profile.role === 'client') ? true : false
             };
             var _cRes = await supabaseClient.from('assessment_comments').insert(_cRow).select();
-            if (_cRes && _cRes.data && _cRes.data[0]) { if (!S.data.assessment_comments) S.data.assessment_comments = []; S.data.assessment_comments.push(_cRes.data[0]); }
+            if (_cRes && _cRes.data) _dataAdd('assessment_comments', _cRes.data[0]);
           }
         } catch (e) { console.warn('[create] staged comment failed:', e); }
       }
@@ -67542,7 +68066,7 @@ function _sumxHtml(a, kind, wholeGen, wholeEd) {
   h += '<p class="hint sumx-where">' + (mode === 'inside'
     ? (last ? 'In the report: a part for each phase, under its name, then the whole engagement’s.' : 'In the report: the whole engagement’s first, then a part for each phase, under its name.')
     : 'In the report: each phase’s own, with its findings, after the whole engagement’s.')
-    + (typeof canAccessPage === 'function' && canAccessPage('settings') ? ' <a href="#" onclick="event.preventDefault();closeM();S.settingsTab=\'assessments\';nav(\'settings\')">Change in Settings</a>' : '') + '</p></div>';
+    + (typeof canAccessPage === 'function' && canAccessPage('settings') ? ' <a href="#" onclick="event.preventDefault();closeM();_setOpen(\'assessments/sections\')">Change in Settings</a>' : '') + '</p></div>';
   var c = parts.filter(on)[0];
   h += '<div class="sumx-main"><div class="sumx-top"><div class="sumx-ht"><div class="sumx-hn">' + esc(c.name) + '</div><div class="sumx-hd">' + esc(c.desc) + '</div></div><div class="sumx-acts">';
   parts.forEach(function (p) {
@@ -68128,7 +68652,7 @@ function renderAppendixModal() {
   h += '<button type="button" onmousedown="event.preventDefault();insertCodeBlock(\'appendixContent\')" title="Code Block">&lt;/&gt;</button>';
   h += '<button type="button" onmousedown="event.preventDefault();insertTable(\'appendixContent\')" title="Table">&#9638; Table</button>';
   h += '<button type="button" onmousedown="event.preventDefault();insertPageBreak(\'appendixContent\')" title="Page break (starts a new page in the report)">&#8863; Page Break</button>';
-  h += '<span class="hint" style="margin-left:auto">Paste screenshots (Ctrl+V)</span>';
+  h += '<span class="hint ed-hint">Paste screenshots (Ctrl+V)</span>';
   h += '</div>';
   h += '<div class="rich-editor" id="appendixContent" contenteditable="true" data-placeholder="Type content, add code blocks, paste screenshots...">' + contentHtml + '</div>';
   h += '</div>';
@@ -68437,7 +68961,8 @@ function _rvGo(assessmentId, id) {
   toast('Thank you. ' + x.name + ' is open in a new tab.', 'success');
   var mark = x.id === 'google' ? '__google_review_redirect__' : _RV_SENT + x.name;
 
-  if (!(S.data.feedback || []).some(function (fb) { return fb.assessment_id === assessmentId && fb.testimonial === mark; }) && !_rvGo[assessmentId + mark]) {
+  assessmentId = assessmentId || null;
+  if (!(S.data.feedback || []).some(function (fb) { return (fb.assessment_id || null) === assessmentId && fb.testimonial === mark; }) && !_rvGo[assessmentId + mark]) {
     _rvGo[assessmentId + mark] = 1;
     supabaseClient.from('feedback').insert({ assessment_id: assessmentId, client_id: S.profile.client_id, submitted_by: S.profile.id, rating: 1, testimonial: mark }).select('*')
       .then(function (r) {
@@ -68451,7 +68976,7 @@ function _rvGo(assessmentId, id) {
 }
 window._rvGo = _rvGo;
 function renderReviewSitesModal() {
-  var aid = S.modal.id, a = (S.data.assessments || []).find(function (x) { return x.id === aid; }), sites = _rvOn();
+  var aid = S.modal.id || '', a = (S.data.assessments || []).find(function (x) { return x.id === aid; }), sites = _rvOn();
   return '<div class="modal-header"><div class="pf-head"><h2 class="modal-title">Leave a Review</h2><div class="pf-sub">' + (a ? 'How did ' + esc(a.name) + ' go?' : 'How did it go?') + '</div></div>'
     + '<button class="btn-close" onclick="closeM()" title="Close">&times;</button></div>'
     + '<div class="modal-body"><p class="rv-says">A review helps others choose who tests them. Pick where to leave yours; it opens in a new tab.</p><div class="rv-list">'
@@ -69451,7 +69976,7 @@ async function _rdMakeTemplate(fileId, name, used, tid, setup) {
   S._rdLit = t.id;
   toast(t.name + ' added. Pick it when you create an engagement' + ((any.anyField || any.anySection) ? ': it shows the ' + _rdFitWhat(any.anyField, any.anySection) + ' it prints' : ''), 'success');
   render();
-  setTimeout(function () { var el = document.getElementById('rp_base_' + t.id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  _drawnThen('rp_base_' + t.id, function (el) { _aiSecHas(el); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   setTimeout(function () { if (S._rdLit === t.id) { S._rdLit = null; var el = document.getElementById('rp_base_' + t.id); if (el) el.classList.remove('is-new'); } }, 2600);
   return true;
 }
@@ -70102,7 +70627,7 @@ async function _rtkAdd(kid) {
   toast(said, fileOk ? 'success' : 'warning', 9000);
   S._rdLit = t.id;
   render();
-  setTimeout(function () { var el = document.getElementById('rp_base_' + t.id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  _drawnThen('rp_base_' + t.id, function (el) { _aiSecHas(el); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   setTimeout(function () { if (S._rdLit === t.id) { S._rdLit = null; var el = document.getElementById('rp_base_' + t.id); if (el) el.classList.remove('is-new'); } }, 2600);
 }
 window._rtkAdd = _rtkAdd;
@@ -70462,7 +70987,7 @@ async function _rtImportSave() {
     + (filesBad ? '. ' + filesBad + ' of its Word files could not be kept: upload ' + (filesBad === 1 ? 'it' : 'them') + ' on its card' : ''), filesBad ? 'warning' : 'success', 9000);
   S._rdLit = t.id;
   render();
-  setTimeout(function () { var el = document.getElementById('rp_base_' + t.id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  _drawnThen('rp_base_' + t.id, function (el) { _aiSecHas(el); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   setTimeout(function () { if (S._rdLit === t.id) { S._rdLit = null; var el = document.getElementById('rp_base_' + t.id); if (el) el.classList.remove('is-new'); } }, 2600);
 }
 window._rtImportSave = _rtImportSave;
@@ -70972,7 +71497,7 @@ async function _rtMadeSave() {
     + (fileOk ? '; its Word file is Pental’s starter, to make your own from. ' + (p.file || 'Your file') + ' was not kept.' : '. Its Word file could not be made: it is made with Pental’s own PDF until you upload one.'), fileOk ? 'success' : 'warning', 10000);
   S._rdLit = t.id;
   render();
-  setTimeout(function () { var el = document.getElementById('rp_base_' + t.id); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  _drawnThen('rp_base_' + t.id, function (el) { _aiSecHas(el); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   setTimeout(function () { if (S._rdLit === t.id) { S._rdLit = null; var el = document.getElementById('rp_base_' + t.id); if (el) el.classList.remove('is-new'); } }, 2600);
 }
 window._rtMadeSave = _rtMadeSave;
@@ -73268,7 +73793,7 @@ function _testingIpsCardHtml() {
 window._testingIpsCardHtml = _testingIpsCardHtml;
 function _rdSettingsHtml() {
   var s = (S.data && S.data.settings) || {};
-  return _rdDocsCardHtml() + _rdEveryHtml(s) + _rdClientsHtml();
+  return _setSec('docs', 'Documents') + _rdDocsCardHtml() + _setSec('every', 'On Every Document') + _rdEveryHtml(s) + _setSec('clients', 'For Your Clients') + _rdClientsHtml() + _setSec('');
 }
 window._rdSettingsHtml = _rdSettingsHtml;
 function _rtSettingsOn() {
@@ -74552,7 +75077,7 @@ function renderFindingModal() {
   if (m.id) h += _findingTicketsHtml(fi || { id: m.id, assessment_id: aid });
 
   h += '<div class="modal-footer"><div class="m-foot-l">';
-  if (m.id && canDeleteFinding()) h += _findingDeleteBtn(m.id, aid);
+  if (m.id && _findingGoes()) h += _findingDeleteBtn(m.id, aid);
 
   if (_fmVisOn(fi)) h += _fmVisSwitch(m, fi);
   h += _mSavedNote() + '</div>';
@@ -74592,7 +75117,10 @@ function _fmAskShow(rid, sev) {
       { confirmText: 'Show and Email', altText: 'Show, Don\u2019t Email', cancelText: 'Cancel', onAlt: function () { resolve('quiet'); } });
   });
 }
+function _findingGoes() { return canDeleteFinding() || (typeof _arPuts === 'function' && _arPuts('findings') && !!_arDef('findings').can()); }
 function _findingDeleteBtn(fid, aid) {
+
+  if (typeof _arPuts === 'function' && _arPuts('findings')) return _arFootHtml('findings', fid, 'deleteFinding(\'' + fid + '\',\'' + aid + '\')');
   return '<button type="button" class="btn btn-ghost btn-sm" data-mleft onclick="deleteFinding(\'' + fid + '\',\'' + aid + '\')" style="color:var(--red-text)">' + IC.trash + ' Delete</button>';
 }
 function _mId() { return (S && S.modal && S.modal.id) || null; }
@@ -74635,7 +75163,7 @@ function buildEditorToolbar(editorId, withGenerate, customGenFn, customBtnId, ai
   if (editorId === 'evidenceEditor' || editorId === 'fdEd_evidence') {
     h += '<button type="button" class="ed-apx-btn" onmousedown="event.preventDefault()" onclick="_apxMoveAsk(\'' + editorId + '\',this)" title="Move what you have chosen, or the table, list, output, screenshot or paragraph you are in, to an appendix of the engagement, linked from here">' + IC.paperclip + ' To Appendix</button>';
   }
-  h += '<span class="hint" style="margin-left:auto">Paste screenshots (Ctrl+V)</span>';
+  h += '<span class="hint ed-hint">Paste screenshots (Ctrl+V)</span>';
   if (withGenerate) {
     var fnName = customGenFn || (editorId === 'mDe' ? 'generateFindingDesc' : 'generateFindingRem');
     var btnId = customBtnId || (editorId === 'mDe' ? 'genDescBtn' : 'genRemBtn');
@@ -74887,6 +75415,7 @@ async function saveFinding(id, aid, _opts) {
     } catch (e) { return null; }
   })();
   var _fCw = _readFld('mCw'), _fCat = _readFld('mCat'), _fAs = _readFld('mAs');
+  if (typeof _fCw === 'string') _fCw = _cweSaid(_fCw);
   var _fAtt = _readFld('mAtt');
   var _fRf = _readFld('mRf');
 
@@ -75100,7 +75629,7 @@ async function saveFinding(id, aid, _opts) {
 
       var assessment = (S.data.assessments || []).find(function(a) { return a.id === aid; });
       if (assessment && assessment.job_code) {
-        var existingFindings = (S.data.findings || []).filter(function(f) { return f.assessment_id === aid; });
+        var existingFindings = _fBoth().filter(function(f) { return f.assessment_id === aid; });
         var maxNum = 0;
         existingFindings.forEach(function(f) {
           if (f.finding_code) {
@@ -75135,8 +75664,7 @@ async function saveFinding(id, aid, _opts) {
       if (fIdx >= 0) S.data.findings[fIdx] = Object.assign(S.data.findings[fIdx], savedData);
     } else {
 
-      if (!S.data.findings) S.data.findings = [];
-      S.data.findings.push(savedData);
+      _dataAdd('findings', savedData);
     }
 
     if (S.currentAssessment && S.currentAssessment.id === aid) {
@@ -75235,7 +75763,7 @@ async function saveFinding(id, aid, _opts) {
     var _mm = S.modal;
     if (_stay && _mStayDone({ req: _stayReq, isNew: !id, id: savedData && savedData.id,
         draft: !!data.is_draft, why: _stayWhy,
-        left: (!id && savedData && savedData.id && canDeleteFinding()) ? _findingDeleteBtn(savedData.id, aid) : '' })) {
+        left: (!id && savedData && savedData.id && _findingGoes()) ? _findingDeleteBtn(savedData.id, aid) : '' })) {
       _mm._mDraftForced = !!_stayWhy && !(_stayKeep || _newDraftDefault);
 
       if (_stayWhy && !_mm._mDraftSaid) { _mm._mDraftSaid = true; toast('Saved as a draft. ' + _stayWhy + '.', 'warning'); }
@@ -82897,7 +83425,7 @@ async function _syncApply(assessmentId, accepted, zip) {
           var ev2 = await _syncEvidenceBlocks(n._evidence, zip, assessmentId, rec2.id);
           if (ev2.length) { await api('findings', 'update', { evidence: ev2 }, { id: rec2.id }); rec2.evidence = ev2; }
         }
-        S.data.findings.push(rec2);
+        _dataAdd('findings', rec2);
         _syncAfterOf(_after, rec2.id, data, data.title, true);
       }
       applied++;
@@ -83402,7 +83930,7 @@ function renderSyncReviewModal() {
   }
   function group(title, list) {
     if (!list.length) return '';
-    var g = '<div style="font-size:0.7rem;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:0.03em;margin:0.7rem 0 0.3rem">' + title + '</div>';
+    var g = '<div style="font-size:0.82rem;font-weight:700;color:var(--gray);margin:0.7rem 0 0.3rem">' + title + '</div>';
     list.forEach(function (it) { g += row(it, plan.items.indexOf(it)); });
     return g;
   }
@@ -87535,6 +88063,7 @@ function _selAllFindings(cb) {
 }
 function _findingSelChanged() {
   var ids = _findingSelIds();
+  if (ids.length && typeof _arIds === 'function' && _arIds('findings').length) _arClear('findings');
   var bar = document.getElementById('findingBulkBar');
   if (!bar) return;
   if (ids.length) {
@@ -87704,8 +88233,7 @@ async function _libAutoAddFinding(f) {
 
     var row = Array.isArray(entry) ? entry[0] : entry;
     if (!row) return 'error';
-    if (!S.data.library) S.data.library = [];
-    S.data.library.push(row.id ? row : _libEntryFromFinding(f));
+    _dataAdd('library', row.id ? row : _libEntryFromFinding(f));
     return 'added';
   } catch (e) {
 
@@ -87746,8 +88274,7 @@ async function _libAutoAddMany(list) {
       try {
         var r = await supabaseClient.from('kb_entries').insert(part).select();
         if (r && r.error) { failed += part.length; try { console.warn('[library] could not add automatically: ' + _errMsg(r.error)); } catch (e2) {} continue; }
-        if (!S.data.library) S.data.library = [];
-        ((r && Array.isArray(r.data) && r.data.length) ? r.data : part).forEach(function (row) { S.data.library.push(row); });
+        _dataAdd('library', (r && Array.isArray(r.data) && r.data.length) ? r.data : part);
         added += part.length;
       } catch (e) {
 
@@ -88075,7 +88602,7 @@ function _retestLanded(id, msg, o) {
     _out = _loadAllDataPromise || null;
     if (_out && loc && _rtInLoad.length < _RT_IN_LOAD_MAX) _rtInLoad.push({ table: 'findings', eventType: 'UPDATE', new: _coCopy(loc) });
     if (S.currentFinding) {
-      var cf = (S.data.findings || []).find(function (x) { return x.id === S.currentFinding.id; });
+      var cf = _fFind(S.currentFinding.id);
       if (cf) S.currentFinding = cf;
     }
     render(true);
@@ -88826,7 +89353,7 @@ async function saveKB() {
 
   var _kCvV = document.getElementById('kb_cvss_vector');
   if (_kCvV) data.cvss_vector = String(_kCvV.value || '');
-  var _kCw = document.getElementById('kb_cwe'); if (_kCw) data.cwe = (_kCw.value || '').trim();
+  var _kCw = document.getElementById('kb_cwe'); if (_kCw) data.cwe = _cweSaid(_kCw.value);
   var _kAt = document.getElementById('kb_attack'); if (_kAt) data.attack = _attackTidy(_kAt.value);
   var _kCat = document.getElementById('kb_category'); if (_kCat) data.category = _kCat.value || '';
   if (document.getElementById('kb_refs')) data.refs = refs;
@@ -88915,13 +89442,7 @@ async function _kbDelCore(id) {
   return true;
 }
 async function deleteKB(id) {
-  if (isContractor()) {
-    var _libEntry = S.data.library.find(function(x) { return x.id === id; });
-    if (_libEntry && _libEntry.created_by !== S.profile.id) {
-      toast('You can only delete your own Library entries', 'error');
-      return;
-    }
-  }
+  if (!canManage()) { toast('An administrator or a senior tester deletes a Library entry', 'error'); return; }
   confirmDialog('Delete Library Entry', '<p>Are you sure you want to delete this library entry?</p><p style="color:var(--red-text);font-weight:600;margin-top:0.5rem">This action cannot be undone.</p>', async function() {
     try {
       if (!(await _kbDelCore(id))) { toast('Not deleted: the database did not allow it.', 'error'); return; }
@@ -89069,10 +89590,11 @@ async function addToKB(findingId) {
   }
 } finally { _hideLoading(); }
 }
-function _clPortalRowHtml(i) {
+function _clPortalRowHtml(i, who) {
+  who = who || {};
   return '<div class="cl-portal-row pf-row">'
-    + '<input type="text" class="form-input cl-pname" value="" placeholder="Full name" aria-label="Name" autocomplete="off" oninput="this.classList.remove(\'pf-bad\')">'
-    + '<input type="email" class="form-input cl-pemail" value="" placeholder="name@company.com" aria-label="Email" autocomplete="off" oninput="this.classList.remove(\'pf-bad\')">'
+    + '<input type="text" class="form-input cl-pname" value="' + esc(who.name || '') + '" placeholder="Full name" aria-label="Name" autocomplete="off" oninput="this.classList.remove(\'pf-bad\')">'
+    + '<input type="email" class="form-input cl-pemail" value="' + esc(who.email || '') + '" placeholder="name@company.com" aria-label="Email" autocomplete="off" oninput="this.classList.remove(\'pf-bad\')">'
     + (i > 0 ? '<button type="button" class="pf-x" title="Remove" aria-label="Remove this person"'
       + ' onclick="this.closest(\'.cl-portal-row\').remove()">' + IC.trash + '</button>' : '<span class="pf-x-gap"></span>')
     + '</div>';
@@ -89223,7 +89745,7 @@ async function saveClient() {
           if (_res) _e2ePersonAdded();
           if (_res && !_res.warning) { _sent++; if (_res.invite_job) _jobs.push({ job: _res.invite_job, email: _people[_pi].email }); }
 
-          else if (_res && _res.warning) _unsent.push(_people[_pi].email + ' (' + _res.warning + ')');
+          else if (_res && _res.warning) _unsent.push(_people[_pi].email + _whySaid(_res.warning));
           else _failed.push(_people[_pi].email);
         }
         if (!_failed.length && !_unsent.length) {
@@ -89251,7 +89773,10 @@ async function saveClient() {
     var _back = window._clientReturnModal;
     window._clientReturnModal = null;
     if (_back && _back.type) openM(_back.type, _back.id, _back.extra);
-    else closeM();
+    else {
+      closeM();
+      if (!m.id && clientId && m.extra && typeof m.extra.then === 'function') m.extra.then(clientId);
+    }
   } catch (e) {
     toast('Error: ' + e.message, 'error');
   }
@@ -89266,7 +89791,7 @@ async function deleteClient(clientId) {
   var proposals = (S.data.proposals || []).filter(function(p) { return p.client_id === clientId; });
   var invoices = (S.data.invoices || []).filter(function(i) { return i.client_id === clientId; });
   var findings = 0;
-  assessments.forEach(function(a) { findings += (S.data.findings || []).filter(function(f) { return f.assessment_id === a.id; }).length; });
+  assessments.forEach(function(a) { findings += _fBoth().filter(function(f) { return f.assessment_id === a.id; }).length; });
 
   var msg = '<div style="text-align:left">';
   msg += '<p style="margin-bottom:0.75rem"><strong>Permanently delete ' + esc(clientName) + '?</strong></p>';
@@ -89286,18 +89811,23 @@ async function deleteClient(clientId) {
       var { data: sess } = await supabaseClient.auth.getSession();
       if (!sess || !sess.session) { await _quickRefresh(); }
 
-      toast('Deleting client data...', 'info');
+      _showLoading();
       var _del = await _clientDelCore(clientId);
       if (!_del.ok) { toast('Error deleting client: ' + _del.error, 'error'); return; }
 
       toast('Client and all data deleted', 'success');
       closeM();
-      S.currentClient = null;
-      S.currentAssessment = null;
-      await loadAllData();
-      nav('clients');
+      var _theirs = function (aid) { return assessments.some(function (a) { return a.id === aid; }); };
+      await _afterDel('clients', function () { return (S.currentClient && S.currentClient.id === clientId) || (S.currentAssessment && _theirs(S.currentAssessment.id)) || (S.page === 'qa-review' && _theirs(S.qa_review_id)); });
     } catch(e) { toast('Error deleting client: ' + e.message, 'error'); }
+    finally { _hideLoading(); }
   });
+}
+async function _afterDel(list, on) {
+  var at = on() ? S.page : null;
+  if (at) { S.currentClient = null; S.currentAssessment = null; S.currentFinding = null; }
+  await loadAllData();
+  if (at && S.page === at) nav(list); else render();
 }
 async function _clientDelCore(clientId) {
   var assessments = (S.data.assessments || []).filter(function(a) { return a.client_id === clientId; });
@@ -89316,7 +89846,7 @@ async function _clientDelCore(clientId) {
     try { await _workEnsure(assessmentIds, { retry: true }); } catch (e) {}
     try {
       var _cEvPaths = [];
-      (S.data.findings || []).filter(function(f) { return assessmentIds.indexOf(f.assessment_id) >= 0 && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
+      _fBoth().filter(function(f) { return assessmentIds.indexOf(f.assessment_id) >= 0 && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
         _cEvPaths = _cEvPaths.concat(_collectFindingStoragePaths(f));
       });
       assessments.forEach(function(a) { _cEvPaths = _cEvPaths.concat(_collectAssessmentStoragePaths(a)); });
@@ -89364,7 +89894,7 @@ async function deleteAssessment(assessmentId) {
 
     || (_idsOn('assessment') ? assessment.job_code : '') || 'this assessment') : 'this assessment';
 
-  var findingCount = (S.data.findings || []).filter(function(f) { return f.assessment_id === assessmentId; }).length;
+  var findingCount = _fBoth().filter(function(f) { return f.assessment_id === assessmentId; }).length;
   var proposal = (S.data.proposals || []).find(function(p) { return p.assessment_id === assessmentId; });
   if (!proposal && assessment && assessment.proposal_id) proposal = (S.data.proposals || []).find(function(p) { return p.id === assessment.proposal_id; });
   var invoice = (S.data.invoices || []).find(function(i) { return i.assessment_id === assessmentId; });
@@ -89409,7 +89939,7 @@ async function deleteAssessment(assessmentId) {
       try { await _workEnsure([assessmentId], { retry: true }); } catch (e) {}
       try {
         var _evPaths2 = [];
-        (S.data.findings || []).filter(function(f) { return f.assessment_id === assessmentId && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
+        _fBoth().filter(function(f) { return f.assessment_id === assessmentId && !(typeof _workRowLight === 'function' && _workRowLight(f)); }).forEach(function(f) {
           _evPaths2 = _evPaths2.concat(_collectFindingStoragePaths(f));
         });
         if (_evPaths2.length) { await supabaseClient.storage.from('assessment-files').remove(_evPaths2); }
@@ -89439,10 +89969,8 @@ async function deleteAssessment(assessmentId) {
       if (r.error) { toast('Error deleting assessment: ' + r.error.message, 'error'); return; }
 
       toast('Assessment deleted', 'success');
-      S.currentAssessment = null;
       closeM();
-      await loadAllData();
-      nav('assessments');
+      await _afterDel('assessments', function () { return (S.currentAssessment && S.currentAssessment.id === assessmentId) || (S.page === 'qa-review' && S.qa_review_id === assessmentId); });
     } catch(e) { toast('Error deleting assessment: ' + e.message, 'error'); }
     finally { _hideLoading(); }
   });
@@ -90628,7 +91156,7 @@ async function dashEdSave() {
     if (res.error) {
       var msg = _errMsg(res.error);
       if (msg.indexOf('dashboard_layouts') !== -1) {
-        toast('Dashboards could not be saved: your database needs its latest update. Settings, Updates has it.', 'error');
+        toast('Dashboards could not be saved: your database needs its latest update first.', 'error');
       } else {
         toast('Save failed: ' + msg, 'error');
       }
@@ -92280,7 +92808,7 @@ function _ffPromptDisclosure(customised, inner, label) {
   h += '<a href="#" onclick="event.preventDefault();var b=this.parentElement.querySelector(\'.cff-promptbox\');' +
        'var open=b.style.display===\'none\';b.style.display=open?\'block\':\'none\';' +
        'this.textContent=(open?\'\u25be\':\'\u25b8\')+\' ' + lb + '\'+(this.getAttribute(\'data-c\')===\'1\'?\' (customised)\':\'\')" ' +
-       'data-c="' + (customised ? '1' : '0') + '" style="font-size:0.72rem;color:var(--accent-ink);text-decoration:none">' +
+       'data-c="' + (customised ? '1' : '0') + '" class="tap-more" style="font-size:0.72rem;color:var(--accent-ink);text-decoration:none">' +
        '\u25b8 ' + lb + (customised ? ' (customised)' : '') + '</a>';
   h += '<div class="cff-promptbox" style="display:none;margin-top:5px">' + inner + '</div>';
   h += '</div>';
@@ -92856,7 +93384,7 @@ function _setLeaveAsk(go) {
 }
 function _setGoTab(tab) {
   _setLeaveAsk(function () {
-    S.settingsTab = tab;
+    S.settingsTab = _setWant(tab);
     S._settingsSearchVal = '';
     render();
   });
@@ -92870,6 +93398,7 @@ function _setGoTo(tab, id) {
       var el = document.getElementById(id);
 
       if (!el) { n = n || 0; if (n < 20) setTimeout(function () { look(n + 1); }, 150); return; }
+      _aiSecHas(el);
       var still = false;
       try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
       try { el.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }); } catch (e) {}
@@ -93142,7 +93671,7 @@ function _addCustomFindingField(label) {
   try { _cfdPaint(row); } catch (e) {}
   _setMarkDirty(row);
   try { row.classList.add('sg-moved'); setTimeout(function () { row.classList.remove('sg-moved'); }, 900); } catch (e) {}
-  try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+  try { _aiSecHas(row); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
   var inp = row.querySelector('.cff-label');
   if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
 }
@@ -93454,7 +93983,7 @@ function _addCustomSummary(label) {
   if (!row) return;
   _setMarkDirty(row);
   try { row.classList.add('sg-moved'); setTimeout(function () { row.classList.remove('sg-moved'); }, 900); } catch (e) {}
-  try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+  try { _aiSecHas(row); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
   var inp = row.querySelector('.sm-label');
   if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
 }
@@ -93467,7 +93996,7 @@ async function saveSummaryFieldsConfig() {
   });
   if (_unnamed) {
     toast('Give the new section a heading, or take it out with its \u00d7', 'error');
-    try { var _ue = _unnamed.querySelector('.sm-label'); _ue.scrollIntoView({ block: 'center', behavior: 'smooth' }); _ue.focus({ preventScroll: true }); } catch (e) {}
+    try { var _ue = _unnamed.querySelector('.sm-label'); _aiSecHas(_ue); _ue.scrollIntoView({ block: 'center', behavior: 'smooth' }); _ue.focus({ preventScroll: true }); } catch (e) {}
     return;
   }
 
@@ -93478,7 +94007,7 @@ async function saveSummaryFieldsConfig() {
   if (_noChoices) {
     var _ncId = _noChoices.getAttribute('data-sm-style');
     toast('Give "' + ((_smCustomById(_ncId) || {}).label || 'the section') + '" its choices: type one, then Enter', 'error');
-    try { var _ni = _noChoices.querySelector('.fs-opt-new'); _ni.scrollIntoView({ block: 'center', behavior: 'smooth' }); _ni.focus({ preventScroll: true }); } catch (e) {}
+    try { var _ni = _noChoices.querySelector('.fs-opt-new'); _aiSecHas(_ni); _ni.scrollIntoView({ block: 'center', behavior: 'smooth' }); _ni.focus({ preventScroll: true }); } catch (e) {}
     return;
   }
 
@@ -93704,6 +94233,7 @@ async function saveFindingFieldsConfig() {
     try {
       var _bx = _bad.closest('.cff-optwrap');
       if (_bx) _bx.style.display = 'block';
+      _aiSecHas(_bad);
       _bad.scrollIntoView({ block: 'center', behavior: 'smooth' });
       _bad.focus({ preventScroll: true });
     } catch (e) {}
@@ -95157,6 +95687,14 @@ var EmailKit = (function () {
         + '<p>{{company_name}} has cancelled the meeting below.</p>\n'
         + '<table class="details"><tr><th>Date</th><td>{{date}}</td></tr><tr><th>Time</th><td>{{time}} ({{duration}} minutes)</td></tr><tr><th>Where</th><td>{{platform}}</td></tr></table>\n'
         + '<p class="small">If it is in your calendar, the cancellation attached to this email takes it out.</p>' },
+
+    { key: 'feedback_request', signed: true, group: 'client', label: 'Feedback request', cta: 'Leave feedback', module: 'feedback_enabled',
+      description: 'Sent to the people you choose when you ask a client for feedback.',
+      vars: ['company_name', 'about', 'assessment_name', 'action_url'],
+      subject: 'How did we do? {{company_name}} would like your feedback',
+      body: '<h1>How did we do?</h1>\n'
+        + '<p>We would like to know how <strong>{{about}}</strong> went for you. It takes a minute, and it goes straight to our team.</p>\n'
+        + '<a class="button" href="{{action_url}}">Leave feedback</a>' },
     { key: 'scan_finished', group: 'client', label: 'Scan finished', cta: 'View results', module: 'scanning_enabled',
       description: 'Sent to the client when a vulnerability scan of their assets finishes and is released to them.',
       vars: ['found', 'action_url'],
@@ -95872,6 +96410,7 @@ var EmailKit = (function () {
       company_name: String(s.company_name || '').trim() || 'Your Company',
       code: '482916', email: 'user@example.com', expires_in: '72 hours',
       setup_link: 'https://portal.example.com/?pw_token=example',
+      about: 'External Infrastructure Test, Acme Corp',
       assessment_name: 'External Infrastructure Test, Acme Corp', type: 'External Penetration Test',
       start_date: '3 Mar 2026', end_date: '7 Mar 2026', dates: '3 Mar 2026 to 7 Mar 2026', sent_date: '1 Mar 2026',
       days_until: '3 days', date: 'Tuesday 3 March 2026', time: '10:00', duration: '30',
@@ -96558,7 +97097,7 @@ function _getEmailTemplates() {
   return _emailTemplateDefs.filter(function (t) {
 
     if (t.requires && t.requires !== 'password_login_enabled' && s[t.requires] !== true) return false;
-    if (t.module && !_modOn(t.module)) return false;
+    if (t.module && !(t.module === 'meetings_enabled' ? _mtgAny() : _modOn(t.module))) return false;
     return true;
   });
 }
@@ -96636,12 +97175,11 @@ function previewEmailTemplate(key) {
 
   S.modal = { type: '_custom', html: h };
   render();
-  setTimeout(function() {
+  _drawnThen('tplPreviewFrame', function (frame) {
     var mc = document.querySelector('.modal-overlay .modal-content');
     if (mc) mc.style.maxWidth = '760px';
-    var frame = document.getElementById('tplPreviewFrame');
-    if (frame) frame.srcdoc = _withKeptLogos(r.html);
-  }, 50);
+    frame.srcdoc = _withKeptLogos(r.html);
+  });
 }
 async function _mailTest(to, subject, html) {
   var cap = await _mailSide(true);
@@ -96733,7 +97271,7 @@ function editEmailTemplate(key) {
   h += '<input class="form-input" id="tplSubject" value="' + esc(subject) + '" onfocus="_tplFocusId=\'tplSubject\'" oninput="updateTemplatePreview(\'' + key + '\')"></div>';
 
   h += '<div style="margin-bottom:12px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px">';
-  h += '<div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Variables: click to insert</div>';
+  h += '<div style="font-size:0.82rem;font-weight:600;color:var(--gray);margin-bottom:6px">Insert a Variable</div>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:4px">';
 
   ['logo', 'company_name'].concat(tpl.vars).filter(function(v, i, all) { return all.indexOf(v) === i; }).forEach(function(v) {
@@ -96743,12 +97281,12 @@ function editEmailTemplate(key) {
 
   h += '<div class="tpl-edit-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem">';
   h += '<div>';
-  h += '<div style="font-size:0.72rem;color:var(--gray);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Message</div>';
+  h += '<div style="font-size:0.82rem;font-weight:600;color:var(--gray);margin-bottom:6px">Message</div>';
   h += '<textarea class="form-textarea" id="tplEditor" rows="16" spellcheck="true" style="min-height:360px;font-size:0.82rem;font-family:var(--font-mono,monospace);line-height:1.55" onfocus="_tplFocusId=\'tplEditor\'" oninput="updateTemplatePreview(\'' + key + '\')">' + esc(content) + '</textarea>';
   h += '<p class="sub-text" style="margin-top:0.4rem;font-size:0.74rem;line-height:1.5">Write plain HTML: <code>&lt;h1&gt;</code> for the heading, <code>&lt;p&gt;</code> for text, <code>&lt;p class="small"&gt;</code> for small print, <code>&lt;a class="button" href="..."&gt;</code> for a button and <code>&lt;table class="details"&gt;</code> for label and value rows. Put <code>{{logo}}</code> where you want your logo. Your colour and layout are added for you.</p>';
   h += '</div>';
   h += '<div>';
-  h += '<div style="font-size:0.72rem;color:var(--gray);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Preview</div>';
+  h += '<div style="font-size:0.82rem;font-weight:600;color:var(--gray);margin-bottom:6px">Preview</div>';
   h += '<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden">';
   h += '<div id="tplEditPreviewSubject" style="padding:8px 12px;font-size:0.8rem;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text)"></div>';
   h += '<iframe id="tplEditPreviewFrame" style="width:100%;min-height:420px;border:none;background:#f3f4f6;display:block" sandbox="allow-same-origin"></iframe>';
@@ -96764,12 +97302,11 @@ function editEmailTemplate(key) {
 
   S.modal = { type: '_custom', html: h, _wide: true };
   render();
-  setTimeout(function() {
+  _drawnThen(function () { return document.querySelector('.modal-overlay .modal-content'); }, function (mc) {
 
-    var mc = document.querySelector('.modal-overlay .modal-content');
-    if (mc) mc.style.maxWidth = '1100px';
+    mc.style.maxWidth = '1100px';
     updateTemplatePreview(key);
-  }, 50);
+  });
   } catch(_e) {
     console.error('[editEmailTemplate] failed:', _e);
     toast('Could not open editor: ' + (_e.message || _e), 'error');
@@ -97602,8 +98139,7 @@ function renderEditPhaseScopeModal() {
       + esc(label) + '</label>';
 
     h += '<span style="display:flex;flex-direction:column;gap:0.15rem;width:5.5rem;flex:0 0 auto">'
-      + '<label for="phDays_' + ix + '" class="sub-text" style="margin:0;font-size:0.68rem;'
-      + 'letter-spacing:0.03em;text-transform:uppercase">Days</label>'
+      + '<label for="phDays_' + ix + '" class="sub-text" style="margin:0;font-size:0.78rem">Days</label>'
       + '<input type="number" class="form-input" id="phDays_' + ix + '" min="0" step="0.5"'
       + ' style="width:100%;padding:0.3rem 0.5rem" value="'
       + esc(String(ph.test_days == null ? '' : ph.test_days)) + '"></span>';
@@ -102148,7 +102684,7 @@ async function genPDF(assessmentId, _returnDoc, _docType, _fxOpt) {
       _metaCells.push({ label: _ffReportLabel(tpl, 'cvss', 'cvss'), value: (f.cvss && f.cvss > 0) ? Number(f.cvss).toFixed(1) : 'N/A' });
     }
     if (_metaOn('cwe')) {
-      _metaCells.push({ label: _ffReportLabel(tpl, 'cwe', 'cwe'), value: f.cwe || 'N/A' });
+      _metaCells.push({ label: _ffReportLabel(tpl, 'cwe', 'cwe'), value: _cweSaid(f.cwe) || 'N/A' });
     }
     if (_metaOn('attack')) {
       _metaCells.push({ label: _ffReportLabel(tpl, 'attack', 'attack'), value: _attackTidy(f.attack) || 'N/A' });
@@ -103111,7 +103647,7 @@ async function exportAllData() {
       var r = _AQA.on ? _aqaRow(a.id) : null;
       return r ? Object.assign({}, a, { qa_notes: r.qa_notes, qa_comments: r.qa_comments, qa_ai_review: r.qa_ai_review }) : a;
     }),
-    findings: S.data.findings || [],
+    findings: _fBoth(),
     proposals: S.data.proposals || [],
     invoices: S.data.invoices || [],
 
@@ -103126,7 +103662,7 @@ async function exportAllData() {
     assessment_files: S.data.files || [],
     feedback: S.data.feedback || [],
     contractor_payments: S.data.contractor_payments || [],
-    qa_comments: S.data.qa_comments || [],
+    qa_comments: _qcBoth(),
 
     checklists_runbooks: S.data.checklists_runbooks || [],
     assessment_phase_checklist_state: S.data.assessment_phase_checklist_state || [],
@@ -117103,7 +117639,7 @@ async function buildReportData(assessmentId, docType, _opts) {
       cvss_score: _pntlScalar('f_' + _fk + '_cvss', f.cvss != null ? String(f.cvss) : 'N/A'),
 
       cvss_vector: _cvssVectorTidy(f.cvss_vector),
-      cwe: _pntlScalar('f_' + _fk + '_cwe', f.cwe || ''),
+      cwe: _pntlScalar('f_' + _fk + '_cwe', _cweSaid(f.cwe)),
       attack: _pntlScalar('f_' + _fk + '_att', _attackTidy(f.attack)),
       category: _pntlScalar('f_' + _fk + '_cat', f.category || ''),
       phase: _pntlScalar('f_' + _fk + '_phase', f.phase || ''),
@@ -117211,7 +117747,7 @@ async function buildReportData(assessmentId, docType, _opts) {
     _fdata.is_first = idx === 0;
     _fdata.is_last = idx === findings.length - 1;
     _fdata.has_cvss = f.cvss != null && String(f.cvss).trim() !== '' && !isNaN(parseFloat(f.cvss));
-    _fdata.has_cwe = !!String(f.cwe || '').trim();
+    _fdata.has_cwe = !!_cweSaid(f.cwe);
     _fdata.has_attack = !!_attackTidy(f.attack);
     _fdata.has_category = !!String(f.category || '').trim();
     _fdata.has_description = _cfHasContent(f.description);
@@ -118743,9 +119279,7 @@ async function removeWebAuthn(credentialId, label) {
   S.modal = { type: '_custom', html: html };
   document.body.style.overflow = 'hidden';
   if (typeof render === 'function') render();
-  setTimeout(function() {
-    var inp = document.getElementById('rmKeyCode'); if (inp) inp.focus();
-  }, 50);
+  _drawnThen('rmKeyCode', function (inp) { inp.focus(); });
 }
 async function submitRemoveWebAuthnVerifyKey(credentialId) {
   var errEl = document.getElementById('rmKeyError');
@@ -118829,10 +119363,7 @@ function modalNotice(opts) {
   S.modal = { type: '_custom', html: h };
   document.body.style.overflow = 'hidden';
   render();
-  setTimeout(function() {
-    var b = document.querySelector('.modal-footer .btn-primary');
-    if (b) b.focus();
-  }, 50);
+  _drawnThen(function () { return document.querySelector('.modal-footer .btn-primary'); }, function (b) { b.focus(); });
 }
 window.modalNotice = modalNotice;
 function _mfaRemovalMessage(raw) {
@@ -121077,7 +121608,7 @@ async function _irvOpen(file, source) {
   try { r = await _irvRead(file, source); } catch (e) { r = null; }
   finally { _hideLoading(); }
   if (!r) {
-    toast('That file is not a Pental backup.' + (typeof assessmentsEnabled === 'function' && assessmentsEnabled() && !_irvIsTool() ? ' To bring work across from another product, use Coming from Another Platform, at the top of this tab.' : ''), 'error');
+    toast('That file is not a Pental backup.' + (typeof assessmentsEnabled === 'function' && assessmentsEnabled() && !_irvIsTool() ? ' To bring work across from another product, use Coming from Another Platform, under Moving In.' : ''), 'error');
     S._importStatus = 'Not a Pental backup';
     var st0 = document.getElementById('import_status');
     if (st0) st0.textContent = S._importStatus;
@@ -121274,7 +121805,7 @@ function _irvDoneHtml(X) {
   }
   h += '<div class="irv-acts irv-acts--done">'
     + '<button type="button" class="btn btn-secondary" onclick="_irvClose();nav(\'users\')">See Your Team</button>'
-    + '<button type="button" class="btn btn-primary" onclick="_irvClose();nav(\'assessments\')">Open the Assessments</button></div>';
+    + '<button type="button" class="btn btn-primary" onclick="_irvClose();nav(\'' + (_mayOpenEng() ? 'assessments' : _defaultPage()) + '\')">' + (_mayOpenEng() ? 'Open the Assessments' : 'Done') + '</button></div>';
   return h + '</div>';
 }
 function _irvClose() {
@@ -123073,6 +123604,91 @@ var _HPU = { map: [], told: [], run: null, used: 0, at: 0, where: '' };
 });
 function _aiUseOn(fn) { try { return typeof window[fn] !== 'function' || !!window[fn](); } catch (e) { return false; } }
 function _aiUseRows() { return _AI_PURPOSES.concat(_aiUseOn('aiPhishingEnabled') ? ['phishing'] : [], _aiUseOn('aiSocEnabled') ? ['soc'] : [], _aiUseOn('aiGrcEnabled') ? ['grc'] : [], _aiUseOn('aiPurpleEnabled') ? ['purple'] : [], _aiUseOn('aiPentestEnabled') ? ['pentest'] : []); }
+function _aiSecsHtml(first, s) {
+  if (typeof document === 'undefined' || !document.getElementById('set_ai_section')) S._aiSec = 'provider';
+  var claude = (s.ai_provider || 'groq') === 'anthropic';
+  var L = [['provider', 'Provider', first], ['wif', 'Workload Identity', _aiWifCardHtml(s)], ['models', 'Models by Use', _aiUseCardHtml(s)],
+    ['prompts', 'Module Prompts', _aipCardsHtml()], ['helper', 'AI Helper', _aiHelperCardHtml(s) + _ntFirmCardHtml()]].filter(function (x) { return x[2]; });
+  if (L.length < 2) return first;
+  S._aiSec = _setWanted('ai', L) || S._aiSec;
+  if (!L.some(function (x) { return x[0] === S._aiSec; }) || (S._aiSec === 'wif' && !claude)) S._aiSec = 'provider';
+  return '<div class="ar-tabs ai-secs" role="tablist" aria-label="AI settings">' + L.map(function (x) {
+    var on = x[0] === S._aiSec;
+    return '<button type="button" role="tab" class="ar-tab' + (on ? ' active' : '') + '" aria-selected="' + (on ? 'true' : 'false') + '" data-ai-sec-tab="' + x[0] + '"'
+      + (x[0] === 'wif' && !claude ? ' hidden' : '') + ' onclick="_aiSecGo(\'' + x[0] + '\')">' + x[1] + '</button>';
+  }).join('') + '</div>' + L.map(function (x) {
+    return '<div role="tabpanel" aria-label="' + x[1] + '" data-ai-sec="' + x[0] + '"' + (x[0] === S._aiSec ? '' : ' hidden') + '>' + x[2] + '</div>';
+  }).join('');
+}
+function _setSec(keys, name) { return '<!--SEC|' + keys + '|' + (name || '') + '-->'; }
+function _setSecTitle(list) { return '<!--SECT|' + list.map(function (x) { return x[0] + '=' + x[1]; }).join('|') + '-->'; }
+function _setSecsHtml(tab, h) {
+  if (h.indexOf('<!--SEC') < 0) return h;
+  var titles = function (cur) {
+    h = h.replace(/<!--SECT\|([^>]*?)-->/g, function (m, l) {
+      var L = l.split('|').map(function (x) { var k = x.indexOf('='); return [x.slice(0, k), x.slice(k + 1)]; });
+      return cur === null ? L[0][1] : L.map(function (x) { return '<span data-ai-sec="' + x[0].replace(/,/g, ' ') + '"' + (x[0].split(',').indexOf(cur) >= 0 ? '' : ' hidden') + '>' + x[1] + '</span>'; }).join('');
+    });
+  };
+  var bits = h.split(/<!--SEC\|([a-z0-9,]*)\|([^>]*?)-->/), L = [], i;
+  for (i = 1; i < bits.length; i += 3) if (bits[i + 1] && bits[i + 2].trim() && !L.some(function (x) { return x[0] === bits[i]; })) L.push([bits[i], bits[i + 1]]);
+  if (S.wizard || S._embedSettings || L.length < 2) { h = bits.filter(function (x, n) { return n % 3 === 0; }).join(''); titles(null); return h; }
+  var st = S._setSecs || (S._setSecs = {}), here = typeof document !== 'undefined' && !!document.querySelector('[data-secs="' + tab + '"]');
+  if (!here || !L.some(function (x) { return x[0] === st[tab]; })) st[tab] = L[0][0];
+  st[tab] = _setWanted(tab, L) || st[tab];
+  var cur = st[tab], out = bits[0];
+  for (i = 1; i < bits.length; i += 3) {
+    var ks = bits[i].split(',').filter(function (k) { return L.some(function (x) { return x[0] === k; }); }), of = L.filter(function (x) { return x[0] === ks[0]; })[0];
+    out += !ks.length ? bits[i + 2] : '<div' + (ks.length === 1 ? ' role="tabpanel" aria-label="' + esc(of[1]) + '" id="set_sec_' + tab + '_' + ks[0] + '_' + i + '"' : '') + ' data-ai-sec="' + ks.join(' ') + '"' + (ks.indexOf(cur) >= 0 ? '' : ' hidden') + '>' + bits[i + 2] + '</div>';
+  }
+  h = out; titles(cur);
+  return '<div class="ar-tabs ai-secs" role="tablist" aria-label="Sections" data-secs="' + tab + '">' + L.map(function (x) {
+    var on = x[0] === cur;
+    return '<button type="button" role="tab" class="ar-tab' + (on ? ' active' : '') + '" aria-selected="' + on + '" data-ai-sec-tab="' + x[0] + '" onclick="_aiSecGo(\'' + x[0] + '\')">' + esc(x[1]) + '</button>';
+  }).join('') + '</div>' + h;
+}
+function _tplGroupName(g) {
+  return String(g.label || '').replace(/[A-Za-z’']+/g, function (w, at) { return at && /^(and|or|of|for|a|an|the)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1); });
+}
+function _setWant(at) {
+  var x = String(at || '').split('/');
+  if (x[1]) S._secWant = { tab: x[0], sec: x[1], at: Date.now() };
+  return x[0];
+}
+function _setWanted(tab, L) {
+  var w = S._secWant;
+  if (!w || w.tab !== tab || !L.some(function (x) { return x[0] === w.sec; })) return '';
+  S._secWant = null;
+  return Date.now() - w.at < 60000 ? w.sec : '';
+}
+function _setOpen(at) {
+  if (S.page === 'settings') return _setGoTab(at);
+  S.settingsTab = _setWant(at); S._settingsSearchVal = '';
+  nav('settings');
+}
+window._setOpen = _setOpen;
+function _setSecNow() {
+  var t = document.querySelector('.set-page [data-ai-sec-tab][aria-selected="true"]');
+  return S.page === 'settings' && t ? S.settingsTab + '/' + t.getAttribute('data-ai-sec-tab') : '';
+}
+function _aiSecIn(b, k) { return (' ' + b.getAttribute('data-ai-sec') + ' ').indexOf(' ' + k + ' ') >= 0; }
+function _aiSecGo(k) {
+  if (!document.querySelector('[data-ai-sec-tab="' + k + '"]')) return;
+  var row = document.querySelector('[data-secs]');
+  if (row) (S._setSecs || (S._setSecs = {}))[row.getAttribute('data-secs')] = k; else S._aiSec = k;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ai-sec]'), function (b) { b.hidden = !_aiSecIn(b, k); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ai-sec-tab]'), function (b) {
+    var on = b.getAttribute('data-ai-sec-tab') === k;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+  });
+}
+window._aiSecGo = _aiSecGo;
+function _aiSecHas(el) {
+  var b = el && el.closest ? el.closest('[data-ai-sec]') : null;
+  if (b && b.hidden) _aiSecGo(b.getAttribute('data-ai-sec').split(' ')[0]);
+}
 function _aiUseLive(p) { var c = _aiModelsCache[_aiModelsWhere(p, true).key]; return (c && c.models) || null; }
 function _aiUseApply(p) {
   if (p !== ((S.data && S.data.settings) || {}).ai_provider) return;

@@ -1,5 +1,5 @@
 -- The tenant schema of Pental, made from the setup its portals run, without its notes.
--- schema-fingerprint: 44e85b8e14c75893 @ 2025122401
+-- schema-fingerprint: 2edd5229c60e1886 @ 2025122503
 
 DO $floor$
 DECLARE v_at bigint := 0;
@@ -74,7 +74,7 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public._pm_jobs', 'eb11bf6ae001eede44c4fa75'),
   ('public._pm_secrets', '6cb30ec3fa0cdf7281311c27'),
   ('public._pw_dummy', '497aa6c456a8622d7d6c58f3'),
-  ('public._scan_pushes', 'ed5dd3f7011833755d9ccea9'),
+  ('public._scan_pushes', 'ecb2f7b9a67dd7e4955e9601'),
   ('public._scan_state', 'b6f53857fca25619489a79d2'),
   ('public._scan_tests', '1e0bd3e9e743072b7bc52263'),
   ('public._scan_workers', '4b7a1acdd77703b726dd06db'),
@@ -93,11 +93,11 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public._xero_jobs', 'efe5fc299dadd4ed07c52300'),
   ('public._xero_pending', '6ca95dd763f31fadaf620085'),
   ('public._xero_state', 'b3bd15fac6c8251bec190c4f'),
-  ('public.accounting_connections', '8554c5e044fd123cdf36de3e'),
+  ('public.accounting_connections', 'c1740a1a6aa270f41b966a22'),
   ('public.accounting_settings', '6d67981299f30eaa5af231b1'),
-  ('public.accounting_sync_log', '0d457bc1077bc52ba3d0aa1c'),
-  ('public.accounting_sync_queue', 'e8dfdcdc7e40f7dee508e3ec'),
-  ('public.ai_people', '1282ac2efe22850ca5c9c78a'),
+  ('public.accounting_sync_log', '4f945c9ea1868e43621feec2'),
+  ('public.accounting_sync_queue', 'a7d9be0f12f382d28056d6f8'),
+  ('public.ai_people', 'f279cde793cec6bd8758ffcc'),
   ('public.ai_threads', '709bd9eb6ca93e3bca33bb1d'),
   ('public.ai_usage', 'ce27831b62de3f9d2d2cc0cd'),
   ('public.api_key_events', 'cf763912638d82a1d3309f3f'),
@@ -107,127 +107,127 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.api_keys', '301f042d4366fa7151acd72a'),
   ('public.api_settings', 'c3cf025044a07ff7a80ba3f3'),
   ('public.appliance_events', '1e8946f03ebcf453f105e97c'),
-  ('public.appliances', '2176b48c18eecc31532e3acd'),
-  ('public.assessment_billing', '7416f3008bf45ffe2ce43bad'),
+  ('public.appliances', 'fd840365de75c1433e431316'),
+  ('public.assessment_billing', 'f858d9c9397a0b3bdbf6ea41'),
   ('public.assessment_comments', 'b826338d0638fe79e5ba3f65'),
   ('public.assessment_files', 'd5ed86ff48ad8c10ad5841f0'),
-  ('public.assessment_phase_checklist_state', 'ce2b1609bb4b080458558a38'),
+  ('public.assessment_phase_checklist_state', '66a8d88d6d446a629c88718c'),
   ('public.assessment_qa', '88546359f1660889a3f4b8b8'),
-  ('public.assessments', '78ce84f8fd3b3284e9d876d1'),
-  ('public.assets', '6b51bed12e3d007cc45e8c0a'),
-  ('public.checklists_runbooks', '473199d6f8a9c0c9bb11359c'),
+  ('public.assessments', '0e1bf0a0faa2ed886925efd1'),
+  ('public.assets', '83a216b5d7e1fb34dbb4664e'),
+  ('public.checklists_runbooks', 'ef59aed36407657e00b44625'),
   ('public.client_external_links', '47eeb62160a7cd8a0249c911'),
   ('public.client_pings', 'ec8cd27edc067b53ce6ae79d'),
-  ('public.client_scan_targets', 'a5390bc049d7181090644556'),
-  ('public.clients', 'a33eff0c3edbf3652c573aec'),
+  ('public.client_scan_targets', 'b84c78e750932c67c9cc037b'),
+  ('public.clients', '988315ddf76366a1c5b03ca4'),
   ('public.co_live', '95ef981ddfa8434f09b26702'),
   ('public.common_password_bases', '95676b943d57e93dfe133e3a'),
   ('public.common_passwords', 'fa7a1e4e147ccf2f237e05c2'),
-  ('public.contractor_payments', '00c40bf39c1fb9c81f4d8765'),
-  ('public.contractor_teams', '2f688f6ddb099adb4cdda7c0'),
+  ('public.contractor_payments', 'f594583cbda83caa1c8e2c9d'),
+  ('public.contractor_teams', '82ac173b1f4c1d1eca8e3f14'),
   ('public.e2e_account_wraps', 'f3677b11ce5a12317ff38cea'),
-  ('public.e2e_events', 'bbca32cf1687b70b1fef55b3'),
-  ('public.e2e_grants', '05f771076cbd4337512c73d0'),
-  ('public.e2e_keys', 'e67ec22bfcd38948a3b1dafd'),
-  ('public.e2e_principals', '64b35dbeb7dc005fd7060acf'),
+  ('public.e2e_events', 'c2d7d7d342a2b660e3495a0e'),
+  ('public.e2e_grants', '6b104337694a2ddf5c4f6114'),
+  ('public.e2e_keys', '8265ba0aef7b92181b300158'),
+  ('public.e2e_principals', '2c722fbe15b510ab45757638'),
   ('public.email_notifications', '45cf26a845886e0fc92414ff'),
-  ('public.feedback', 'f0246b2a8fe15e5fa485659b'),
-  ('public.finding_tickets', 'f550bc8f6e1a2ae2776c1e17'),
-  ('public.findings', 'e3d90a7bfade2368ec7e5e7e'),
-  ('public.grc_ai_steps', '86f3c0e4955a9907c370c745'),
-  ('public.grc_audits', 'da47c007bb9d8d2c31f46455'),
+  ('public.feedback', '6589cbcb9bee3a5e54418bcd'),
+  ('public.finding_tickets', 'f5d126a4cc388cebba0a2c49'),
+  ('public.findings', '4e9efc40c0c975b5a085c2f4'),
+  ('public.grc_ai_steps', '447ef6afce41ac1c5ad361fd'),
+  ('public.grc_audits', '38e90e292c98c9b4d6fd2d4c'),
   ('public.grc_checks', '7c9afa9916d447dffdbd83d4'),
-  ('public.grc_controls', '999e36366d0356a5211443b3'),
-  ('public.grc_evidence', '9041c4be508a6e96631f394c'),
-  ('public.grc_findings', '3a02fa90be5b5fc950819d66'),
-  ('public.grc_frameworks', '4d011b2ca5382d7587f56211'),
-  ('public.grc_policies', 'f4956f70697071f1e9f76e9b'),
-  ('public.grc_programmes', '61016831f99db3fca2ded694'),
-  ('public.grc_questionnaires', '26e2b04cf827c44b8140fed9'),
-  ('public.grc_questions', '081eb21c5155ef1bb05050f0'),
-  ('public.grc_risks', '37ff9edb11f6983d40df010b'),
-  ('public.grc_settings', '61f87b34350784f50865131f'),
-  ('public.grc_vendors', '49e0d1c19ec8771504d1673d'),
-  ('public.hub_settings', 'f1cd810c2073035c662952d1'),
-  ('public.hub_testers', '081fc6a718d4e40d487da45c'),
+  ('public.grc_controls', '15836a0ee50de575fadc06ae'),
+  ('public.grc_evidence', '4c3dea65275de7fd624ded47'),
+  ('public.grc_findings', 'b5c6d4430146158d09bbfc7e'),
+  ('public.grc_frameworks', '43fff0181efae387e4a0c3e1'),
+  ('public.grc_policies', 'ad65ef131988ac1ef5a2c9c3'),
+  ('public.grc_programmes', '0c12efbe1c51ac19dd5b416d'),
+  ('public.grc_questionnaires', 'cc5696eccba2964673e013ad'),
+  ('public.grc_questions', '9d3ffb5cac20f818e3dba2b0'),
+  ('public.grc_risks', 'f802608a4c1d3c0f6172b38d'),
+  ('public.grc_settings', '4b8e14650a82f11f98c27221'),
+  ('public.grc_vendors', '42e232b11a68c8919f87ead5'),
+  ('public.hub_settings', '9451cffdc95a7a9e406caaa5'),
+  ('public.hub_testers', '48788c53e54d99cdd3325112'),
   ('public.invoice_external_links', 'cde5d4514741cda6c453f717'),
-  ('public.invoices', '33051e931f4598c062104c21'),
-  ('public.issue_trackers', '529163bd9dec6e203b061e41'),
-  ('public.kb_entries', '67fbcb18cc9a9d3125bea5f2'),
+  ('public.invoices', '203be53af9044eb6f0164132'),
+  ('public.issue_trackers', '37c1658b2f98784ce9613043'),
+  ('public.kb_entries', '7f3e81055becd750ecc6106e'),
   ('public.login_codes', 'a7d0acd93c9d02a07dea9a5b'),
   ('public.meeting_attendees', 'd674c5b5452ab37a82f0c2dd'),
-  ('public.meetings', '52d545944a756430936975fe'),
+  ('public.meetings', 'c744423ae9f028a022e02f26'),
   ('public.mfa_recovery_requests', '2baf03e09ab274b1dac2b108'),
-  ('public.notes', 'd9a91aa461aa3985965b2ab8'),
+  ('public.notes', '7709ec243606837e94c37699'),
   ('public.password_email_requests', '98354d6fb51f4d6d272a97d6'),
   ('public.password_login_throttle', 'a540c5280c7178c5d12f6c58'),
   ('public.password_setup_tokens', 'eae6090dfa0bd915fe631dba'),
-  ('public.payment_events', 'dfedbf3a57d63400714dd760'),
-  ('public.pentest_ai', '9a7da74f817ae0ad6a764212'),
-  ('public.pentest_ai_asks', '4831379a9518bc3be6d8431b'),
-  ('public.pentest_ai_settings', '929a00e9dfbb69037e0a3732'),
-  ('public.pentest_ai_steps', 'fd6e3adf064288c60a898ec6'),
+  ('public.payment_events', '3621c132feecb4980a3cb9f0'),
+  ('public.pentest_ai', 'ee9bb63b297efe33da1f6364'),
+  ('public.pentest_ai_asks', '7f30483a4b826618e0d9755b'),
+  ('public.pentest_ai_settings', '96c393a1f50407cbd0ce90ef'),
+  ('public.pentest_ai_steps', '4fb366b30de485ef473e0582'),
   ('public.phish_ai_asks', 'e9b71e37e1011482c1e8e430'),
-  ('public.phish_ai_runs', '49ebb6aec9d29d7078c272f5'),
-  ('public.phish_ai_steps', 'c62a23c04938591112c2936b'),
-  ('public.phish_campaigns', '818e5611e19e858ce287009c'),
+  ('public.phish_ai_runs', '9419a8b8a0c77808b9e4dd6d'),
+  ('public.phish_ai_steps', '7582e1f18da4ae43e7812673'),
+  ('public.phish_campaigns', '488e0aaaff4f26d810d94415'),
   ('public.phish_claims', 'b473a8b55884bf701e2e37fa'),
-  ('public.phish_dir_links', '214d515fd53ff1abd884beda'),
-  ('public.phish_dir_states', '709694ae8ebb9ebc0517686b'),
-  ('public.phish_directories', '577a7510994dc0d622b8572d'),
-  ('public.phish_domains', '23cbe04d37f1896647ee3bc5'),
-  ('public.phish_events', '36e0d930fd495ceca16ed630'),
+  ('public.phish_dir_links', 'b9b0d25c5b769f7cf04f9406'),
+  ('public.phish_dir_states', '8dd815c8c372f1f0f03bbe49'),
+  ('public.phish_directories', '8d2b185312d61877e4cfc8a7'),
+  ('public.phish_domains', '99180d25cdd13a658987352b'),
+  ('public.phish_events', 'a5df429cc1d2f13d21776434'),
   ('public.phish_recording_parts', 'c765bf53e042805509294c88'),
   ('public.phish_recordings', '05a19c8203cb80ba023cfdb5'),
-  ('public.phish_settings', '536703c387a1872936ae98c2'),
-  ('public.phish_targets', '6cb4f2d146a02c49d5dd6a11'),
-  ('public.posture_marks', '9953346c583287976ae568a8'),
+  ('public.phish_settings', '335a91ea9ec12b7f0641fc9b'),
+  ('public.phish_targets', 'f84c457aa5d07461f8258c5f'),
+  ('public.posture_marks', '7224102dfcf51e581d981d7a'),
   ('public.profile_ssh_keys', '4a892666e0a8733ca57d41f0'),
   ('public.profiles', '2b34aeee439db25ef4972a81'),
-  ('public.proposals', '90e751a903fcd5ef3efba2e3'),
-  ('public.purple_ai_steps', 'd5b5f0a211d7f676b10ecb91'),
-  ('public.purple_exercises', '89d9adb6b58a68234c9b73bf'),
-  ('public.purple_runs', 'c8dd4109dd811fdb8283edbb'),
-  ('public.purple_settings', '947912829cf750e5f7cd5b65'),
-  ('public.purple_tests', '9942d44709706514a874469a'),
-  ('public.qa_comments', '83f9dcf593786b9d903b9e90'),
+  ('public.proposals', '6ba0a748eeab87788557f412'),
+  ('public.purple_ai_steps', '9ce8953bc445f5dec901048b'),
+  ('public.purple_exercises', '5bf02640619ea3b60f915fd6'),
+  ('public.purple_runs', '44f01f09d258b604a9e77d27'),
+  ('public.purple_settings', 'f7a3a0c567a3e887dfa7e1c1'),
+  ('public.purple_tests', '0740df33142c88d8ad7ad674'),
+  ('public.qa_comments', 'b9c7920e43da455a20cbd6f2'),
   ('public.scan_ai_style', '38982000b6aa2f8be7c71559'),
-  ('public.scan_billing_events', 'c5d05c55f9b4422172cc3b85'),
-  ('public.scan_billing_plans', 'e20bee875b960d2f1a9e471d'),
-  ('public.scan_cadences', 'e91c54746d41b81fbe92c1b5'),
-  ('public.scan_collectors', '1e37439bf966240f6ee59b2c'),
-  ('public.scan_finding_rows', '87b93a7ca45d72e4a1ab0d76'),
-  ('public.scan_groups', '21458db3700010b215dda5a6'),
-  ('public.scan_providers', '01fceb9bd6faa604c8364369'),
+  ('public.scan_billing_events', '4c100bd0c06c35a117dc8c9a'),
+  ('public.scan_billing_plans', 'aff10700acba34830ab7d3b8'),
+  ('public.scan_cadences', '921a54a10e8b3281054d3c5c'),
+  ('public.scan_collectors', '3a66e3d4b51d169fa678754f'),
+  ('public.scan_finding_rows', 'a1306d0585a416120551b446'),
+  ('public.scan_groups', '0962789b8842d1a883d98c26'),
+  ('public.scan_providers', 'c1a5328ab6da3e369a3c1211'),
   ('public.scan_results', '807dda24a83951b0d32d58cf'),
-  ('public.scan_runs', '4fb2dcd190f7f38fd17692fc'),
-  ('public.scan_schedules', 'e0c23c79b07d44591d8b17f5'),
-  ('public.scope_versions', 'baf0cffe27eb8dec832482d1'),
-  ('public.scoper_settings', '06336151f9d206c46649997e'),
-  ('public.scopes', '9ef28559a557ca6098d62e88'),
+  ('public.scan_runs', '297d744cd51ee18cc622bc65'),
+  ('public.scan_schedules', '89436e33629869cd9eaf73e5'),
+  ('public.scope_versions', 'a6494737b7a194f5c71f842b'),
+  ('public.scoper_settings', '54d1edce2bddaed8068be68c'),
+  ('public.scopes', 'd46bc746725dea3a6579e94e'),
   ('public.section_versions', '1c6e46093be646721101221c'),
-  ('public.settings', '5dff43d610c557bd7d27363a'),
+  ('public.settings', '3b763cd1f8f6f72f0b1d6972'),
   ('public.shares', '18c65278be2c8f71af0bc849'),
-  ('public.soc_actions', 'db51fcf7c1b301cc1a5b2a2a'),
+  ('public.soc_actions', '43790800c6142dd7ac59c0c0'),
   ('public.soc_ai_asks', '8ed32123822b40be284a01ab'),
   ('public.soc_alert_events', '71b8672e3436dd8857783819'),
-  ('public.soc_alerts', 'd3e9e9b6a834b397b6fc6191'),
-  ('public.soc_clients', '08e4a9dd148ec1f8823d2c7a'),
-  ('public.soc_conn_links', 'cdc533765a441b95e125df67'),
-  ('public.soc_conn_states', '3b4ae6464cf5a4e3982f842f'),
-  ('public.soc_connections', 'e3e0be7da1427c358caa3745'),
+  ('public.soc_alerts', '58566134f582b1ea37f30fe1'),
+  ('public.soc_clients', 'da6a2b16d37fb5fd85b50d27'),
+  ('public.soc_conn_links', '464a920940060ced02e1cb18'),
+  ('public.soc_conn_states', '751bf7b0af70a162a029976a'),
+  ('public.soc_connections', '3c38b07066c5f21837693e84'),
   ('public.soc_events', 'd7d430d36c99e604a61929ce'),
-  ('public.soc_ids_rules', 'cee08c80ba0ee0675bd81f9c'),
-  ('public.soc_incidents', 'fcaec8f71f04daaa63eb3f29'),
-  ('public.soc_notes', '39ab3cc3024780aba7b15a07'),
-  ('public.soc_reports', 'e7bdda2d5c72bc4c7d8a7e17'),
-  ('public.soc_rules', '1fee6a7929139c5ae6802c2b'),
-  ('public.soc_sensors', '532819a1d83506bd49d1236d'),
-  ('public.soc_settings', 'a88807c3beaedd5ced9a92ba'),
-  ('public.soc_sources', '870a5e1f02132d7733badf35'),
+  ('public.soc_ids_rules', '876da705a98f4de43551e3e4'),
+  ('public.soc_incidents', 'a29e968f263a7284b17e2820'),
+  ('public.soc_notes', 'd2c0886a3d988b8ad06522b4'),
+  ('public.soc_reports', 'ed174e625172425ca2dc6837'),
+  ('public.soc_rules', 'd6307b324282c2586a3ff22a'),
+  ('public.soc_sensors', 'd724de9f37850239ac16773e'),
+  ('public.soc_settings', '3319b1469812a4e733497886'),
+  ('public.soc_sources', 'aa62b77027dd218f3367653c'),
   ('public.soc_tokens', 'd822ec5cda27d6b7a47ca080'),
-  ('public.tickets', 'b3b8c251bdcb9db93612b620'),
-  ('public.timeline_events', 'ba2041fc905f94781f42e838'),
+  ('public.tickets', 'a9addee03e5ba3021b8a0605'),
+  ('public.timeline_events', '3d44cd1b32f5879b034940e2'),
   ('public.user_credentials', '64d8dfa736d611ecc3561bc1'),
   ('public.user_sessions', 'e53b70c520f430e118291aa4'),
   ('public.webauthn_credentials', 'b83758154d78af23d985c832'),
@@ -654,6 +654,7 @@ CREATE TABLE IF NOT EXISTS public.settings (
   feedback_mode text DEFAULT 'portal',
   google_review_url text,
   review_sites jsonb,
+  archive_mode text,
   loa_visibility text DEFAULT 'internal',
   show_tester_teams boolean DEFAULT false,
   show_tester_slack boolean DEFAULT false,
@@ -878,6 +879,7 @@ DO $pg64$BEGIN IF NOT public._pg_has_cols('public.meetings', ARRAY['archived_at'
 DO $pg66$BEGIN IF NOT public._pg_has_cols('public.feedback', ARRAY['archived_at']) THEN EXECUTE $pg65$ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS archived_at timestamptz;$pg65$; END IF; END$pg66$;
 DO $pg68$BEGIN IF NOT public._pg_has_cols('public.kb_entries', ARRAY['archived_at']) THEN EXECUTE $pg67$ALTER TABLE public.kb_entries ADD COLUMN IF NOT EXISTS archived_at timestamptz;$pg67$; END IF; END$pg68$;
 DO $pg70$BEGIN IF NOT public._pg_has_cols('public.findings', ARRAY['retest_archived_at']) THEN EXECUTE $pg69$ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS retest_archived_at timestamptz;$pg69$; END IF; END$pg70$;
+DO $pg2387d$BEGIN IF NOT public._pg_has_cols('public.findings', ARRAY['archived_shown']) THEN EXECUTE $pg2387e$ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS archived_shown boolean;$pg2387e$; END IF; END$pg2387d$;
 DO $pg72$BEGIN IF NOT public._pg_has_cols('public.findings', ARRAY['retest_assignee']) THEN EXECUTE $pg71$ALTER TABLE public.findings ADD COLUMN IF NOT EXISTS retest_assignee uuid REFERENCES public.profiles(id) ON DELETE SET NULL;$pg71$; END IF; END$pg72$;
 CREATE TABLE IF NOT EXISTS public.login_codes (id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, email text NOT NULL, code text NOT NULL, expires_at timestamptz NOT NULL, used boolean DEFAULT false, created_at timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS public._credentials_key (id integer NOT NULL DEFAULT 1 CHECK (id = 1) PRIMARY KEY, encryption_key text NOT NULL, created_at timestamptz DEFAULT now());
@@ -905,6 +907,14 @@ DO $pg98$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['email_signat
 DO $pg100$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['feedback_mode']) THEN EXECUTE $pg99$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS feedback_mode text DEFAULT 'portal';$pg99$; END IF; END$pg100$;
 DO $pg102$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['google_review_url']) THEN EXECUTE $pg101$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS google_review_url text;$pg101$; END IF; END$pg102$;
 DO $pg2377a$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['review_sites']) THEN EXECUTE $pg2377b$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS review_sites jsonb;$pg2377b$; END IF; END$pg2377a$;
+DO $pg2385a$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['archive_mode']) THEN EXECUTE $pg2385b$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS archive_mode text;$pg2385b$; END IF; END$pg2385a$;
+DO $pg2385c$BEGIN
+  PERFORM public._pg_constraint('public.settings', 'settings_archive_mode', $ck$ALTER TABLE public.settings ADD CONSTRAINT settings_archive_mode CHECK (archive_mode IS NULL OR archive_mode IN ('first', 'both', 'off')) NOT VALID$ck$);
+END $pg2385c$;
+DO $pg2387a$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['archive_areas']) THEN EXECUTE $pg2387b$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS archive_areas jsonb;$pg2387b$; END IF; END$pg2387a$;
+DO $pg2387c$BEGIN
+  PERFORM public._pg_constraint('public.settings', 'settings_archive_areas', $ck$ALTER TABLE public.settings ADD CONSTRAINT settings_archive_areas CHECK (archive_areas IS NULL OR (jsonb_typeof(archive_areas) = 'object' AND pg_column_size(archive_areas) <= 4000)) NOT VALID$ck$);
+END $pg2387c$;
 DO $pg104$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['loa_visibility']) THEN EXECUTE $pg103$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS loa_visibility text DEFAULT 'internal';$pg103$; END IF; END$pg104$;
 DO $pg106$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['filename_templates']) THEN EXECUTE $pg105$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS filename_templates jsonb;$pg105$; END IF; END$pg106$;
 DO $pg108$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['show_tester_teams']) THEN EXECUTE $pg107$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS show_tester_teams boolean DEFAULT false;$pg107$; END IF; END$pg108$;
@@ -2418,7 +2428,7 @@ BEGIN
     SELECT * INTO v_src FROM public.assessments WHERE id=v_clone AND client_id=v_p.client_id;
     IF FOUND THEN
       INSERT INTO public.assessments(client_id,name,type,status,start_date,end_date,job_code,test_perspective,credentials_status,lead_id,proposal_id,scanning_enabled,caveats,summary_sections,client_section_visibility,report_template,reporting_days) VALUES(v_p.client_id,COALESCE(v_p.title,v_src.name,'Security Assessment'),COALESCE(v_p.type,v_src.type,'Security Assessment'),'draft',COALESCE(p_start_date,v_p.start_date,v_src.start_date),COALESCE(p_end_date,v_p.end_date,v_src.end_date),p_job_code,COALESCE(v_tp,v_src.test_perspective,'unauthenticated'),CASE WHEN COALESCE(v_tp,v_src.test_perspective)='authenticated' THEN 'awaiting' ELSE 'none' END,v_src.lead_id,p_proposal_id,COALESCE(v_p.scanning_enabled,false),COALESCE(v_p.caveats,''),v_secs -> 'sections',(v_secs -> 'vis')::text,v_p.report_template,v_rep) RETURNING id INTO v_aid; v_cloned := true;
-      FOR v_f IN SELECT * FROM public.findings WHERE assessment_id=v_clone ORDER BY created_at LOOP
+      FOR v_f IN SELECT * FROM public.findings WHERE assessment_id=v_clone AND archived_at IS NULL ORDER BY created_at LOOP
         v_n:=v_n+1; INSERT INTO public.findings(assessment_id,title,severity,status,cvss,cvss_vector,cwe,category,description,impact,remediation,evidence,affected_hosts,client_visible,refs,custom_fields,created_by,finding_code) VALUES(v_aid,v_f.title,v_f.severity,COALESCE(v_f.status,'open'),v_f.cvss,v_f.cvss_vector,v_f.cwe,v_f.category,v_f.description,v_f.impact,v_f.remediation,v_f.evidence,v_f.affected_hosts,COALESCE(v_f.client_visible,true),v_f.refs,COALESCE(v_f.custom_fields,'{}'::jsonb),v_f.created_by,CASE WHEN p_job_code IS NOT NULL THEN p_job_code||'-'||LPAD(v_n::text,2,'0') ELSE NULL END); v_fc:=v_fc+1;
       END LOOP;
       UPDATE public.proposals SET assessment_id=v_aid WHERE id=p_proposal_id;
@@ -4176,6 +4186,7 @@ CREATE OR REPLACE FUNCTION public._mail_outbox_sendable(p_type text)
     'proposal_signature','invoice_sent','invoice_reminder','invoice_paid',
     'credentials_submitted','credentials_elsewhere',
     'meeting_update','meeting_cancel',
+    'feedback_request',
     'soc_incident','soc_incident_update',
     'soc_report'
   ]);
@@ -14786,7 +14797,7 @@ BEGIN
 
   SELECT jsonb_object_agg(sev, n), sum(n) INTO v_counts, v_total FROM (
     SELECT lower(COALESCE(f.severity, 'info')) AS sev, count(*) AS n
-      FROM public.findings f WHERE f.scan_run_id = ANY (v_grp)
+      FROM public.findings f WHERE f.scan_run_id = ANY (v_grp) AND f.archived_at IS NULL
      GROUP BY 1
   ) q;
 
@@ -16018,6 +16029,7 @@ BEGIN
            count(*) AS n
       FROM public.findings
      WHERE assessment_id = p_assessment_id
+       AND archived_at IS NULL
        AND (scan_issue_fingerprint IS NOT NULL OR btrim(COALESCE(title, '')) <> '')
        AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL)
      GROUP BY 'title:' || public._pental_title_key(title)
@@ -16028,7 +16040,7 @@ BEGIN
     CONTINUE WHEN p_dry_run;
 
     SELECT id INTO v_keep FROM public.findings
-     WHERE assessment_id = p_assessment_id
+     WHERE assessment_id = p_assessment_id AND archived_at IS NULL
        AND 'title:' || public._pental_title_key(title) = v_rec.fp
        AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL)
      ORDER BY created_at ASC NULLS LAST, id ASC LIMIT 1;
@@ -16038,7 +16050,7 @@ BEGIN
         SELECT DISTINCT btrim(x) AS h
           FROM public.findings o,
                LATERAL regexp_split_to_table(COALESCE(o.affected_hosts, ''), E'[\n,]+') AS t(x)
-         WHERE o.assessment_id = p_assessment_id
+         WHERE o.assessment_id = p_assessment_id AND o.archived_at IS NULL
            AND 'title:' || public._pental_title_key(o.title) = v_rec.fp
            AND (o.scan_fingerprint IS NOT NULL OR o.scan_run_id IS NOT NULL)
            AND btrim(x) <> ''
@@ -16056,32 +16068,32 @@ BEGIN
     UPDATE public.findings k SET
       description = COALESCE(NULLIF(btrim(COALESCE(v_kb_desc, '')), ''), (
         SELECT o.description FROM public.findings o
-         WHERE o.assessment_id = p_assessment_id
+         WHERE o.assessment_id = p_assessment_id AND o.archived_at IS NULL
            AND 'title:' || public._pental_title_key(o.title) = v_rec.fp
            AND (o.scan_fingerprint IS NOT NULL OR o.scan_run_id IS NOT NULL)
          ORDER BY length(COALESCE(o.description, '')) DESC LIMIT 1)),
       remediation = COALESCE(NULLIF(btrim(COALESCE(v_kb_rem, '')), ''), (
         SELECT o.remediation FROM public.findings o
-         WHERE o.assessment_id = p_assessment_id
+         WHERE o.assessment_id = p_assessment_id AND o.archived_at IS NULL
            AND 'title:' || public._pental_title_key(o.title) = v_rec.fp
            AND (o.scan_fingerprint IS NOT NULL OR o.scan_run_id IS NOT NULL)
          ORDER BY length(COALESCE(o.remediation, '')) DESC LIMIT 1)),
       severity = (
         SELECT o.severity FROM public.findings o
-         WHERE o.assessment_id = p_assessment_id
+         WHERE o.assessment_id = p_assessment_id AND o.archived_at IS NULL
            AND 'title:' || public._pental_title_key(o.title) = v_rec.fp
            AND (o.scan_fingerprint IS NOT NULL OR o.scan_run_id IS NOT NULL)
          ORDER BY public._scan_sev_rank(o.severity) DESC LIMIT 1),
       cvss = (
         SELECT MAX(COALESCE(o.cvss, 0)) FROM public.findings o
-         WHERE o.assessment_id = p_assessment_id
+         WHERE o.assessment_id = p_assessment_id AND o.archived_at IS NULL
            AND 'title:' || public._pental_title_key(o.title) = v_rec.fp
            AND (o.scan_fingerprint IS NOT NULL OR o.scan_run_id IS NOT NULL))
      WHERE k.id = v_keep;
 
     FOR v_other IN
       SELECT id, affected_hosts, evidence FROM public.findings
-       WHERE assessment_id = p_assessment_id
+       WHERE assessment_id = p_assessment_id AND archived_at IS NULL
          AND 'title:' || public._pental_title_key(title) = v_rec.fp
        AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL)
          AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL)
@@ -16095,13 +16107,13 @@ BEGIN
 
     UPDATE public.scan_results SET finding_id = v_keep
      WHERE finding_id IN (SELECT id FROM public.findings
-                           WHERE assessment_id = p_assessment_id
+                           WHERE assessment_id = p_assessment_id AND archived_at IS NULL
                              AND 'title:' || public._pental_title_key(title) = v_rec.fp
        AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL)
          AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL) AND id <> v_keep);
 
     DELETE FROM public.findings
-     WHERE assessment_id = p_assessment_id
+     WHERE assessment_id = p_assessment_id AND archived_at IS NULL
        AND 'title:' || public._pental_title_key(title) = v_rec.fp
        AND (scan_fingerprint IS NOT NULL OR scan_run_id IS NOT NULL) AND id <> v_keep;
   END LOOP;
@@ -17076,7 +17088,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'That engagement is not this client''s.');
   END IF;
   SELECT count(*) INTO v_n FROM public.findings f
-   WHERE f.scan_fingerprint IS NOT NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment);
+   WHERE f.scan_fingerprint IS NOT NULL AND f.archived_at IS NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment);
   IF v_n = 0 THEN RETURN jsonb_build_object('ok', true, 'none', true); END IF;
   UPDATE public.scan_runs SET status = 'cancelled', group_state = NULL, group_on = false, claimed_by = NULL, lease_until = NULL,
          stage = NULL, finished_at = now(), updated_at = now()
@@ -17097,7 +17109,7 @@ BEGIN
          COALESCE(s.raw, '{}'::jsonb) || jsonb_build_object('fold_from', f.id::text, 'gone', false,
                                                             'fold_fixed', CASE WHEN f.status = 'remediated' THEN COALESCE(f.retest_completed_at, f.updated_at) END)
     FROM public.findings f JOIN public.scan_results s ON s.finding_id = f.id
-   WHERE f.scan_fingerprint IS NOT NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment)
+   WHERE f.scan_fingerprint IS NOT NULL AND f.archived_at IS NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment)
    ORDER BY s.fingerprint, s.created_at DESC
   ON CONFLICT (run_id, fingerprint) DO NOTHING;
   INSERT INTO public.scan_results (run_id, fingerprint, plugin_id, title, severity, cvss, cvss_vector, cwe, category, description, impact, remediation,
@@ -17109,7 +17121,7 @@ BEGIN
                             'fold_fixed', CASE WHEN f.status = 'remediated' THEN COALESCE(f.retest_completed_at, f.updated_at) END)
     FROM public.findings f, LATERAL (SELECT DISTINCT btrim(x) AS h FROM regexp_split_to_table(COALESCE(f.affected_hosts, ''), E'[\n,]+') x
                                       WHERE btrim(x) <> '') hh
-   WHERE f.scan_fingerprint IS NOT NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment)
+   WHERE f.scan_fingerprint IS NOT NULL AND f.archived_at IS NULL AND NOT f.scan_grouped AND public._sgr_in_scope(f, p_client, p_assessment)
      AND NOT EXISTS (SELECT 1 FROM public.scan_results s WHERE s.finding_id = f.id)
   ON CONFLICT (run_id, fingerprint) DO NOTHING;
   RETURN jsonb_build_object('ok', true, 'run_id', v_run, 'findings', v_n);
@@ -35458,6 +35470,28 @@ END $fra$;
 SELECT public._pg_trigger('public.findings', 'tr_finding_resolved_at', $pg1441$CREATE TRIGGER tr_finding_resolved_at BEFORE INSERT OR UPDATE OF status, resolved_at ON public.findings
   FOR EACH ROW EXECUTE FUNCTION public._tg_finding_resolved_at();$pg1441$);
 
+CREATE OR REPLACE FUNCTION public._tg_finding_archive() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $fdarch$
+BEGIN
+  IF OLD.archived_at IS NOT NULL AND NEW.archived_at IS NOT NULL
+     AND ((NEW.scan_last_seen IS NOT NULL AND NEW.scan_last_seen IS DISTINCT FROM OLD.scan_last_seen)
+          OR (OLD.status = 'remediated' AND NEW.status = 'open')) THEN
+    NEW.archived_at := NULL;
+  END IF;
+  IF NEW.archived_at IS NOT NULL THEN
+    IF OLD.archived_at IS NULL THEN NEW.archived_shown := COALESCE(NEW.client_visible, false);
+    ELSIF NEW.client_visible IS TRUE THEN NEW.archived_shown := true; END IF;
+    NEW.client_visible := false;
+  ELSIF OLD.archived_at IS NOT NULL THEN
+    NEW.client_visible := COALESCE(NEW.client_visible, false) OR COALESCE(NEW.archived_shown, false);
+    NEW.archived_shown := NULL;
+  END IF;
+  RETURN NEW;
+END $fdarch$;
+REVOKE ALL ON FUNCTION public._tg_finding_archive() FROM PUBLIC, anon, authenticated;
+SELECT public._pg_trigger('public.findings', 'a1_finding_archive', $pg2387f$CREATE TRIGGER a1_finding_archive BEFORE UPDATE OF archived_at, archived_shown, client_visible, status, scan_last_seen ON public.findings
+  FOR EACH ROW EXECUTE FUNCTION public._tg_finding_archive();$pg2387f$);
+
 DO $pg1443$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['assets_enabled']) THEN EXECUTE $pg1442$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS assets_enabled boolean;$pg1442$; END IF; END$pg1443$;
 DO $pg1445$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['posture_enabled']) THEN EXECUTE $pg1444$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS posture_enabled boolean;$pg1444$; END IF; END$pg1445$;
 DO $pg1447$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['posture_config']) THEN EXECUTE $pg1446$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS posture_config jsonb;$pg1446$; END IF; END$pg1447$;
@@ -36907,7 +36941,7 @@ CREATE OR REPLACE FUNCTION public._tg_finding_edited_by() RETURNS trigger
   LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $fedby$
 DECLARE v_me uuid;
   v_skip text[] := ARRAY['id', 'assessment_id', 'client_id', 'created_at', 'updated_at', 'created_by', 'row_version', 'row_by',
-    'edited_by', 'client_visible', 'is_draft', 'in_report', 'archived_at', 'hidden_on_takeback', 'qa_comments', 'e2e_refs',
+    'edited_by', 'client_visible', 'is_draft', 'in_report', 'archived_at', 'archived_shown', 'hidden_on_takeback', 'qa_comments', 'e2e_refs',
     'finding_code', 'phase', 'source', 'resolved_at', 'retest_requested', 'retest_requested_at', 'retest_completed_at',
     'retest_completed_by', 'scan_cve', 'scan_evidence_stale', 'scan_fingerprint', 'scan_grouped', 'scan_issue_fingerprint',
     'scan_kb_id', 'scan_last_seen', 'scan_lay', 'scan_plugin_id', 'scan_port', 'scan_protocol', 'scan_run_id', 'scan_run_ids',
@@ -43452,6 +43486,7 @@ CREATE TABLE IF NOT EXISTS public.grc_programmes (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 SELECT public._pg_index($pg1729$CREATE INDEX IF NOT EXISTS grc_programmes_client ON public.grc_programmes (client_id);$pg1729$);
+DO $pg2387g$BEGIN IF NOT public._pg_has_cols('public.grc_programmes', ARRAY['archived_at']) THEN EXECUTE $pg2387h$ALTER TABLE public.grc_programmes ADD COLUMN IF NOT EXISTS archived_at timestamptz;$pg2387h$; END IF; END$pg2387g$;
 
 CREATE TABLE IF NOT EXISTS public.grc_controls (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -45254,7 +45289,7 @@ BEGIN
                                                    ORDER BY q.due_date NULLS LAST, q.created_at)
                               FROM public.grc_questionnaires q WHERE q.programme_id = g.id AND q.client_visible), '[]'::jsonb))
       ORDER BY (g.status = 'ended'), lower(g.name))
-    FROM public.grc_programmes g WHERE g.client_id = v_client AND g.client_visible), '[]'::jsonb));
+    FROM public.grc_programmes g WHERE g.client_id = v_client AND g.client_visible AND g.archived_at IS NULL), '[]'::jsonb));
 END $cligrc$;
 REVOKE ALL ON FUNCTION public.rpc_client_grc() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_client_grc() TO authenticated;
@@ -45663,6 +45698,7 @@ DO $pg2312a$BEGIN IF NOT public._pg_has_cols('public.purple_exercises', ARRAY['h
   ADD COLUMN IF NOT EXISTS finished_ai boolean NOT NULL DEFAULT false;$pg2312b$; END IF; END$pg2312a$;
 SELECT public._pg_index($pg1764$CREATE INDEX IF NOT EXISTS purple_exercises_assessment ON public.purple_exercises (assessment_id);$pg1764$);
 SELECT public._pg_index($pg1765$CREATE INDEX IF NOT EXISTS purple_exercises_client ON public.purple_exercises (client_id);$pg1765$);
+DO $pg2387i$BEGIN IF NOT public._pg_has_cols('public.purple_exercises', ARRAY['archived_at']) THEN EXECUTE $pg2387j$ALTER TABLE public.purple_exercises ADD COLUMN IF NOT EXISTS archived_at timestamptz;$pg2387j$; END IF; END$pg2387i$;
 
 CREATE TABLE IF NOT EXISTS public.purple_tests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -46847,7 +46883,7 @@ BEGIN
                         FROM public.purple_tests t WHERE t.exercise_id = e.id AND t.status IN ('ran', 'failed')), '[]'::jsonb))
            ORDER BY (e.status = 'finished'), e.started_at DESC NULLS LAST, e.created_at DESC)
       FROM public.purple_exercises e
-     WHERE e.client_id = v_client AND e.defender = 'client' AND e.status IN ('running', 'finished')
+     WHERE e.client_id = v_client AND e.defender = 'client' AND e.status IN ('running', 'finished') AND e.archived_at IS NULL
        AND EXISTS (SELECT 1 FROM public.assessments a WHERE a.id = e.assessment_id AND a.client_id = v_client)), '[]'::jsonb));
 END $clipur$;
 REVOKE ALL ON FUNCTION public.rpc_client_purple() FROM PUBLIC, anon;
@@ -47156,6 +47192,7 @@ CREATE TABLE IF NOT EXISTS public.phish_campaigns (
 );
 SELECT public._pg_index($pg1777$CREATE INDEX IF NOT EXISTS phish_campaigns_assessment ON public.phish_campaigns (assessment_id);$pg1777$);
 SELECT public._pg_index($pg1778$CREATE INDEX IF NOT EXISTS phish_campaigns_client ON public.phish_campaigns (client_id);$pg1778$);
+DO $pg2387k$BEGIN IF NOT public._pg_has_cols('public.phish_campaigns', ARRAY['archived_at']) THEN EXECUTE $pg2387l$ALTER TABLE public.phish_campaigns ADD COLUMN IF NOT EXISTS archived_at timestamptz;$pg2387l$; END IF; END$pg2387k$;
 DO $pg1847$BEGIN IF NOT public._pg_has_cols('public.phish_campaigns', ARRAY['follow', 'follow_at']) THEN EXECUTE $pg1846$ALTER TABLE public.phish_campaigns
   ADD COLUMN IF NOT EXISTS follow jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS follow_at timestamptz;$pg1846$; END IF; END$pg1847$;
@@ -47606,6 +47643,57 @@ END $phrm$;
 REVOKE ALL ON FUNCTION public.rpc_phish_remove(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_phish_remove(text, uuid) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.rpc_archive_put(p_area text, p_ids uuid[], p_on boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $arput$
+DECLARE v_no jsonb; v_done uuid[] := '{}'; v_on boolean := COALESCE(p_on, false); v_at timestamptz; r record;
+BEGIN
+  v_at := CASE WHEN v_on THEN now() END;
+  IF p_ids IS NULL OR cardinality(p_ids) = 0 OR cardinality(p_ids) > 2000 THEN RETURN jsonb_build_object('error', 'Nothing to change.'); END IF;
+  IF p_area = 'grc-programmes' THEN
+    v_no := public._grc_refusal(true);
+    IF v_no IS NOT NULL THEN RETURN v_no; END IF;
+    WITH u AS (UPDATE public.grc_programmes g SET archived_at = v_at
+                WHERE g.id = ANY (p_ids) AND (g.archived_at IS NULL) = v_on AND (NOT v_on OR g.status <> 'active') RETURNING g.id)
+    SELECT COALESCE(array_agg(u.id), '{}') INTO v_done FROM u;
+  ELSIF p_area = 'purple' THEN
+    IF public._purple_on() AND NOT public._purple_manager() THEN RETURN jsonb_build_object('error', 'Only an administrator or a Senior Penetration Tester can do that.'); END IF;
+    FOR r IN SELECT x.id, x.assessment_id FROM public.purple_exercises x
+              WHERE x.id = ANY (p_ids) AND (x.archived_at IS NULL) = v_on AND (NOT v_on OR x.status <> 'running') FOR UPDATE LOOP
+      v_no := public._purple_refusal(r.assessment_id);
+      IF v_no IS NOT NULL THEN IF cardinality(v_done) = 0 THEN RETURN v_no; END IF; CONTINUE; END IF;
+      UPDATE public.purple_exercises x SET archived_at = v_at WHERE x.id = r.id;
+      v_done := v_done || r.id;
+    END LOOP;
+  ELSIF p_area = 'phishing' THEN
+    IF public._phish_on() AND NOT public._phish_manager() THEN RETURN jsonb_build_object('error', 'Only an administrator or a Senior Penetration Tester can do that.'); END IF;
+    FOR r IN SELECT x.id, x.assessment_id FROM public.phish_campaigns x
+              WHERE x.id = ANY (p_ids) AND (x.archived_at IS NULL) = v_on AND (NOT v_on OR x.status IN ('draft', 'finished')) FOR UPDATE LOOP
+      v_no := public._phish_refusal(r.assessment_id);
+      IF v_no IS NOT NULL THEN IF cardinality(v_done) = 0 THEN RETURN v_no; END IF; CONTINUE; END IF;
+      UPDATE public.phish_campaigns x SET archived_at = v_at WHERE x.id = r.id;
+      v_done := v_done || r.id;
+    END LOOP;
+  ELSE
+    RETURN jsonb_build_object('error', 'That is not a list with an archive here.');
+  END IF;
+  RETURN jsonb_build_object('success', true, 'done', to_jsonb(v_done));
+END $arput$;
+REVOKE ALL ON FUNCTION public.rpc_archive_put(text, uuid[], boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_archive_put(text, uuid[], boolean) TO authenticated;
+CREATE OR REPLACE FUNCTION public._tg_archived_back() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = public, pg_catalog, pg_temp AS $arback$
+BEGIN
+  IF OLD.archived_at IS NOT NULL AND NEW.status IS DISTINCT FROM OLD.status THEN NEW.archived_at := NULL; END IF;
+  RETURN NEW;
+END $arback$;
+REVOKE ALL ON FUNCTION public._tg_archived_back() FROM PUBLIC, anon, authenticated;
+SELECT public._pg_trigger('public.grc_programmes', 'tr_archived_back', $pg2387m$CREATE TRIGGER tr_archived_back BEFORE UPDATE OF status ON public.grc_programmes
+  FOR EACH ROW EXECUTE FUNCTION public._tg_archived_back();$pg2387m$);
+SELECT public._pg_trigger('public.purple_exercises', 'tr_archived_back', $pg2387n$CREATE TRIGGER tr_archived_back BEFORE UPDATE OF status ON public.purple_exercises
+  FOR EACH ROW EXECUTE FUNCTION public._tg_archived_back();$pg2387n$);
+SELECT public._pg_trigger('public.phish_campaigns', 'tr_archived_back', $pg2387o$CREATE TRIGGER tr_archived_back BEFORE UPDATE OF status ON public.phish_campaigns
+  FOR EACH ROW EXECUTE FUNCTION public._tg_archived_back();$pg2387o$);
+
 CREATE OR REPLACE FUNCTION public.rpc_phish_counts() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $phcnt$
 BEGIN
@@ -47703,7 +47791,7 @@ BEGIN
                 WHERE t.campaign_id = c.id AND x.sent IS NOT NULL), '[]'::jsonb))
            ORDER BY (c.status = 'finished'), c.launched_at DESC NULLS LAST, c.created_at DESC)
       FROM public.phish_campaigns c
-     WHERE c.client_id = v_client AND c.status IN ('running', 'paused', 'finished')
+     WHERE c.client_id = v_client AND c.status IN ('running', 'paused', 'finished') AND c.archived_at IS NULL
        AND EXISTS (SELECT 1 FROM public.phish_events e WHERE e.campaign_id = c.id AND e.kind = 'sent')
        AND EXISTS (SELECT 1 FROM public.assessments a WHERE a.id = c.assessment_id AND a.client_id = v_client)), '[]'::jsonb));
 END $cliph$;
@@ -51102,6 +51190,7 @@ BEGIN
     ['meetings', 'assigned_to', 'meetings_assigned_to_fk_idx'],
     ['meetings', 'parent_meeting_id', 'meetings_parent_meeting_id_fk_idx'],
     ['notes', 'assessment_id', 'notes_assessment_id_fk_idx'],
+    ['notes', 'edited_by', 'notes_edited_by_fk_idx'],
     ['payment_events', 'invoice_id', 'payment_events_invoice_id_fk_idx'],
     ['pentest_ai', 'client_id', 'pentest_ai_client_id_fk_idx'],
     ['pentest_ai', 'on_by', 'pentest_ai_on_by_fk_idx'],
@@ -51412,7 +51501,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._pental_schema_version FROM PU
 DO $pg235252$BEGIN IF NOT public._pg_rel_is('public._pental_schema_version', 'rls') THEN EXECUTE $pg235251$ALTER TABLE public._pental_schema_version ENABLE ROW LEVEL SECURITY;$pg235251$; END IF; END$pg235252$;
 
 INSERT INTO public._pental_schema_version (id, version, applied_at)
-VALUES (1, 2025122401, now())
+VALUES (1, 2025122503, now())
 ON CONFLICT (id) DO UPDATE
   SET version = EXCLUDED.version, applied_at = now();
 
