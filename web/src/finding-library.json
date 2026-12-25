@@ -2422,9 +2422,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "HTTP response header injection"
-    ],
+    "titles": [],
     "patterns": [
      "\\bCRLF injection\\b|HTTP response splitting|HTTP header injection"
     ],
@@ -4302,9 +4300,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Source Code Disclosure - Git"
-    ],
+    "titles": [],
     "patterns": [
      "\\.git\\b|\\bgit (config|configuration|directory|folder|HEAD|index)\\b|\\b(git|svn|mercurial|subversion) (repository|metadata)|\\.svn\\b|\\.hg\\b|source code repository"
     ],
@@ -4348,9 +4344,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     ".htaccess Information Leak"
-    ],
+    "titles": [],
     "patterns": [
      {
       "re": "\\.env\\b|\\bweb\\.config\\b|\\bconfiguration file\\b.*(exposed|accessible|disclos|found)|\\bsensitive (configuration|config) file",
@@ -4671,9 +4665,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Web Server Unconfigured - Default Install Page Present"
-    ],
+    "titles": [],
     "patterns": [
      {
       "re": "\\bdefault (web )?(page|content|installation page|welcome page|file)s?\\b|\\bsample (application|file|page)s?\\b|\\btest page\\b",
@@ -4761,9 +4753,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "HTTP Debugging Methods (TRACE/TRACK) Enabled"
-    ],
+    "titles": [],
     "patterns": [
      "\\bHTTP TRACE\\b|\\bTRACE (and|/) TRACK\\b|\\bTRACE method\\b|\\bTRACK method\\b|\\bcross[- ]site tracing\\b|\\bXST\\b"
     ],
@@ -4871,9 +4861,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Unencrypted communications"
-    ],
+    "titles": [],
     "patterns": [
      "\\b(unencrypted|cleartext|plain[- ]?text|non-ssl|insecure) HTTP\\b|\\bHTTP service\\b.*(unencrypted|without (TLS|SSL|HTTPS))|\\bno HTTPS\\b|\\bHTTP to HTTPS redirect\\b.*(missing|not)|\\bsensitive (data|information|form) (transmitted|sent|submitted) (over|via) (HTTP|an unencrypted)"
     ],
@@ -5417,9 +5405,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Web Server Allows Password Auto-Completion"
-    ],
+    "titles": [],
     "patterns": [
      "\\bautocomplete\\b|\\bauto-complete\\b"
     ],
@@ -5465,9 +5451,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Sub Resource Integrity Attribute Missing"
-    ],
+    "titles": [],
     "patterns": [
      "\\bsubresource integrity\\b|\\bSRI\\b|\\bcross-domain javascript source file inclusion\\b|\\bscript (included|loaded) from (an )?external\\b"
     ],
@@ -6296,9 +6280,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Web Server Transmits Cleartext Credentials"
-    ],
+    "titles": [],
     "patterns": [
      "\\b(credentials|password|passwords|login|authentication) (sent|transmitted|submitted|sent in clear|over) (over |via |in )?(HTTP|an unencrypted|clear ?text|plain ?text|unencrypted)|\\bcleartext (submission|transmission) of (password|credentials)|\\bbasic authentication over (HTTP|an unencrypted)|\\bunencrypted (login|authentication) (form|page)"
     ],
@@ -6557,9 +6539,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Session ID in URL Rewrite"
-    ],
+    "titles": [],
     "patterns": [
      "\\bsession (id|identifier|token)s? (in|within|exposed in) (the )?URL\\b|\\bURL[- ]rewriting\\b.*session|\\bsession token in URL\\b"
     ],
@@ -6744,9 +6724,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "JWT weak HMAC secret"
-    ],
+    "titles": [],
     "patterns": [
      {
       "re": "\\bJWT\\b.*\\b(weak|guessable|brute[- ]?forc\\w*|cracked) (secret|key|signing key)\\b",
@@ -7241,9 +7219,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Password returned in later response"
-    ],
+    "titles": [],
     "patterns": [],
     "families": []
    }
@@ -9116,9 +9092,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "SSH Protocol Version 1 Session Key Retrieval"
-    ],
+    "titles": [],
     "patterns": [
      "\\bSSH (protocol )?(version )?1(\\.\\d+)?\\b.*(supported|enabled|detected|allowed)|\\bSSHv1\\b|\\bsshv1\\b"
     ],
@@ -10197,9 +10171,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "SMTP Service Cleartext Login Permitted"
-    ],
+    "titles": [],
     "patterns": [
      "\\b(POP3|IMAP|LDAP|NNTP)\\b.*\\b(cleartext|clear text|unencrypted|plaintext|plain text|without (TLS|SSL|STARTTLS))\\b"
     ],
@@ -10246,9 +10218,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "DNS Server Spoofed Request Amplification DDoS"
-    ],
+    "titles": [],
     "patterns": [
      "\\bopen (DNS )?resolver\\b|\\bDNS\\b.*\\brecursi(ve|on)\\b|\\brecursive (queries|lookups?)\\b"
     ],
@@ -10436,9 +10406,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "MTA Open Mail Relaying Allowed"
-    ],
+    "titles": [],
     "patterns": [
      "\\bopen (mail |SMTP )?relay\\b|\\bSMTP\\b.*\\brelay\\b"
     ],
@@ -10682,9 +10650,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "Elasticsearch Unrestricted Access Information Disclosure"
-    ],
+    "titles": [],
     "patterns": [
      "\\bElasticsearch\\b.*\\b(without authentication|no authentication|unauthenticated|unprotected|exposed)\\b"
     ],
@@ -10941,9 +10907,7 @@
    ],
    "match": {
     "ids": {},
-    "titles": [
-     "X Server Unauthenticated Access"
-    ],
+    "titles": [],
     "patterns": [
      "\\bX11\\b.*\\b(open|access|unauthenticated|no access control)\\b|\\bX Server\\b.*(open|access control disabled)"
     ],

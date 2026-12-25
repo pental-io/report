@@ -1,5 +1,5 @@
 -- The tenant schema of Pental, made from the setup its portals run, without its notes.
--- schema-fingerprint: 44e85b8e14c75893 @ 2025122401
+-- schema-fingerprint: 0622279cf945bfc6 @ 2025122301
 
 DO $floor$
 DECLARE v_at bigint := 0;
@@ -158,7 +158,7 @@ INSERT INTO pg_temp._pg_shape (t, h) VALUES
   ('public.meeting_attendees', 'd674c5b5452ab37a82f0c2dd'),
   ('public.meetings', '52d545944a756430936975fe'),
   ('public.mfa_recovery_requests', '2baf03e09ab274b1dac2b108'),
-  ('public.notes', 'd9a91aa461aa3985965b2ab8'),
+  ('public.notes', '2183eb2a4837eaa2e75e962e'),
   ('public.password_email_requests', '98354d6fb51f4d6d272a97d6'),
   ('public.password_login_throttle', 'a540c5280c7178c5d12f6c58'),
   ('public.password_setup_tokens', 'eae6090dfa0bd915fe631dba'),
@@ -653,7 +653,6 @@ CREATE TABLE IF NOT EXISTS public.settings (
   session_refresh_buffer_minutes integer DEFAULT 5,
   feedback_mode text DEFAULT 'portal',
   google_review_url text,
-  review_sites jsonb,
   loa_visibility text DEFAULT 'internal',
   show_tester_teams boolean DEFAULT false,
   show_tester_slack boolean DEFAULT false,
@@ -904,7 +903,6 @@ DO $pg96$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['email_logo_v
 DO $pg98$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['email_signature_enabled']) THEN EXECUTE $pg97$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS email_signature_enabled boolean DEFAULT false;$pg97$; END IF; END$pg98$;
 DO $pg100$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['feedback_mode']) THEN EXECUTE $pg99$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS feedback_mode text DEFAULT 'portal';$pg99$; END IF; END$pg100$;
 DO $pg102$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['google_review_url']) THEN EXECUTE $pg101$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS google_review_url text;$pg101$; END IF; END$pg102$;
-DO $pg2377a$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['review_sites']) THEN EXECUTE $pg2377b$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS review_sites jsonb;$pg2377b$; END IF; END$pg2377a$;
 DO $pg104$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['loa_visibility']) THEN EXECUTE $pg103$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS loa_visibility text DEFAULT 'internal';$pg103$; END IF; END$pg104$;
 DO $pg106$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['filename_templates']) THEN EXECUTE $pg105$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS filename_templates jsonb;$pg105$; END IF; END$pg106$;
 DO $pg108$BEGIN IF NOT public._pg_has_cols('public.settings', ARRAY['show_tester_teams']) THEN EXECUTE $pg107$ALTER TABLE public.settings ADD COLUMN IF NOT EXISTS show_tester_teams boolean DEFAULT false;$pg107$; END IF; END$pg108$;
@@ -6838,7 +6836,7 @@ DECLARE
     'stripe_enabled','stripe_publishable_key','stripe_success_url',
     'bank_account_name','bank_name','bank_sort_code','bank_account_number',
     'pdf_templates','filename_templates','assessment_types',
-    'show_tester_teams','show_tester_slack','feedback_mode','google_review_url','review_sites','loa_visibility',
+    'show_tester_teams','show_tester_slack','feedback_mode','google_review_url','loa_visibility',
     'sig_name','sig_title','sig_email','sig_phone','sig_teams','sig_slack','sig_html','email_signature_enabled',
     'loa_signatory_name','loa_signatory_title','loa_signature_data',
     'notify_test_started','notify_test_ended','notify_critical_finding','notify_proposal_sent',
@@ -9559,7 +9557,6 @@ BEGIN
   IF NEW.role = 'client' THEN RETURN NEW; END IF;
   SELECT plan_max_users INTO v_max FROM public.settings LIMIT 1;
   IF v_max IS NULL THEN RETURN NEW; END IF;
-  PERFORM pg_advisory_xact_lock(hashtext('pental_seats'));
   SELECT count(*) INTO v_count FROM public.profiles WHERE role <> 'client';
   IF v_count >= v_max THEN
     RAISE EXCEPTION '%', CASE WHEN v_max = 1 THEN 'Your subscription is for 1 seat, already in use.'
@@ -9584,7 +9581,6 @@ BEGIN
   IF OLD.role IS DISTINCT FROM 'client' OR NEW.role = 'client' THEN RETURN NEW; END IF;
   SELECT plan_max_users INTO v_max FROM public.settings LIMIT 1;
   IF v_max IS NULL THEN RETURN NEW; END IF;
-  PERFORM pg_advisory_xact_lock(hashtext('pental_seats'));
   SELECT count(*) INTO v_count FROM public.profiles WHERE role <> 'client';
   IF v_count >= v_max THEN
     RAISE EXCEPTION '%', CASE WHEN v_max = 1 THEN 'Your subscription is for 1 seat, already in use.'
@@ -10696,10 +10692,6 @@ DO $pg2303a$BEGIN IF NOT public._pg_has_cols('public.notes', ARRAY['group_name',
   ADD COLUMN IF NOT EXISTS tabs jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(tabs) = 'array');$pg2303b$; END IF; END$pg2303a$;
 DO $pg2363a$BEGIN IF NOT public._pg_has_cols('public.notes', ARRAY['shared_with']) THEN EXECUTE $pg2363b$ALTER TABLE public.notes
   ADD COLUMN IF NOT EXISTS shared_with uuid[] NOT NULL DEFAULT '{}'::uuid[] CHECK (cardinality(shared_with) <= 100);$pg2363b$; END IF; END$pg2363a$;
-DO $pg2370a$BEGIN IF NOT public._pg_has_cols('public.notes', ARRAY['shared_edit', 'edit_with', 'edited_by']) THEN EXECUTE $pg2370b$ALTER TABLE public.notes
-  ADD COLUMN IF NOT EXISTS shared_edit boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS edit_with uuid[] NOT NULL DEFAULT '{}'::uuid[] CHECK (cardinality(edit_with) <= 100),
-  ADD COLUMN IF NOT EXISTS edited_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;$pg2370b$; END IF; END$pg2370a$;
 CREATE TABLE IF NOT EXISTS public.ai_threads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -10782,15 +10774,6 @@ BEGIN
      AND public._notes_team(v_role) = public._notes_team((SELECT p.role FROM public.profiles p WHERE p.id = p_owner));
 END $ntrd$;
 REVOKE ALL ON FUNCTION public._note_readable(uuid, boolean, uuid[]) FROM PUBLIC, anon, authenticated;
-CREATE OR REPLACE FUNCTION public._note_editable(p_owner uuid, p_shared boolean, p_with uuid[], p_shared_edit boolean, p_edit_with uuid[]) RETURNS boolean
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $nted$
-DECLARE v_me uuid := public._notes_me();
-BEGIN
-  IF v_me IS NULL THEN RETURN false; END IF;
-  IF p_owner = v_me OR (v_me = ANY (p_with) AND v_me = ANY (p_edit_with)) THEN RETURN true; END IF;
-  RETURN p_shared AND p_shared_edit AND public._note_readable(p_owner, true, '{}'::uuid[]);
-END $nted$;
-REVOKE ALL ON FUNCTION public._note_editable(uuid, boolean, uuid[], boolean, uuid[]) FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION public._note_people_ok(p uuid[]) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntppl$
 BEGIN
@@ -10846,12 +10829,10 @@ BEGIN
     'mine', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(left(n.body, 20000) || ' ' || left(public._note_tabs_text(n.tabs), 20000)), 'shared', n.shared,
                'pinned', n.pinned, 'assessment_id', n.assessment_id, 'version', n.version, 'size', char_length(n.body) + public._note_tabs_len(n.tabs),
                'group', n.group_name, 'tabs', 1 + jsonb_array_length(n.tabs), 'people', to_jsonb(n.shared_with),
-               'shared_edit', n.shared_edit, 'editors', to_jsonb(n.edit_with), 'by', CASE WHEN n.edited_by <> v_me THEN (SELECT e.name FROM public.profiles e WHERE e.id = n.edited_by) END,
                'created_at', n.created_at, 'updated_at', n.updated_at) ORDER BY n.pinned DESC, n.updated_at DESC)
              FROM public.notes n WHERE n.owner_id = v_me), '[]'::jsonb),
     'team', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'excerpt', public._note_excerpt(left(n.body, 20000) || ' ' || left(public._note_tabs_text(n.tabs), 20000)), 'owner_id', n.owner_id,
-               'owner', p.name, 'assessment_id', n.assessment_id, 'tabs', 1 + jsonb_array_length(n.tabs), 'to_me', v_me = ANY (n.shared_with),
-               'can_edit', public._note_editable(n.owner_id, n.shared, n.shared_with, n.shared_edit, n.edit_with), 'updated_at', n.updated_at) ORDER BY n.updated_at DESC)
+               'owner', p.name, 'assessment_id', n.assessment_id, 'tabs', 1 + jsonb_array_length(n.tabs), 'to_me', v_me = ANY (n.shared_with), 'updated_at', n.updated_at) ORDER BY n.updated_at DESC)
              FROM public.notes n JOIN public.profiles p ON p.id = n.owner_id
             WHERE (n.shared OR v_me = ANY (n.shared_with)) AND n.owner_id <> v_me AND public._note_readable(n.owner_id, n.shared, n.shared_with)), '[]'::jsonb));
 END $ntls$;
@@ -10911,36 +10892,28 @@ END $ntfd2358$;
 REVOKE ALL ON FUNCTION public.rpc_notes_find(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_notes_find(text) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.rpc_note_get(p_id uuid, p_have integer DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.rpc_note_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntgt$
-DECLARE v_me uuid := public._notes_me(); n public.notes; v_may boolean;
+DECLARE v_me uuid := public._notes_me(); n public.notes;
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Notes are not available to this account' USING ERRCODE = '42501'; END IF;
-  IF p_have IS NOT NULL THEN
-    SELECT public._note_editable(x.owner_id, x.shared, x.shared_with, x.shared_edit, x.edit_with) INTO v_may FROM public.notes x
-     WHERE x.id = p_id AND x.version = p_have AND public._note_readable(x.owner_id, x.shared, x.shared_with);
-    IF FOUND THEN RETURN jsonb_build_object('ok', true, 'same', true, 'id', p_id, 'version', p_have, 'can_edit', v_may); END IF;
-  END IF;
   SELECT * INTO n FROM public.notes WHERE id = p_id;
   IF NOT FOUND OR NOT public._note_readable(n.owner_id, n.shared, n.shared_with) THEN RETURN jsonb_build_object('ok', false, 'code', 'gone'); END IF;
   RETURN jsonb_build_object('ok', true, 'id', n.id, 'title', n.title, 'body', n.body, 'shared', n.shared, 'pinned', n.pinned,
     'assessment_id', n.assessment_id, 'version', n.version, 'mine', n.owner_id = v_me, 'owner_id', n.owner_id,
     'owner', (SELECT p.name FROM public.profiles p WHERE p.id = n.owner_id), 'created_at', n.created_at, 'updated_at', n.updated_at,
     'first_tab', n.first_tab, 'tabs', n.tabs, 'group_name', CASE WHEN n.owner_id = v_me THEN n.group_name END,
-    'people', CASE WHEN n.owner_id = v_me THEN to_jsonb(n.shared_with) END, 'to_me', n.owner_id <> v_me AND v_me = ANY (n.shared_with),
-    'can_edit', public._note_editable(n.owner_id, n.shared, n.shared_with, n.shared_edit, n.edit_with),
-    'shared_edit', CASE WHEN n.owner_id = v_me THEN n.shared_edit END, 'editors', CASE WHEN n.owner_id = v_me THEN to_jsonb(n.edit_with) END,
-    'by', CASE WHEN n.edited_by <> v_me THEN (SELECT p.name FROM public.profiles p WHERE p.id = n.edited_by) END);
+    'people', CASE WHEN n.owner_id = v_me THEN to_jsonb(n.shared_with) END, 'to_me', n.owner_id <> v_me AND v_me = ANY (n.shared_with));
 END $ntgt$;
-REVOKE ALL ON FUNCTION public.rpc_note_get(uuid, integer) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_note_get(uuid, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_note_get(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_note_get(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.rpc_note_save(p_id uuid, p_title text, p_body text, p_shared boolean DEFAULT false, p_pinned boolean DEFAULT false,
   p_assessment_id uuid DEFAULT NULL, p_version integer DEFAULT NULL, p_group text DEFAULT NULL, p_first_tab text DEFAULT NULL, p_tabs jsonb DEFAULT NULL,
-  p_people uuid[] DEFAULT NULL, p_shared_edit boolean DEFAULT NULL, p_editors uuid[] DEFAULT NULL) RETURNS jsonb
+  p_people uuid[] DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntsv$
 DECLARE v_me uuid := public._notes_me(); n public.notes; v_group text := public._note_group_of(p_group); v_first text := public._note_group_of(p_first_tab);
-  v_people uuid[]; v_edit uuid[];
+  v_people uuid[];
 BEGIN
   IF v_me IS NULL THEN RAISE EXCEPTION 'Notes are not available to this account' USING ERRCODE = '42501'; END IF;
   IF char_length(COALESCE(p_title, '')) > 300 THEN RAISE EXCEPTION 'A note''s title is 300 characters at most' USING ERRCODE = '22023'; END IF;
@@ -10950,49 +10923,35 @@ BEGIN
     RAISE EXCEPTION 'A note''s tabs are a list of 30 at most, each with an id of its own, a name of 80 characters at most and its words' USING ERRCODE = '22023';
   END IF;
   IF char_length(COALESCE(p_body, '')) + public._note_tabs_len(p_tabs) > 3000000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_large'); END IF;
-  IF cardinality(p_people) > 100 OR cardinality(p_editors) > 100 THEN RAISE EXCEPTION 'A note is shared with 100 people at most' USING ERRCODE = '22023'; END IF;
-  IF p_id IS NOT NULL THEN
-    SELECT * INTO n FROM public.notes WHERE id = p_id FOR UPDATE;
-    IF NOT FOUND OR NOT public._note_readable(n.owner_id, n.shared, n.shared_with) THEN RETURN jsonb_build_object('ok', false, 'code', 'gone'); END IF;
-    IF NOT public._note_editable(n.owner_id, n.shared, n.shared_with, n.shared_edit, n.edit_with) THEN RETURN jsonb_build_object('ok', false, 'code', 'read_only'); END IF;
-  END IF;
-  IF (p_id IS NULL OR n.owner_id = v_me) AND p_assessment_id IS NOT NULL AND NOT public.can_access_assessment(p_assessment_id) THEN
+  IF p_assessment_id IS NOT NULL AND NOT public.can_access_assessment(p_assessment_id) THEN
     RAISE EXCEPTION 'That engagement is not one this account may open' USING ERRCODE = '42501';
   END IF;
-  IF p_people IS NOT NULL AND (p_id IS NULL OR n.owner_id = v_me) THEN v_people := public._note_people_ok(p_people); END IF;
+  IF cardinality(p_people) > 100 THEN RAISE EXCEPTION 'A note is shared with 100 people at most' USING ERRCODE = '22023'; END IF;
+  IF p_people IS NOT NULL THEN v_people := public._note_people_ok(p_people); END IF;
   IF p_id IS NULL THEN
     IF (SELECT count(*) FROM public.notes WHERE owner_id = v_me) >= 5000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_many'); END IF;
-    v_people := COALESCE(v_people, '{}'::uuid[]);
-    v_edit := ARRAY(SELECT x FROM unnest(v_people) x WHERE x = ANY (COALESCE(p_editors, '{}'::uuid[])) ORDER BY x);
-    INSERT INTO public.notes (owner_id, title, body, shared, pinned, assessment_id, group_name, first_tab, tabs, shared_with, shared_edit, edit_with, edited_by)
+    INSERT INTO public.notes (owner_id, title, body, shared, pinned, assessment_id, group_name, first_tab, tabs, shared_with)
       VALUES (v_me, COALESCE(p_title, ''), COALESCE(p_body, ''), COALESCE(p_shared, false), COALESCE(p_pinned, false), p_assessment_id,
-              v_group, v_first, COALESCE(p_tabs, '[]'::jsonb), v_people, COALESCE(p_shared, false) AND COALESCE(p_shared_edit, false), v_edit, v_me)
+              v_group, v_first, COALESCE(p_tabs, '[]'::jsonb), COALESCE(v_people, '{}'::uuid[]))
       RETURNING * INTO n;
-    RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at, 'people', to_jsonb(n.shared_with), 'shared_edit', n.shared_edit, 'editors', to_jsonb(n.edit_with));
+    RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at, 'people', to_jsonb(n.shared_with));
   END IF;
+  SELECT * INTO n FROM public.notes WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND OR n.owner_id <> v_me THEN RETURN jsonb_build_object('ok', false, 'code', 'gone'); END IF;
   IF p_version IS NOT NULL AND p_version <> n.version THEN
     RETURN jsonb_build_object('ok', false, 'code', 'version', 'version', n.version, 'updated_at', n.updated_at);
   END IF;
   IF p_tabs IS NULL AND char_length(COALESCE(p_body, '')) + public._note_tabs_len(n.tabs) > 3000000 THEN RETURN jsonb_build_object('ok', false, 'code', 'too_large'); END IF;
-  IF n.owner_id <> v_me THEN
-    UPDATE public.notes SET title = COALESCE(p_title, ''), body = COALESCE(p_body, ''), version = version + 1, updated_at = now(), edited_by = v_me,
-           first_tab = CASE WHEN p_first_tab IS NULL THEN first_tab ELSE v_first END, tabs = COALESCE(p_tabs, tabs)
-     WHERE id = p_id RETURNING * INTO n;
-    RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at);
-  END IF;
-  v_people := COALESCE(v_people, n.shared_with);
-  v_edit := ARRAY(SELECT x FROM unnest(v_people) x WHERE x = ANY (COALESCE(p_editors, n.edit_with)) ORDER BY x);
   UPDATE public.notes SET title = COALESCE(p_title, ''), body = COALESCE(p_body, ''), shared = COALESCE(p_shared, false), pinned = COALESCE(p_pinned, false),
-         assessment_id = p_assessment_id, version = version + 1, updated_at = now(), edited_by = v_me,
+         assessment_id = p_assessment_id, version = version + 1, updated_at = now(),
          group_name = CASE WHEN p_group IS NULL THEN group_name ELSE v_group END,
          first_tab = CASE WHEN p_first_tab IS NULL THEN first_tab ELSE v_first END,
-         tabs = COALESCE(p_tabs, tabs), shared_with = v_people, edit_with = v_edit,
-         shared_edit = COALESCE(p_shared, false) AND COALESCE(p_shared_edit, shared_edit)
+         tabs = COALESCE(p_tabs, tabs), shared_with = COALESCE(v_people, shared_with)
    WHERE id = p_id RETURNING * INTO n;
-  RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at, 'people', to_jsonb(n.shared_with), 'shared_edit', n.shared_edit, 'editors', to_jsonb(n.edit_with));
+  RETURN jsonb_build_object('ok', true, 'id', n.id, 'version', n.version, 'updated_at', n.updated_at, 'people', to_jsonb(n.shared_with));
 END $ntsv$;
-REVOKE ALL ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb, uuid[], boolean, uuid[]) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb, uuid[], boolean, uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_note_save(uuid, text, text, boolean, boolean, uuid, integer, text, text, jsonb, uuid[]) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.rpc_notes_group_rename(p_from text, p_to text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog, pg_temp AS $ntgrrn$
@@ -36066,7 +36025,7 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     'sig_phone', 'sig_teams', 'sig_slack', 'sig_html', 'assessment_types',
     'session_timeout_minutes', 'session_timeout_action', 'session_signout_minutes',
     'session_refresh_buffer_minutes', 'show_tester_teams', 'show_tester_slack', 'feedback_mode',
-    'google_review_url', 'review_sites', 'loa_visibility', 'email_enabled', 'email_signature_enabled',
+    'google_review_url', 'loa_visibility', 'email_enabled', 'email_signature_enabled',
     'notify_test_started', 'notify_test_ended', 'notify_critical_finding', 'notify_proposal_sent',
     'notify_invoice_sent', 'notify_invoice_paid', 'notify_tester_assigned',
     'notify_credentials_submitted', 'notify_comment_reply', 'notify_report_delivered',
@@ -51412,7 +51371,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._pental_schema_version FROM PU
 DO $pg235252$BEGIN IF NOT public._pg_rel_is('public._pental_schema_version', 'rls') THEN EXECUTE $pg235251$ALTER TABLE public._pental_schema_version ENABLE ROW LEVEL SECURITY;$pg235251$; END IF; END$pg235252$;
 
 INSERT INTO public._pental_schema_version (id, version, applied_at)
-VALUES (1, 2025122401, now())
+VALUES (1, 2025122301, now())
 ON CONFLICT (id) DO UPDATE
   SET version = EXCLUDED.version, applied_at = now();
 
