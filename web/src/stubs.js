@@ -13,6 +13,7 @@ var _E2E_PUR_WORDS = {};
 var _GRC_PAGES = [];
 var _HP = {};
 var _HPC_HELD = {};
+var _HP_LOCKED = '';
 var _NTD = {};
 var _PHI_PAGES = [];
 var _PP_PROMPT_KEYS = [];
@@ -89,6 +90,8 @@ function _engInvoices() { return []; }
 function _findingTicketsHtml() { return ''; }
 async function _finishDocsConnect() { return; }
 async function _finishXeroConnect() { return Promise.resolve(null); }
+async function _fsiGoOn() { return false; }
+function _fsiKeepDrop() { return; }
 function _grcAiEnsure() { return; }
 function _grcClientHas() { return; }
 function _grcOffNote() { return ''; }
@@ -97,10 +100,12 @@ function _grcSettingsHtml() { return ''; }
 function _grcStaff() { return; }
 function _heldBackSaid() { return ''; }
 function _hpEnsure() { return; }
+async function _hpGoOn() { return Promise.resolve(null); }
 function _hpMay() { return false; }
 function _hpToggle() { return; }
 function _hpcIs() { return; }
 function _hpcMonthSaid() { return; }
+function _hpgSoon() { return; }
 function _invAmountText() { return; }
 function _invGross() { return; }
 function _invMoney() { return; }
@@ -134,6 +139,7 @@ function _ntKeyHas() { return; }
 function _ntKeyMatch() { return; }
 function _ntMakeSoon() { return; }
 function _ntMay() { return; }
+function _ntPeersChanged() { return; }
 function _ntPreload() { return; }
 function _ntProfileCardHtml() { return ''; }
 function _ntRestore() { return; }
@@ -157,7 +163,6 @@ function _phiSettingsHtml() { return ''; }
 function _phiWorker() { return; }
 function _pmBarHtml() { return ''; }
 function _pmDests() { return; }
-function _pmHash() { return; }
 async function _pmLoad() { return Promise.resolve(null); }
 function _pmOpFlush() { return; }
 function _pmSettingsCardHtml() { return ''; }
@@ -180,13 +185,14 @@ function _purStaffPage() { return; }
 function _pvClientPdfs() { return false; }
 function _qaActs() { return; }
 function _qaActsFor() { return; }
+async function _qaAiGoOn() { return Promise.resolve(null); }
 function _qaAppendixAt() { return; }
 function _qaApprovedAt() { return ''; }
 function _qaCanReview() { return false; }
 function _qaChangeReads() { return; }
 var _qaChangesCache = {};
 function _qaClSettingsHtml() { return; }
-function _qaClean() { return {}; }
+function _qaClean() { return; }
 function _qaClear() { return true; }
 function _qaDisplayEl() { return; }
 function _qaDone() { return; }
@@ -195,9 +201,12 @@ function _qaEdOpen() { return; }
 function _qaEdSummary() { return ''; }
 function _qaEditBody() { return; }
 function _qaFigPair() { return []; }
+function _qaForMe() { return []; }
 async function _qaGoTo() { return Promise.resolve(null); }
 function _qaIsPendingSuggestion() { return; }
 async function _qaListOp() { return Promise.resolve(null); }
+function _qaLook() { return; }
+function _qaLookOk() { return; }
 function _qaMarkupFor() { return null; }
 function _qaMarkupToast() { return; }
 function _qaNamedIds() { return []; }
@@ -226,7 +235,7 @@ function _qaSelClear() { return; }
 var _qaStick = {};
 function _qaStickOn() { return false; }
 function _qaStickSync() { return; }
-function _qaStoredHtml() { return; }
+function _qaTalk() { return; }
 function _qaTargetOf() { return {}; }
 function _qaTypedOpen() { return; }
 function _qaUrlOk() { return ''; }

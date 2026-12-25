@@ -5831,6 +5831,7 @@ function fmtDateTime(d) {
   } catch (e) { return d; }
 }
 function today(){return _isoDay(new Date())}
+function _utcDay(d){var p=function(n){return (n<10?'0':'')+n};return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate())}
 var _JOB_CODE_STOP = ['LTD', 'LIMITED', 'INC', 'INCORPORATED', 'LLC', 'PLC', 'CO', 'CORP', 'CORPORATION', 'THE', 'AND', 'OF'];
 function _jobCodeWords(companyName) {
   var name = String(companyName == null ? '' : companyName);
@@ -6189,13 +6190,15 @@ function _fcOrderOf(assessmentId, phase) {
   }
   var byA = m.groups.get(assessmentId);
   if (!byA) { byA = new Map(); m.groups.set(assessmentId, byA); }
-  var pk = phase === undefined ? '\u0000all' : phase;
+
+  var held = typeof _EGA !== 'undefined' && _egaDrawing && !!_EGA && _EGA.aid === assessmentId;
+  var pk = (held ? '\u0000held' : '') + (phase === undefined ? '\u0000all' : phase);
   var g = byA.get(pk);
   if (g) return g;
 
   var arr = list.filter(function (f) {
     return f.assessment_id === assessmentId && (phase === undefined || f.phase === phase);
-  }).sort(_findingCmp);
+  }).sort(held ? _egaCmp(assessmentId) : _findingCmp);
   var at = new Map();
   arr.forEach(function (f, i) { if (!at.has(f.id)) at.set(f.id, i); });
   g = { n: arr.length, at: at };
@@ -9809,7 +9812,7 @@ function _renderFindingRow(f, a, isClient, opts) {
   var retestBadge = f.retest_status === 'requested' ? ' ' + badge('medium', 'Retest') : '';
   var fCode = (typeof _isScanFinding === 'function' && _isScanFinding(f))
     ? '' : _findCodeOf(f, a);
-  r += '<tr>';
+  r += '<tr data-fr="' + f.id + '"' + (_egaOn(f.id) ? ' class="ega-on"' : '') + '>';
 
   if (canEdit() || isClient) r += '<td class="sel-cell" style="width:32px;text-align:center"><input type="checkbox" class="fsel" data-fid="' + f.id + '" onclick="event.stopPropagation();_findingSelChanged()"></td>';
 
@@ -9872,7 +9875,7 @@ function _renderFindingMobCard(f, a) {
   if (f && _rtNeeds(f)) return _rtWith(f, function () { return _renderFindingMobCard(f, a); });
   var fCode = (typeof _isScanFinding === 'function' && _isScanFinding(f))
     ? '' : _findCodeOf(f, a);
-  var r = '<div class="mob-card" style="cursor:pointer" onclick="viewFinding(\'' + f.id + '\',\'' + a.id + '\')">';
+  var r = '<div class="mob-card' + (_egaOn(f.id) ? ' ega-on' : '') + '" data-fr="' + f.id + '" style="cursor:pointer" onclick="viewFinding(\'' + f.id + '\',\'' + a.id + '\')">';
   r += '<div class="mob-card-head"><div class="mob-card-title">' + _findingTitleHtml(f) + (_coStaff() ? _coPeerSlot('findings', f.id, true) : '') + '</div><div class="mob-card-sub">' + esc(fCode || '') + '</div></div>';
   r += '<div class="mob-card-badges">' + badge(f.severity, f.severity) + ' ' + badge(f.status, f.status) + _findingDraftBadge(f);
   if (f.cvss) r += ' <span class="badge mono" style="font-size:0.7rem">CVSS ' + (f.cvss || 0).toFixed(1) + '</span>';
@@ -11497,10 +11500,14 @@ var _rtActAt = 0;
 var _rtDownAt = 0;
 var _rtDueAt = 0;
 var _RT_QUIET_MS = 2500;
+var _RT_QUIET_EGA_MS = 700;
 var _rtDueTheirs = false;
 var _RT_HOLD_MAX_MS = 60000;
 function _rtAct(e) {
+
+  if (e && e.target && e.target.closest && e.target.closest('#fdGenForm')) return;
   var now = Date.now(), t = e && e.type;
+  if (t === 'scroll' && typeof _GLD !== 'undefined' && now - _GLD.scrolled < 150) return;
   _rtActAt = now;
   if (t === 'pointerdown' || t === 'mousedown' || t === 'touchstart') _rtDownAt = now;
   else if (t === 'pointerup' || t === 'mouseup' || t === 'pointercancel' || t === 'touchend' || t === 'touchcancel') _rtDownAt = 0;
@@ -11516,7 +11523,7 @@ function _rtBusy() {
     var now = Date.now(), idle = now - _rtActAt;
 
     if (_rtDownAt && now - _rtDownAt < 10000) return 'pressing';
-    if (idle < _RT_QUIET_MS) return 'active';
+    if (idle < (typeof _gldHere === 'function' && _gldHere() ? _RT_QUIET_EGA_MS : _RT_QUIET_MS)) return 'active';
     if (idle >= _RT_HOLD_MAX_MS) return '';
     var sel = window.getSelection ? window.getSelection() : null;
     if (sel && sel.rangeCount && !sel.isCollapsed && String(sel).trim()) return 'selecting';
@@ -11537,7 +11544,8 @@ var _RT_RENDER_MAX_WAIT_MS = 1500;
 function _rtRender() {
 
   var now = Date.now();
-  if (!_rtDueAt) _rtDueAt = now;
+
+  if (!_rtDueAt || _lastManualRenderAt >= _rtDueAt) _rtDueAt = now;
   var left = _RT_RENDER_MAX_WAIT_MS - (now - _rtDueAt);
   if (_rtRenderTimer) {
     if (left <= 0) return;
@@ -11549,6 +11557,8 @@ function _rtRenderNow() {
     _rtRenderTimer = null;
 
     if (window._signingOutHere) { _rtDueAt = 0; _rtDueTheirs = false; return; }
+
+    if (typeof _EGA !== 'undefined' && _EGA && !_rtDueTheirs) { _rtDueAt = 0; return; }
 
     try { calculateActionCounts(); } catch(e) {}
 
@@ -12754,7 +12764,7 @@ function _coTrackNow() {
   var me = S.profile || {};
   try {
     _coChannel.track({ id: me.id, name: me.name || 'Somebody', tab: _coTab(), page: _coWhereNow.page || '',
-      loc: _coWhereNow.loc || '', aid: _coWhereNow.aid || '', field: _coWhereNow.field || '', at: Date.now() });
+      loc: _coWhereNow.loc || '', aid: _coWhereNow.aid || '', field: _coWhereNow.field || '', note: _coNote.id, nv: _coNote.v, nw: _coNote.w, at: Date.now() });
   } catch (e) {}
 }
 function _coWhere(w) {
@@ -12803,6 +12813,7 @@ function _coPresenceSync() {
     _coPeerState = ps;
     _coSyncAt = Date.now();
     _coPeersChanged();
+    _ntPeersChanged();
   } catch (e) {}
 }
 function _coPeersOf(table, id) {
@@ -14007,9 +14018,11 @@ function _rbCountMarks(m) {
 function renderReportBuilder() {
   _rbKeysReady();
   var S_ = S.rb;
+  if (!(S_ && S_.digest) && _rbComing()) return '<div class="rb"></div>';
 
   try { _rbTrack(); } catch (e) {}
   try { _rbRemember(); } catch (e) {}
+  try { _rbKeepSoon(); } catch (e) {}
 
   var h = '<div class="rb">';
 
@@ -17071,7 +17084,7 @@ function _rbSearch(v) {
   if (el) el.innerHTML = _rbPaletteHtml();
 }
 function _rbDismissAiNote() { S.rb.aiNote = null; render(); }
-function _rbStartOver() { _rbForget(); S.rb = null; render(); }
+function _rbStartOver() { _rbForget(); _rbKeepDrop(S.rb); S.rb = null; render(); }
 function _rbPlacedCount() { return Object.keys((S.rb && S.rb.placements) || {}).length; }
 function _rbPlan() {
 
@@ -18019,6 +18032,7 @@ async function _rbSave() {
     };
     await _saveAiTemplateAsDefault();
     _rbForget();
+    _rbKeepDrop(S.rb);
     S.rb = null;
   } catch (e) {
     toast('Could not build it: ' + (e.message || e), 'error');
@@ -18089,8 +18103,8 @@ async function _rbApplyForeign() {
   } finally { _hideLoading(); }
 }
 window._rbApplyForeign = _rbApplyForeign;
-async function _rbLoad(file) {
-  _showLoading('Reading your report...');
+async function _rbLoad(file, back) {
+  if (!back) _showLoading('Reading your report...');
   try {
     var buf = await file.arrayBuffer();
     var zip = new PizZip(buf);
@@ -18118,9 +18132,9 @@ async function _rbLoad(file) {
       for (var i = 0; i < bytes.length; i += chunk) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
       b64 = btoa(parts.join(''));
     }
-    var dt = _rbDocType();
+    var dt = back ? back.docType || 'report' : _rbDocType();
     var fp = _rbFingerprint(file.name, b64, digest);
-    var saved = _rbRecall(fp);
+    var saved = back ? null : _rbRecall(fp);
 
     var braceRisk = _rbBraceRisk(zip);
 
@@ -18145,6 +18159,7 @@ async function _rbLoad(file) {
         if (_plan.mapped.length || _plan.kept.length) foreign = _plan;
       }
     } catch (e) { console.warn('[RB] foreign template check skipped:', e && e.message); }
+    _rbKeepDrop(S.rb);
     S.rb = {
       name: file.name, b64: b64, digest: digest, fp: fp,
       docType: dt, foreign: foreign, braceRisk: braceRisk,
@@ -18159,17 +18174,22 @@ async function _rbLoad(file) {
     try { _rbAbsorbLetterhead(); } catch (e) {
       try { console.warn('[RB] letterhead pass skipped: ' + ((e && e.message) || e)); } catch (e2) {}
     }
+    if (back) {
+      _RB_KEPT.forEach(function (k) { if (back.st && back.st[k] !== undefined) S.rb[k] = back.st[k]; });
+      S.rb.jid = back.jid; S.rb._kept = 1; S.rb._keptB64 = b64;
+      if (back.runN) S.rb.runN = back.runN;
+    }
 
     render();
 
-    if (_rbAiConnected() && _rbAutoBuildOn() && !S.rb.resume && !S.rb.foreign) {
+    if (!back && _rbAiConnected() && _rbAutoBuildOn() && !S.rb.resume && !S.rb.foreign) {
       setTimeout(function () {
         if (S.rb && S.rb.digest && !S.rb.aiRun && S.page === 'report-builder') _rbAiBuild();
       }, 60);
     }
   } catch (e) {
     toast('Could not read that: ' + (e.message || e), 'error');
-  } finally { _hideLoading(); }
+  } finally { if (!back) _hideLoading(); }
 }
 var _RB_FILL_A = '\u2062', _RB_FILL_B = '\u2063';
 function _rbMarkFills(v) {
@@ -19136,16 +19156,17 @@ function _rbConfirmAi() {
 }
 window._rbConfirmAi = _rbConfirmAi;
 function _rbAiOpts() {
-  var x = (S.rb && S.rb.aiExtra) || '';
-  return x ? { extra: x, purpose: 'documents' } : { purpose: 'documents' };
+  var x = (S.rb && S.rb.aiExtra) || '', o = x ? { extra: x, purpose: 'documents' } : { purpose: 'documents' };
+  if (S.rb && S.rb._log && S.rb.aiRun && !S.rb.aiRun.done) o.log = S.rb._log;
+  return o;
 }
-async function _rbAiBuild() {
+async function _rbAiBuild(back) {
   if (!((S.data.settings || {}).ai_provider || S._hasAiKey)) {
     toast('Connect an AI provider in Settings first, or place the fields yourself', 'info');
     return;
   }
 
-  if (!_rbAiConnected() && !(S.rb && S.rb._aiAsked)) {
+  if (!back && !_rbAiConnected() && !(S.rb && S.rb._aiAsked)) {
     var _go = await new Promise(function (resolve) {
       showConfirm('A build needs an AI provider, and none looks connected yet: a hosted one needs its API key '
         + 'saved, and a local one its address. Connect one under Settings \u203a AI, or place the fields yourself.',
@@ -19159,7 +19180,7 @@ async function _rbAiBuild() {
 
   var _seen = false;
   try { _seen = localStorage.getItem('pental_rb_ai_ack') === '1'; } catch (e) {}
-  if (!_seen) {
+  if (!_seen && !back) {
     var ok = await _rbConfirmAi();
     if (!ok) return;
     try { localStorage.setItem('pental_rb_ai_ack', '1'); } catch (e2) {}
@@ -19170,8 +19191,9 @@ async function _rbAiBuild() {
   S.rb.shape = null;
   S.rb.aiStop = false;
 
-  S.rb.aiExtra = _aixGet('rb', S.rb);
-  if (S.rb.aiExtra) _aixKeepNow('rb', S.rb.aiExtra, S.rb, true);
+  S.rb.aiExtra = back ? back.extra : _aixGet('rb', S.rb);
+  if (S.rb.aiExtra && back) _aixSet('rb', S.rb, back.extra);
+  else if (S.rb.aiExtra) _aixKeepNow('rb', S.rb.aiExtra, S.rb, true);
 
   S.rb.did = [];
   S.rb.aiSecSeen = {};
@@ -19179,8 +19201,9 @@ async function _rbAiBuild() {
   S.rb.barGone = false;
   window._rbRefusals = [];
 
-  S.rb.aiRun = { at: 0, of: 0, found: 0, startedAt: Date.now(), eta: 0,
+  S.rb.aiRun = { at: 0, of: 0, found: 0, startedAt: Date.now() - (back ? back.ms : 0), eta: 0,
     say: 'Reading the shape of your report', stage: 'shape', trail: [] };
+  _rbKeepRun(S.rb, back && back.had);
   render();
 
   var totals = { kept: 0, dropped: 0 };
@@ -19298,6 +19321,7 @@ async function _rbAiBuild() {
             : ' for naming something that does not exist') + '.' : '.'),
     };
     render();
+    _rbKeepSoon();
 
     if (S.rb.preview) { try { setTimeout(function () { _rbPreview(); }, 0); } catch (e) {} }
   } catch (e) {
@@ -19305,6 +19329,7 @@ async function _rbAiBuild() {
     if (S.rb.preview) { try { setTimeout(function () { _rbPreview(); }, 0); } catch (e2) {} }
     toast('The AI builder could not finish: ' + ((e && e.message) || e) + '. You can still place the fields yourself', 'error');
     render();
+    _rbKeepSoon();
   }
 }
 function _rbAcceptable(p) {
@@ -19483,7 +19508,7 @@ function _rbAiProgressHtml() {
   h += '</ol>';
 
   h += '<div class="rb-run-foot"><p class="rb-run-leave">You can keep working anywhere in Pental while this runs. '
-    + '<strong>Refreshing the page stops it.</strong></p>'
+    + (_rbKeeps() ? 'A refresh does not stop it.' : '<strong>Refreshing the page stops it.</strong>') + '</p>'
     + (S.rb.aiStop ? '<span class="rb-run-stopping">Stopping after this part</span>'
       : '<button class="btn btn-ghost btn-sm" onclick="_rbStopBuild()">Stop</button>') + '</div>';
   if (r.trail && r.trail.length) {
@@ -22976,7 +23001,7 @@ async function _loadAllDataInner() {
 
   var p1 = {};
 
-  var _settingsCols_base = 'id,company_name,company_email,company_phone,company_address,company_number,company_ending,company_website,accent_color,theme_mode,refcode_bold,severity_colors,severity_style,notification_color,toast_success_color,logo_url,logo_url_light,pdf_logo_variant,email_logo_variant,password_login_enabled,font_display,font_body,font_mono,pdf_font_body,pdf_font_heading,email_font,portal_title,login_title,login_subtitle,login_support_email,login_button_text,login_custom_text,login_show_logo,login_show_company_name,login_show_title,sso_google_enabled,sso_google_client_id,sso_ms_client_id,sso_ms_tenant,sso_microsoft_enabled,proposals_enabled,invoices_enabled,feedback_enabled,meet_calendar_enabled,testing_calendar_enabled,meetings_enabled,contacts_enabled,contractors_enabled,contractors_library,dashboard_enabled,qa_enabled,assessments_enabled,library_enabled,dashboard_layouts,posture_enabled,assets_enabled,trackers_enabled,posture_config,theme_dark,theme_light,currency_code,currency_symbol,day_rate,vat_rate,vat_number,sig_name,sig_title,sig_email,sig_phone,sig_teams,sig_slack,sig_html,assessment_types,session_timeout_minutes,session_timeout_action,session_signout_minutes,session_refresh_buffer_minutes,show_tester_teams,show_tester_slack,feedback_mode,google_review_url,loa_visibility,email_enabled,email_signature_enabled,notify_test_started,notify_test_ended,notify_critical_finding,notify_proposal_sent,notify_invoice_sent,notify_invoice_paid,notify_tester_assigned,notify_credentials_submitted,notify_comment_reply,notify_report_delivered,notify_new_sign_in,notify_new_device_sign_in,notify_mfa_changed,notify_role_changed,notify_user_created,notify_session_revoked,bank_account_name,bank_name,bank_sort_code,bank_account_number,bank_iban,bank_bic,stripe_enabled,stripe_publishable_key,stripe_success_url,favicon_url,created_at,updated_at,pdf_templates,loa_signatory_name,loa_signatory_title,loa_signature_data,filename_templates,mfa_methods_allowed,mfa_methods_required,notify_reply_to_email,internal_testing_enabled,soc_enabled,grc_enabled,purple_enabled,phishing_enabled'
+  var _settingsCols_base = 'id,review_sites,company_name,company_email,company_phone,company_address,company_number,company_ending,company_website,accent_color,theme_mode,refcode_bold,severity_colors,severity_style,notification_color,toast_success_color,logo_url,logo_url_light,pdf_logo_variant,email_logo_variant,password_login_enabled,font_display,font_body,font_mono,pdf_font_body,pdf_font_heading,email_font,portal_title,login_title,login_subtitle,login_support_email,login_button_text,login_custom_text,login_show_logo,login_show_company_name,login_show_title,sso_google_enabled,sso_google_client_id,sso_ms_client_id,sso_ms_tenant,sso_microsoft_enabled,proposals_enabled,invoices_enabled,feedback_enabled,meet_calendar_enabled,testing_calendar_enabled,meetings_enabled,contacts_enabled,contractors_enabled,contractors_library,dashboard_enabled,qa_enabled,assessments_enabled,library_enabled,dashboard_layouts,posture_enabled,assets_enabled,trackers_enabled,posture_config,theme_dark,theme_light,currency_code,currency_symbol,day_rate,vat_rate,vat_number,sig_name,sig_title,sig_email,sig_phone,sig_teams,sig_slack,sig_html,assessment_types,session_timeout_minutes,session_timeout_action,session_signout_minutes,session_refresh_buffer_minutes,show_tester_teams,show_tester_slack,feedback_mode,google_review_url,loa_visibility,email_enabled,email_signature_enabled,notify_test_started,notify_test_ended,notify_critical_finding,notify_proposal_sent,notify_invoice_sent,notify_invoice_paid,notify_tester_assigned,notify_credentials_submitted,notify_comment_reply,notify_report_delivered,notify_new_sign_in,notify_new_device_sign_in,notify_mfa_changed,notify_role_changed,notify_user_created,notify_session_revoked,bank_account_name,bank_name,bank_sort_code,bank_account_number,bank_iban,bank_bic,stripe_enabled,stripe_publishable_key,stripe_success_url,favicon_url,created_at,updated_at,pdf_templates,loa_signatory_name,loa_signatory_title,loa_signature_data,filename_templates,mfa_methods_allowed,mfa_methods_required,notify_reply_to_email,internal_testing_enabled,soc_enabled,grc_enabled,purple_enabled,phishing_enabled'
 
     + ',final_pdf_names'
 
@@ -23310,7 +23335,8 @@ async function _loadAllDataInner() {
   if (!S.data.settings.login_title) { S.data.settings.login_title = 'CLIENT PORTAL'; _needSeed.login_title = 'CLIENT PORTAL'; }
   if (!S.data.settings.login_button_text) { S.data.settings.login_button_text = 'Send Sign In Email'; _needSeed.login_button_text = 'Send Sign In Email'; }
   if (!S.data.settings.ai_provider) { S.data.settings.ai_provider = 'groq'; _needSeed.ai_provider = 'groq'; }
-  if (Object.keys(_needSeed).length > 0 && S.data.settings.id) {
+
+  if (Object.keys(_needSeed).length > 0 && S.data.settings.id && canManage()) {
 
     var _seedWas = {};
     Object.keys(_needSeed).forEach(function (k) { _seedWas[k] = (_setSaved && _coHas(_setSaved, k)) ? _setSaved[k] : undefined; });
@@ -23898,7 +23924,7 @@ function _assAutomationNoteHtml(a) {
     + '<span>' + esc(n.text) + '</span></p>';
 }
 function calculateActionCounts() {
-  var ac = { qa: 0, qaOpen: 0, revision: 0, signatures: 0, delivery: 0, assignment: 0, retests: 0, retested: 0, invoices: 0, comments: 0, credentials: 0, readyToSend: 0, bankVerify: 0, finalPdf: 0 };
+  var ac = { qa: 0, revision: 0, signatures: 0, delivery: 0, assignment: 0, retests: 0, retested: 0, invoices: 0, comments: 0, credentials: 0, readyToSend: 0, bankVerify: 0, finalPdf: 0 };
   var isClient = S.profile && S.profile.role === 'client';
   var _activeAssessments = _workAssessments().filter(function(a) { return !_isArchived(a); });
   var _activeProposals = (S.data.proposals || []).filter(function(p) { return !_isArchived(p); });
@@ -23915,54 +23941,14 @@ function calculateActionCounts() {
     }).length;
   } else {
 
-    ac.qa = !qaEnabled() ? 0 : _activeAssessments.filter(function(a) {
-      if (isContractor()) return a.qa_status === 'revision' && _conOnWork(a);
-
-      return (a.status === 'completed' && a.qa_status === 'pending' && a.lead_id !== S.profile.id) ||
-             (a.qa_assignee === S.profile.id && a.qa_status === 'in_review') ||
-             (a.lead_id === S.profile.id && a.qa_status === 'revision');
-    }).length;
-
-    if (qaEnabled() && _rqOn()) ac.qa += _activeAssessments.filter(function (a) {
-      var s0 = a.retest_qa_status;
-      if (!s0 || !_isDelivered(a)) return false;
-      if (isContractor()) return s0 === 'revision' && _conOnWork(a);
-      return (s0 === 'pending' && a.lead_id !== S.profile.id) || (s0 === 'in_review' && a.retest_qa_assignee === S.profile.id)
-        || (s0 === 'revision' && a.lead_id === S.profile.id);
-    }).length;
+    ac.qaWhy = { back: 0, mine: 0, say: 0, take: 0 };
+    if (qaEnabled()) { var _qaTk = _qaTalk(); _activeAssessments.forEach(function (a) { _qaForMe(a, _qaTk).forEach(function (x) { ac.qa++; ac.qaWhy[x.why]++; }); }); }
     ac.revision = !qaEnabled() ? 0 : _activeAssessments.filter(function(a) { return a.qa_status === 'revision' && (a.lead_id === S.profile.id || _conOnWork(a)); }).length;
 
     ac.credentials = _activeAssessments.filter(function (a) {
       if ((a.credentials_status || 'none') !== 'pending') return false;
       return a.lead_id === S.profile.id || a.qa_assignee === S.profile.id || canManage() || _conOnWork(a);
     }).length;
-
-    ac.qaOpen = 0;
-
-    var _qaOpenN = null;
-    var _qaOpenCount = function (aid) {
-      if (typeof aid !== 'string') return _qaOpenComments(aid).length;
-      if (!_qaOpenN) {
-        var all = S.data.qa_comments || [], m = new Map();
-        for (var i = 0; i < all.length; i++) {
-          var c = all[i];
-          if (typeof c.assessment_id !== 'string' || c.parent_id || c.resolved) continue;
-          m.set(c.assessment_id, (m.get(c.assessment_id) || 0) + 1);
-        }
-        _qaOpenN = m;
-      }
-      return _qaOpenN.get(aid) || 0;
-    };
-    if (qaEnabled()) _activeAssessments.forEach(function (a2) {
-      var mine = a2.lead_id === S.profile.id || a2.qa_assignee === S.profile.id || canManage() || _conOnWork(a2);
-      if (!mine) return;
-      var n = 0;
-      try {
-        n += (getQAChanges(a2.id) || []).filter(function (c) { return _qaIsPendingSuggestion(c); }).length;
-      } catch (e) {}
-      try { n += _qaOpenCount(a2.id); } catch (e) {}
-      ac.qaOpen += n;
-    });
 
     var _rtLists = _retestLists();
 
@@ -24896,6 +24882,7 @@ async function logout() {
   try { var _tc = document.getElementById('toastContainer') || document.querySelector('.toast-container'); if (_tc) _tc.style.visibility = 'hidden'; } catch (e) {}
 
   try { _lfAllGone(false); } catch (e) {}
+  try { _ajOut(); } catch (e) {}
 
   try { _ffForget(); } catch (e) {}
 
@@ -26154,9 +26141,15 @@ function _morphView() {
 }
 function _morphShallow(o, n) {
   if (o.nodeName !== n.nodeName || o.namespaceURI !== n.namespaceURI) return false;
-  var na = n.attributes, oa = o.attributes;
+  var na = n.attributes, oa = o.attributes, i, a;
+  if (_MORPH.lit) {
+    var bare = function (x) { return String(x.getAttribute('class') || '').replace(_MORPH_LIT, ' ').replace(/\s+/g, ' ').trim(); };
+    if (bare(o) !== bare(n) || oa.length - (o.hasAttribute('class') ? 1 : 0) !== na.length - (n.hasAttribute('class') ? 1 : 0)) return false;
+    for (i = 0; i < na.length; i++) { a = na[i]; if (a.name !== 'class' && o.getAttributeNS(a.namespaceURI, a.localName) !== a.value) return false; }
+    return true;
+  }
   if (na.length !== oa.length) return false;
-  for (var i = 0; i < na.length; i++) { var a = na[i]; if (o.getAttributeNS(a.namespaceURI, a.localName) !== a.value) return false; }
+  for (i = 0; i < na.length; i++) { a = na[i]; if (o.getAttributeNS(a.namespaceURI, a.localName) !== a.value) return false; }
   return true;
 }
 function _morphOwnedEl(el) {
@@ -26199,22 +26192,49 @@ function _morphFresh(nc, st, src) {
   if (f.nodeType === 1) { _MORPH.seen.set(f, { src: src || nc.outerHTML, live: null }); st.fresh.push(f); }
   return f;
 }
+function _morphKey(el) { var k = el.getAttribute('id'); return k ? k : (k = el.getAttribute('data-fd-key')) ? 'part of the finding: ' + k : ''; }
 function _morphPair(oc, nc) {
   if (oc.nodeType !== nc.nodeType) return false;
   if (oc.nodeType !== 1) return oc.nodeType === 3 || oc.nodeType === 8;
-  return oc.nodeName === nc.nodeName && oc.namespaceURI === nc.namespaceURI && (oc.getAttribute('id') || '') === (nc.getAttribute('id') || '');
+  return oc.nodeName === nc.nodeName && oc.namespaceURI === nc.namespaceURI && _morphKey(oc) === _morphKey(nc);
 }
+function _morphPicKey(i) { var u = i.getAttribute('src') || ''; return i.getAttribute('data-sp') || (u.indexOf('storage:') === 0 ? u.slice(8) : ''); }
+function _morphPicsOf(x) { return x.nodeType !== 1 ? [] : x.nodeName === 'IMG' ? [x] : x.getElementsByTagName('img'); }
+function _morphGone(x, st) {
+  Array.prototype.forEach.call(_morphPicsOf(x), function (i) {
+    var k = _morphPicKey(i);
+    if (k && i.complete && i.naturalWidth && !_MORPH.owned.has(i)) { st.gone = st.gone || {}; (st.gone['k' + k] = st.gone['k' + k] || []).push(i); }
+  });
+}
+function _morphPics(f, st, from) {
+  if (f.nodeType !== 1 || f.nodeName === 'IMG') return f;
+  Array.prototype.slice.call(f.getElementsByTagName('img')).forEach(function (n) {
+    var k = _morphPicKey(n), o = k && st.gone && st.gone['k' + k] ? st.gone['k' + k].shift() : null, x, n0 = 0, a;
+    for (x = from; k && !o && x && n0 < 60; x = x.nextSibling, n0++) {
+      o = Array.prototype.filter.call(_morphPicsOf(x), function (i) { return _morphPicKey(i) === k && i.complete && i.naturalWidth && !_MORPH.owned.has(i); })[0] || null;
+    }
+    if (!o) return;
+    for (a = o.attributes.length - 1; a >= 0; a--) { var nm = o.attributes[a].name; if (nm !== 'src' && nm !== 'data-sp' && !n.hasAttribute(nm)) o.removeAttribute(nm); }
+    for (a = 0; a < n.attributes.length; a++) { if (n.attributes[a].name !== 'src' && o.getAttribute(n.attributes[a].name) !== n.attributes[a].value) o.setAttribute(n.attributes[a].name, n.attributes[a].value); }
+    try { _MORPH.seen.delete(o); } catch (e) {}
+    n.parentNode.replaceChild(o, n);
+  });
+  return f;
+}
+function _morphPut(parent, f, oc, st) { f = _morphPics(f, st, oc); _morphGone(oc, st); parent.replaceChild(f, oc); }
 function _morphOne(parent, oc, nc, st) {
   if (oc.nodeType !== 1) {
     if (oc.data !== nc.data) parent.replaceChild(document.importNode(nc, false), oc);
     return;
   }
+  if (oc.id === 'fdGenHost') return;
+  if (_MORPH.lit && oc.id && oc.id === nc.id && oc.hasAttribute('data-gen-was')) return;
   var rec = _MORPH.seen.get(oc);
 
   if (rec && rec.live !== rec.src) {
     var src = nc.outerHTML;
-    if (rec.live !== null && rec.src === src && _morphClean(oc) && oc.outerHTML === rec.live) { st.kept.push([oc, rec]); _morphForms(oc, st.focus); return; }
-    parent.replaceChild(_morphFresh(nc, st, src), oc);
+    if (rec.live !== null && rec.src === src && _morphClean(oc) && _morphHtml(oc) === rec.live) { st.kept.push([oc, rec]); _morphForms(oc, st.focus); return; }
+    _morphPut(parent, _morphFresh(nc, st, src), oc, st);
     return;
   }
   if (!_MORPH_NEVER[oc.nodeName] && _morphShallow(oc, nc) && !_morphOwnedEl(oc)) {
@@ -26223,7 +26243,7 @@ function _morphOne(parent, oc, nc, st) {
     _morphForm(oc, st.focus);
     return;
   }
-  parent.replaceChild(_morphFresh(nc, st), oc);
+  _morphPut(parent, _morphFresh(nc, st), oc, st);
 }
 function _morphKids(o, n, st) {
   var oc = o.firstChild, nc = n.firstChild, byId = null, nn, m, x;
@@ -26234,20 +26254,21 @@ function _morphKids(o, n, st) {
       _morphOne(o, x, nc, st);
     } else {
       m = null;
-      if (nc.nodeType === 1 && nc.getAttribute('id')) {
-        if (!byId) { byId = {}; for (x = oc; x; x = x.nextSibling) { if (x.nodeType === 1) { var xi = x.getAttribute('id'); if (xi && !(xi in byId)) byId[xi] = x; } } }
-        m = byId[nc.getAttribute('id')] || null;
+      var nk = nc.nodeType === 1 ? _morphKey(nc) : '';
+      if (nk) {
+        if (!byId) { byId = {}; for (x = oc; x; x = x.nextSibling) { if (x.nodeType === 1) { var xi = _morphKey(x); if (xi && !(xi in byId)) byId[xi] = x; } } }
+        m = byId[nk] || null;
         if (m && (m.parentNode !== o || !_morphPair(m, nc))) m = null;
-        if (m) byId[nc.getAttribute('id')] = null;
+        if (m) byId[nk] = null;
       }
       if (m) {
         if (m === oc) oc = oc.nextSibling; else o.insertBefore(m, oc);
         _morphOne(o, m, nc, st);
-      } else o.insertBefore(_morphFresh(nc, st), oc);
+      } else o.insertBefore(_morphPics(_morphFresh(nc, st), st, oc), oc);
     }
     nc = nn;
   }
-  while (oc) { nn = oc.nextSibling; o.removeChild(oc); oc = nn; }
+  while (oc) { nn = oc.nextSibling; _morphGone(oc, st); o.removeChild(oc); oc = nn; }
 }
 function _morphSwap(slot, el, html) {
   var M = _MORPH;
@@ -26260,7 +26281,7 @@ function _morphSwap(slot, el, html) {
   var st = M.cur || (M.cur = { kept: [], fresh: [], roots: [], view: view, focus: _uiLiveFocus() });
   try {
 
-    if (root.raw === html && _morphClean(el) && el.outerHTML === root.live) {
+    if (root.raw === html && _morphClean(el) && _morphHtml(el) === root.live) {
       _morphForms(el, st.focus);
       st.kept.push([el, root]);
       M.stats.same++;
@@ -26298,7 +26319,7 @@ function _morphAfter() {
   if (!st) return true;
   for (var i = 0; i < st.kept.length; i++) {
     var el = st.kept[i][0], rec = st.kept[i][1];
-    if (el.isConnected && el.outerHTML !== rec.live) {
+    if (el.isConnected && _morphHtml(el) !== rec.live) {
 
       M.off[st.view] = true;
       M.stats.healed++;
@@ -26307,8 +26328,8 @@ function _morphAfter() {
     }
   }
   var settle = function () {
-    for (var j = 0; j < st.fresh.length; j++) { var f = st.fresh[j], r = M.seen.get(f); if (r && f.isConnected) r.live = f.outerHTML; }
-    for (var q = 0; q < st.roots.length; q++) { var rt = st.roots[q]; if (rt.el && rt.el.isConnected) rt.live = rt.el.outerHTML; }
+    for (var j = 0; j < st.fresh.length; j++) { var f = st.fresh[j], r = M.seen.get(f); if (r && f.isConnected) r.live = _morphHtml(f); }
+    for (var q = 0; q < st.roots.length; q++) { var rt = st.roots[q]; if (rt.el && rt.el.isConnected) rt.live = _morphHtml(rt.el); }
   };
 
   if (!st.fresh.length && !st.roots.length) return true;
@@ -26334,6 +26355,120 @@ function _morphAfter() {
   return true;
 }
 window._MORPH = _MORPH;
+var _GLD = { was: null, on: [], shown: '', aid: '', fid: '', until: 0, y: null, scrolled: 0 };
+var _MORPH_LIT = /(?:^|\s)(?:gen-busy|gen-new|gen-ping|ega-on)(?=\s|$)/g;
+function _gldStill() {
+  try { return document.hidden || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; }
+}
+function _gldHere() {
+  if (!S.user || !S.profile || S.modal || S.wizard) return '';
+  var late = Date.now() < _GLD.until;
+  if (S.page === 'assessment-detail' && S.currentAssessment) { var aid = S.currentAssessment.id; return (_EGA && _EGA.aid === aid) || (late && _GLD.aid === aid) ? 'a:' + aid : ''; }
+  if (S.page === 'finding-detail' && S.currentFinding) { var fid = S.currentFinding.id; return _fdGenRunOn(fid) || (late && _GLD.fid === fid) ? 'f:' + fid : ''; }
+  return '';
+}
+function _gldTake(root) {
+  var out = { w: root.clientWidth, list: [], by: {} }, vh = window.innerHeight, n = {};
+  var put = function (k, el, up, t) {
+    var r = el.getBoundingClientRect();
+    if ((!r.width && !r.height) || out.by[k]) return null;
+    var x = { k: k, el: el, up: up, x: r.left, y: r.top, b: r.bottom, t: t == null ? '' : t, d: 0 };
+    out.list.push(x); out.by[k] = x;
+    return x;
+  };
+  var each = function (l, fn) { Array.prototype.forEach.call(l, fn); }, words = function (el) { return String(el.textContent || '').replace(/\s+/g, ' ').trim(); };
+  each(root.children, function (b) {
+    var ttl = b.querySelector(':scope > .card-header .card-title'), k = 'b:' + (b.getAttribute('data-fd-key') || b.getAttribute('data-fd-add') || b.id || (ttl ? words(ttl) : '') || b.className || b.tagName);
+    n[k] = (n[k] || 0) + 1;
+    var x = put(k + '#' + n[k], b, null);
+    if (!x || x.b < -40 || x.y > vh + 40) return;
+    var rows = b.querySelectorAll('[data-fr]');
+    each(rows, function (r) {
+      var rr = r.getBoundingClientRect();
+      if (rr.bottom < -40 || rr.top > vh + 40) return;
+      var id = r.getAttribute('data-fr'), y = put('r:' + r.tagName + id, r, x);
+      if (!y || r.tagName !== 'TR') return;
+      var head = r.closest('table').tHead, ths = head && head.rows[0] ? head.rows[0].cells : [];
+      each(r.cells, function (c, i) { var z = put('c:' + id + ':' + (ths[i] ? words(ths[i]) : '') + i, c, y, words(c)); if (z) z.cell = true; });
+    });
+    each(b.querySelectorAll('.sev-count, [data-fd-fact]'), function (c, i) { var z = put('n:' + x.k + (c.getAttribute('data-fd-fact') || i), c, x, words(c)); if (z) z.cell = true; });
+    if (!rows.length) each(b.querySelectorAll(':scope > .card-body'), function (c) { var z = put('w:' + x.k, c, x, words(c)); if (z) z.words = true; });
+  });
+  return out;
+}
+function _gldBefore() {
+  _GLD.was = null; _GLD.y = null;
+  var k = _gldHere();
+  _MORPH.lit = !!k;
+  if (!k || _gldStill() || _GLD.shown !== _morphView()) return;
+  var root = document.querySelector('main.main > .content');
+  if (root) { _GLD.was = _gldTake(root); _GLD.was.k = k; }
+}
+function _gldAfter() {
+  var was = _GLD.was;
+  _GLD.was = null; _GLD.shown = _morphView();
+
+  if (was && _gldHere() === was.k) Promise.resolve().then(function () { try { _gldGo(was); } catch (e) {} });
+}
+function _gldGo(was) {
+  _GLD.on.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+  _GLD.on = [];
+  var root = document.querySelector('main.main > .content');
+  if (!root || !root.animate) return;
+  var now = _gldTake(root), vh = window.innerHeight;
+  if (now.w !== was.w) return;
+
+  var at = was.list.filter(function (x) { return !x.up && now.by[x.k] && (x.y >= 60 || x.b >= 200); })[0];
+  if (at && window.scrollY > 0) {
+    var y0 = window.scrollY, off = now.by[at.k].y - at.y;
+    if (Math.abs(off) > 1) {
+      _GLD.scrolled = Date.now();
+      try { window.scrollTo({ top: y0 + off, behavior: 'instant' }); } catch (e) { window.scrollTo(0, y0 + off); }
+      var by = window.scrollY - y0;
+      if (by) now.list.forEach(function (x) { x.y -= by; x.b -= by; });
+      _GLD.y = window.scrollY;
+    }
+  }
+  var go = function (el, frames, ms, wait) { _GLD.on.push(el.animate(frames, { duration: ms, delay: wait || 0, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })); };
+  now.list.forEach(function (x) {
+    var o = was.by[x.k], seen = x.b > 0 && x.y < vh;
+    if (!o) {
+
+      if (seen && (!x.up || was.by[x.up.k])) go(x.el, [{ opacity: 0 }, { opacity: 1 }], 360);
+      x.d = x.up ? x.up.d : 0;
+      return;
+    }
+    if (x.cell) {
+      var dx = o.x - x.x;
+      if (seen && Math.abs(dx) > 0.5) go(x.el, [{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], 420);
+      if (seen && o.t !== x.t) go(x.el, [{ opacity: 0 }, { opacity: 1 }], 520);
+      return;
+    }
+    if (x.words) {
+      if (o.t === x.t || !seen) return;
+      var el = x.el;
+      while (el.children.length === 1 && el.firstElementChild.children.length) el = el.firstElementChild;
+      Array.prototype.slice.call(el.children, 0, 14).forEach(function (c, i) { go(c, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], 460, i * 45); });
+      return;
+    }
+    x.d = o.y - x.y;
+    var dy = x.d - (x.up ? x.up.d : 0);
+    if (Math.abs(dy) > 0.5 && (seen || (o.b > 0 && o.y < vh))) go(x.el, [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], 480);
+  });
+}
+function _morphHtml(el) {
+  var h = el.outerHTML;
+  if (!_MORPH.lit) return h;
+  if (h.indexOf(' data-gen-was="') > 0) Array.prototype.forEach.call(el.querySelectorAll('button[data-gen-was]'), function (b) {
+    var c = b.cloneNode(false);
+    c.innerHTML = b.getAttribute('data-gen-was');
+    c.classList.remove('gen-btn-run');
+    if (b.getAttribute('data-gen-lock') === 'rw') c.removeAttribute('disabled');
+    ['data-gen-was', 'data-gen-lock', 'aria-busy'].forEach(function (x) { c.removeAttribute(x); });
+    h = h.replace(b.outerHTML, function () { return c.outerHTML; });
+  });
+  return h.replace(/ class="(?:(?:gen-busy|gen-new|gen-ping|ega-on) ?)*"/g, '').replace(/ (?:gen-busy|gen-new|gen-ping|ega-on)(?=[ "])/g, '');
+}
 var _renderTimer = null;
 var _lastManualRenderAt = 0;
 var _RT_RENDER_COOLDOWN_MS = 750;
@@ -26544,6 +26679,7 @@ function _doRender() {
 
   if (typeof _evHeld === 'function' && _evHeld()) { _evHold.owed = true; return; }
   _MORPH.cur = null;
+  try { _gldBefore(); } catch (e) { _MORPH.lit = false; }
 
   _fcOrderMemo = null;
 
@@ -26754,6 +26890,7 @@ function _doRender() {
   try { if (typeof _ntMakeSoon === 'function') _ntMakeSoon(); } catch (e) {}
   try { if (typeof _ntDockEnsure === 'function') _ntDockEnsure(); } catch (e) {}
   try { if (typeof _ntRestore === 'function') _ntRestore(); } catch (e) {}
+  try { if (typeof _ajGoOn === 'function') _ajGoOn(); } catch (e) {}
   try { if (typeof _fdGenAfterDraw === 'function') _fdGenAfterDraw(); } catch (e) {}
   try { if (typeof _tblCardsAfterDraw === 'function') _tblCardsAfterDraw(); } catch (e) {}
   try { if (typeof _apxAfterDraw === 'function') _apxAfterDraw(); } catch (e) {}
@@ -26814,7 +26951,7 @@ function _doRender() {
 
   if (_scrPlaced) requestAnimationFrame(_scrApply);
   else if (S.page === currentPage && scrollY > 0 && !_rbJumping) {
-    requestAnimationFrame(function() { window.scrollTo(0, scrollY); });
+    requestAnimationFrame(function() { window.scrollTo(0, _GLD.y == null ? scrollY : _GLD.y); });
   }
 
   if (S._searchCaret !== null && S._searchCaret !== undefined) {
@@ -26890,6 +27027,7 @@ function _doRender() {
     _doRender._again = true;
     try { _doRender(); } finally { _doRender._again = false; }
   }
+  try { _gldAfter(); if (_EGD) _egaDock(); } catch (e) {}
 }
 var _commentReadObserver = null;
 var _commentDwellTimers = {};
@@ -30151,7 +30289,7 @@ function renderPage() {
   switch (S.page) {
     case 'dashboard': return renderDashboard();
     case 'assessments': return renderAssessments();
-    case 'assessment-detail': return renderAssessmentDetail();
+    case 'assessment-detail': _egaDrawing = true; try { return renderAssessmentDetail(); } finally { _egaDrawing = false; }
     case 'finding-detail': return renderFindingDetail();
     case 'clients': return renderClients();
     case 'client-detail': return renderClientDetail();
@@ -30602,15 +30740,6 @@ async function openM(t, id, extra) {
     }
   } catch (e) {}
   if (t === 'sign') { S._sigTab = 'draw'; S._sigFont = 'dancing'; S._sigName = ''; } if (t === 'invoiceview' || t === 'sign') { _showLoading(); try { await _ensurePdfTemplates(); } finally { _hideLoading(); } } S.modal = { type: t, id: id || null, extra: extra || null }; document.body.style.overflow = 'hidden'; render(); }
-async function _mReady(test, ms) {
-  var find = typeof test === 'function' ? test : function () { return document.getElementById(test); };
-  var t0 = Date.now(), el;
-  while (!(el = find())) {
-    if (Date.now() - t0 > (ms || 3000)) return null;
-    await new Promise(function (r) { setTimeout(r, 16); });
-  }
-  return el;
-}
 var _mDirty = false;
 var _mTyped = [];
 var _mPaint = null;
@@ -33780,7 +33909,7 @@ function closeM() {
 
   try { if (typeof _edPopEl !== 'undefined' && _edPopEl) _edClosePop(); S._cvssKept = null; } catch (e) {}
 
-  try { if (S._scanImport && typeof _fsiAiStop === 'function') _fsiAiStop(S._scanImport); } catch (e) {}
+  try { if (S._scanImport && typeof _fsiAiStop === 'function') { _fsiAiStop(S._scanImport); if (!S._scanImport._saving) _fsiKeepDrop(S._scanImport); } } catch (e) {}
 
   try { if (S.modal && S.modal.type === 'scope-pick' && S.modal.done) { var _scDone = S.modal.done; S.modal.done = null; setTimeout(function () { _scDone(null); }, 0); } } catch (e) {}
 
@@ -34772,7 +34901,7 @@ function _mkRecord() {
     user: S.profile.id, at: Date.now(), type: m.type, id: m.id || null,
     extra: (m.extra == null || typeof m.extra === 'object') ? null : m.extra,
     fields: d.fields || {}, paint: (_mkPaint && _mkSame(m, _mkPaint)) ? _mkPaint.fields : null,
-    caret: d.caret || null, scroll: d.scroll || null, state: _mkStateOf(m), co: co,
+    caret: d.caret || null, scroll: d.scroll || null, state: _mkStateOf(m), co: co, gen: _genGoing(m),
     typed: Object.keys(d.typed || {}),
   };
 }
@@ -35115,8 +35244,30 @@ function _mkResumeFrom(rec) {
       typed: typed, caret: rec.caret || null, scroll: rec.scroll || null, at: rec.at, resumed: true, dropped: rec.dropped || 0 };
     _mkPaint = rec.paint ? { key: _mkKeyOf(m), ref: m, fields: rec.paint } : null;
     _mkFocusedFor = _mkKeyOf(m);
+    if (rec.gen) _genAgainSoon(m, rec.gen);
     return true;
   } catch (e) { drop(); return false; }
+}
+function _genGoing(m) {
+  try {
+    var box = document.querySelector('.modal-overlay .modal-content') || document.querySelector('.modal-content'), ids = [];
+    if (!box || !m) return null;
+    ['finding', 'library'].forEach(function (k) { var r = _genRuns[k]; if (r && !r.finished && !r.gone && !r.stopping && r.cfg.buttonId && box.contains(r.cfg.form)) ids.push(r.cfg.buttonId); });
+    if (!ids.length) box.querySelectorAll('button.gen-btn-run[id]').forEach(function (b) { ids.push(b.id); });
+    if (!ids.length) return null;
+    return { ids: ids, aix: Object.assign({}, _aixBag(m)) };
+  } catch (e) { return null; }
+}
+function _genAgainSoon(m, g) {
+  try { Object.keys(g.aix || {}).forEach(function (k) { _aixBag(m)[k] = String(g.aix[k]); }); } catch (e) {}
+  var t0 = Date.now();
+  (function look() {
+    if (S.modal !== m || Date.now() - t0 > 20000) return;
+    var bs = (g.ids || []).map(function (id) { return document.getElementById(id); });
+
+    if (bs.some(function (b) { return !b; }) || Date.now() - t0 < 600) { setTimeout(look, 200); return; }
+    bs.forEach(function (b) { if (!b.disabled) b.click(); });
+  })();
 }
 function _mkCameBack() {
   try { if (document.wasDiscarded) return true; } catch (e) {}
@@ -35391,6 +35542,7 @@ function renderDwPickModal() {
 }
 window._dwPickGo = _dwPickGo;
 window._dwPickFilter = _dwPickFilter;
+var _QA_LOOKS = [['buttons', 'Buttons'], ['icons', 'Icons'], ['list', 'List']];
 function _qaeCfgOf(w) {
   if (w.scope === 'role') {
     var q = S._dashEd.layout.quick_actions;
@@ -35403,8 +35555,22 @@ function _qaeSetCfg(w, cfg) {
   w.cfg = cfg; w.follow = false;
 }
 function _qaeActs(w) { return w.scope === 'role' ? _qaActsFor(w.role) : _qaActs({ all: true }); }
-function _qaeFix(w, rows, links) {
-  return { order: rows.map(function (r) { return r.id; }), hidden: rows.filter(function (r) { return !r.on; }).map(function (r) { return r.id; }), links: links };
+function _qaeFix(w, rows, links, look) {
+  look = look || (_qaeCfgOf(w) || {}).look;
+  return Object.assign({ order: rows.map(function (r) { return r.id; }), hidden: rows.filter(function (r) { return !r.on; }).map(function (r) { return r.id; }), links: links }, look ? { look: look } : {});
+}
+function _qaeLookHtml(w, cfg) {
+  var now = w.scope === 'role' ? _qaLook(null, cfg) : _qaLook(cfg, _qaRoleCfg((S.profile || {}).role));
+  return '<fieldset class="qae-looks"><legend>Style</legend>' + _QA_LOOKS.map(function (x) {
+    return '<label class="qae-look"><input type="radio" name="qaeLook" id="qae_look_' + x[0] + '" value="' + x[0] + '"' + (now === x[0] ? ' checked' : '') + ' onchange="_qaeLook(this.value)">'
+      + '<span class="qae-look-pic" data-look="' + x[0] + '" aria-hidden="true">' + '<i></i>'.repeat(x[0] === 'icons' ? 5 : 6) + '</span><span class="qae-look-n">' + x[1] + '</span></label>';
+  }).join('') + '</fieldset>';
+}
+function _qaeLook(v) {
+  var w = S._qaWork; if (!w || !_qaLookOk(v)) return;
+  var cfg = _qaeCfgOf(w);
+  _qaeSetCfg(w, _qaeFix(w, _qaRows(_qaeActs(w), cfg), cfg.links || [], v));
+  _qaePaint('qae_look_' + v);
 }
 function _qaeHtml() {
   var w = S._qaWork;
@@ -35414,6 +35580,7 @@ function _qaeHtml() {
   var h = '<p class="qae-intro">' + (w.scope === 'role'
     ? 'What the Quick Actions card offers ' + esc(who) + ', in this order. Each person can change their own from the card, and Reset there puts these back.'
     : (w.follow ? 'These are your role’s, as your firm set them. Change them and they are yours.' : 'Your own choice. Reset puts your role’s back.')) + '</p>';
+  h += _qaeLookHtml(w, cfg);
   h += '<ol class="qae-list" aria-label="Quick actions, in order">';
   rows.forEach(function (r, i) {
     var key = r.id.replace(/[^a-z0-9]/gi, '_');
@@ -36408,6 +36575,72 @@ function _qaSameValue(a, b) {
   };
   return words(ta) === words(tb) && shape(ta) === shape(tb) && pics(ta) === pics(tb);
 }
+function _qaStoredHtml(html) {
+  if (typeof html !== 'string' || typeof document === 'undefined' || !/style=|data-sp=|rc-text/i.test(html)) return html;
+
+  var box = document.implementation.createHTMLDocument('').createElement('div');
+  box.innerHTML = html;
+  var changed = false;
+  var norm = function (v) { return String(v || '').replace(/\s+/g, '').replace(/;+$/, '').toLowerCase(); };
+  var shown = {
+
+    table: [norm('width:100%;border-collapse:collapse;margin:1rem 0'), norm('border-collapse:collapse')],
+    td: [norm('border:1px solid var(--border);padding:0.5rem')],
+    th: [norm('border:1px solid var(--border);padding:0.5rem')],
+    img: [norm('max-width:100%;border-radius:4px')],
+
+    pre: [norm('background:var(--bg);padding:1rem;border-radius:4px;overflow-x:auto;font-size:0.85rem;white-space:pre-wrap;overflow-wrap:anywhere'),
+      norm('background:var(--bg);padding:1rem;border-radius:4px;white-space:pre-wrap'),
+      norm('background:var(--bg);padding:1rem;border-radius:4px;overflow-x:auto;font-size:0.85rem'),
+      norm('background:var(--bg);padding:1rem;border-radius:4px')]
+  };
+  var codeBlock = norm('background:var(--bg);padding:1rem;border-radius:4px;overflow-x:auto;font-size:0.85rem;'
+    + 'font-family:JetBrains Mono,monospace;white-space:pre-wrap;border:1px solid var(--border);margin:0.5rem 0');
+  var placeholder = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  [].slice.call(box.querySelectorAll('[style]')).forEach(function (el) {
+    var tag = el.tagName.toLowerCase(), st = norm(el.getAttribute('style'));
+    if ((shown[tag] && shown[tag].indexOf(st) > -1) || (tag === 'div' && el.classList.contains('code-block') && st === codeBlock)) {
+      el.removeAttribute('style');
+      changed = true;
+    }
+  });
+  [].slice.call(box.querySelectorAll('img[data-sp]')).forEach(function (im) {
+    if (im.getAttribute('src') !== placeholder) { im.setAttribute('src', placeholder); changed = true; }
+  });
+  var onlyChild = function (el) {
+    var kids = [].filter.call(el.childNodes, function (n) { return n.nodeType !== 3 || /\S/.test(n.nodeValue); });
+    return kids.length === 1 ? kids[0] : null;
+  };
+  var bare = function (n) { return !!n && n.nodeType === 1 && n.tagName === 'DIV' && !n.attributes.length; };
+
+  var disp = function (n) {
+    if (!n || n.nodeType !== 1 || n.tagName !== 'DIV' || !n.attributes.length) return false;
+    for (var i = 0; i < n.attributes.length; i++) {
+      var at = n.attributes[i];
+      if (at.name === 'style') { if (norm(at.value) !== 'line-height:1.7') return false; }
+      else if (at.name === 'class') { if (String(at.value).trim() !== 'rc-text') return false; }
+      else return false;
+    }
+    return true;
+  };
+  var unwrap = function (d) {
+    while (d.firstChild) d.parentNode.insertBefore(d.firstChild, d);
+    d.parentNode.removeChild(d);
+  };
+  for (var round = 0; round < 50; round++) {
+    var wraps = [].slice.call(box.querySelectorAll('div[style], div.rc-text')).filter(disp);
+    if (!wraps.length) break;
+    wraps.forEach(function (d) {
+      if (!d.parentNode) return;
+
+      var layers = [d], inner = onlyChild(d);
+      while (bare(inner) || disp(inner)) { layers.push(inner); inner = onlyChild(inner); }
+      layers.forEach(function (x) { if (x.parentNode) unwrap(x); });
+    });
+    changed = true;
+  }
+  return changed ? box.innerHTML : html;
+}
 function _qaObj(v) {
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } }
   return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
@@ -36563,6 +36796,7 @@ function renderAssessmentDetail() {
     }
   }
 
+  _btns += _egaWholeButton(a);
   _btns += _shrBtnHtml('engagement', a.id);
   if (canEdit()) {
     _btns += '<button class="btn btn-ghost btn-sm" onclick="openM(\'assessment\',\'' + a.id + '\')" title="Edit engagement">'
@@ -37713,7 +37947,7 @@ function renderAssessmentDetail() {
       h += _apxSecNoteFor(a, 'caveats');
       h += '<div class="rich-content" style="font-size:0.9rem;line-height:1.7;margin-bottom:0.75rem">' + _figNumber(renderHtmlContent(_rewriteStorageSrc(a.caveats)), _figP.area.caveats) + '</div>';
     } else {
-      h += '<p class="text-muted">' + esc(_rptTpl.text_no_caveats || 'No caveats to report.') + '</p>';
+      h += _egaEmpty(a.id, 'caveats', '<p class="text-muted">' + esc(_rptTpl.text_no_caveats || 'No caveats to report.') + '</p>');
     }
     h += '</div></div>';
   }
@@ -37759,7 +37993,7 @@ function renderAssessmentDetail() {
     var _rsHead = _partOwnHead(a, 'rs', _rsMode);
     var _rsAny = _rsMode === 'inside' && _phSumAny(a, 'rs');
     if (_rsAny) {
-      if (!_rsOwn && canEdit() && !isClient) _rsOwn = '<p class="text-muted phs-empty">Nothing written for the engagement as a whole yet.</p>';
+      if (!_rsOwn && canEdit() && !isClient) _rsOwn = _egaEmpty(a.id, 'rs', '<p class="text-muted phs-empty">Nothing written for the engagement as a whole yet.</p>');
       if (_rsHead) _rsOwn = _partOwnWrap(a, 'rs', _rsOwn);
       var _rsParts = _phSumPartsHtml(a, 'rs', isClient);
 
@@ -37768,7 +38002,7 @@ function renderAssessmentDetail() {
     } else if (_rsOwn) {
       h += _rsHead ? _partOwnWrap(a, 'rs', _rsOwn) : _rsOwn;
     } else {
-      var _rsNone = '<p class="text-muted' + (_rsHead ? ' phs-empty' : '') + '">No retest summary yet.' + (canEdit() ? ' Click "Generate / Edit" to create one.' : '') + '</p>';
+      var _rsNone = _egaEmpty(a.id, 'rs', '<p class="text-muted' + (_rsHead ? ' phs-empty' : '') + '">No retest summary yet.' + (canEdit() ? ' Click "Generate / Edit" to create one.' : '') + '</p>');
       h += _rsHead ? _partOwnWrap(a, 'rs', _rsNone) : _rsNone;
     }
     if (_rsMode === 'above' && canEdit() && !isClient) h += '<p class="hint phs-where">Each phase\u2019s own ' + esc(_phSumLabel('rs').toLowerCase()) + ' is with its findings.</p>';
@@ -37800,7 +38034,7 @@ function renderAssessmentDetail() {
     var _esHead = _partOwnHead(a, 'es', _esMode);
     var _esAny = _esMode === 'inside' && _phSumAny(a, 'es');
     if (_esAny) {
-      if (!_esOwn && canEdit() && !isClient) _esOwn = '<p class="text-muted phs-empty">Nothing written for the engagement as a whole yet.</p>';
+      if (!_esOwn && canEdit() && !isClient) _esOwn = _egaEmpty(a.id, 'es', '<p class="text-muted phs-empty">Nothing written for the engagement as a whole yet.</p>');
       if (_esHead) _esOwn = _partOwnWrap(a, 'es', _esOwn);
       var _esParts = _phSumPartsHtml(a, 'es', isClient);
 
@@ -37809,7 +38043,7 @@ function renderAssessmentDetail() {
     } else if (_esOwn) {
       h += _esHead ? _partOwnWrap(a, 'es', _esOwn) : _esOwn;
     } else {
-      var _esNone = '<p class="text-muted' + (_esHead ? ' phs-empty' : '') + '">No executive summary yet.' + (canEdit() ? ' Click "Generate / Edit" to create one.' : '') + '</p>';
+      var _esNone = _egaEmpty(a.id, 'es', '<p class="text-muted' + (_esHead ? ' phs-empty' : '') + '">No executive summary yet.' + (canEdit() ? ' Click "Generate / Edit" to create one.' : '') + '</p>');
       h += _esHead ? _partOwnWrap(a, 'es', _esNone) : _esNone;
     }
     if (_esMode === 'above' && canEdit() && !isClient) h += '<p class="hint phs-where">Each phase\u2019s own ' + esc(_phSumLabel('es').toLowerCase()) + ' is with its findings.</p>';
@@ -37852,12 +38086,12 @@ function renderAssessmentDetail() {
         h += '<div class="cs-val">' + (_fsShowHtml(cs, _smPlain(_csContent)) || '<span class="text-muted">Not set</span>') + '</div>';
       } else if (_csContent) {
         h += '<div class="exec-summary rich-content">' + _figNumber(_csContent.indexOf('<') >= 0 ? renderHtmlContent(_csContent) : formatExecSummary(_csContent), _figP.area['custom_summary_' + cs.id]) + '</div>';
-      } else if (_csPs) {
+      } else if (_csPs && !_egaEmpty(a.id, cs.id, '')) {
         h += (_cffType(cs) !== 'html' ? '<div class="cs-val ps-report-own">' + _fsShowHtml(cs, _csPs) + '</div>'
           : '<div class="exec-summary rich-content ps-report-own">' + (_csPs.indexOf('<') >= 0 ? renderHtmlContent(_csPs) : formatExecSummary(_csPs)) + '</div>')
           + '<p class="hint ps-says">' + esc(_smPresetSays(_smPresetOf(cs.id), 'card')) + (canEdit() ? ' Edit to give it its own.' : '') + '</p>';
       } else {
-        h += '<p class="text-muted">No content yet.' + (canEdit() ? ' Click "Edit" to add it.' : '') + '</p>';
+        h += _egaEmpty(a.id, cs.id, '<p class="text-muted">No content yet.' + (canEdit() ? ' Click "Edit" to add it.' : '') + '</p>');
       }
       h += '</div></div>';
     });
@@ -37865,9 +38099,9 @@ function renderAssessmentDetail() {
 
   var _clientFindings = isClient ? (isDeliveredApproved(a) ? af : af.filter(function(f) { return f.client_visible; })) : af;
   var _cfCount = isClient ? _clientFindings.length : af.length;
-  var _findingsToShow = (isClient ? _clientFindings : af).slice().sort(_findingCmp);
+  var _findingsToShow = (isClient ? _clientFindings : af).slice().sort(_egaCmp(a.id));
 
-  var _fCols = _fVisibleCols(_findingsToShow);
+  var _fCols = _egaCols(a.id, _fVisibleCols(_findingsToShow));
 
   var _detPhases = _getPhases(a);
   var _detMultiPhase = _detPhases && _detPhases.length > 1;
@@ -37878,7 +38112,7 @@ function renderAssessmentDetail() {
 
     if (_detMultiPhase) {
 
-    var _egaTop = _findingsToShow.length ? _egaButton(a.id, '', _findingsToShow) : '';
+    var _egaTop = _findingsToShow.length ? _egaButton(a.id, '', _findingsToShow, 'Generate All Findings') : '';
     if (_findingsToShow.length && (_canExportFindings() || _canExportFindingsDoc() || _egaTop)) {
       h += '<div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.5rem">';
       h += _egaTop;
@@ -39746,18 +39980,20 @@ function _fdGenDraw(run) {
   if (S.page === 'finding-detail' && S.currentFinding && S.currentFinding.id === run.cfg.fid) render();
 }
 function _fdGenAfterDraw() {
-  var run = _genRuns.fdpage;
-  if (!run || run.gone) return;
+  var run = _genRuns.fdpage, fid = S.page === 'finding-detail' && S.currentFinding ? S.currentFinding.id : '';
 
-  if (!S.currentFinding || S.page !== 'finding-detail' || S.currentFinding.id !== run.cfg.fid) { if (run.finished && run.panel) _genDismiss(run); return; }
-  _fdGenAttach(run);
-  setTimeout(function () {
-    if (!run.finished) run.steps.forEach(function (s) { if (s.state === 'run') _fdGenHold(run, s, true); });
-    var fl = run.flash || [];
-    run.flash = [];
-    fl.forEach(function (k) { var c = _fdGenCardOf(k); if (c) _genFlash(c, 'gen-new'); });
-  }, 0);
+  if (run && !run.gone) { if (fid === run.cfg.fid) _fdGenAttach(run); else if (run.finished && run.panel) _genDismiss(run); }
+  ['fdpage', 'ega', 'helper'].forEach(function (k) {
+    var r = _genRuns[k];
+    if (!r || r.gone) return;
+    var fl = r.flash || [];
+    r.flash = [];
+    if (r.cfg.fid !== fid) return;
+    if (!r.finished) r.steps.forEach(function (s) { if (s.state === 'run') _fdGenHold(r, s, true); });
+    fl.forEach(function (x) { var c = _fdGenCardOf(x); if (c) _genFlash(c, 'gen-new'); });
+  });
 }
+function _fdGenRunOn(fid) { return ['fdpage', 'ega', 'helper'].map(function (k) { return _genRuns[k]; }).filter(function (r) { return r && !r.finished && !r.gone && r.cfg.fid === fid; })[0] || null; }
 function _fdGenFree() {
   var e = S._fdEdit;
   if (!e) return true;
@@ -39781,6 +40017,7 @@ function _fdGenBegin(run, imgs) {
     if (f) { run.cfg.form = _fdGenFormMake(f); try { resolveStorageImages(run.cfg.form); } catch (e) {} }
   }
   run._began = true;
+  _ajPut('f:' + run.cfg.fid, { aid: run.cfg.aid, w: { one: run.cfg.fid }, picks: null, extra: run.extra || '', done: [], ms: 0 });
   run.cur = _fdGenCurOf(_fdGenRec(run) || {});
   run.flash = run.flash || [];
   S._aiImages = (imgs && imgs.length) ? imgs : null;
@@ -39794,14 +40031,23 @@ function _fdGenEnd(run) {
   S._aiImages = null;
   if (run._scopeKeep) { window._scopeByPhase = run._scopeKeep[0]; window._scopeFlat = run._scopeKeep[1]; run._scopeKeep = null; }
   _fdGenFormDrop();
+  var name = 'f:' + run.cfg.fid;
   if (run.gone) {
-    if (run.wrote.length) toast('Generate All stopped when you left the finding. The parts it had written are saved.', 'info', 8000);
+
+    var d = { aid: run.cfg.aid, w: { one: run.cfg.fid }, picks: null, extra: run.extra || '', ms: Date.now() - run.t0 };
+    setTimeout(function () { if (_egaMay() && _egaNext(d) !== false) return; _ajPut(name, null); }, 60);
     return;
   }
+  _ajPut(name, null);
   var said = run.steps.filter(function (s) { return !s.hidden && !s._said && (s.state === 'done' || s.state === 'lib') && (s.state === 'lib' || (s.cols && Object.keys(s.cols).length)); });
   said.forEach(function (s) { s._said = true; });
   if (said.length) _fdGenSaidOn(run, _genList(said.map(function (s) { return s.label; })) + ' generated from evidence');
   _fdGenDraw(run);
+}
+function _egaTakeBack(fid) {
+  if (!_EGA || _EGA.fid !== fid || _EGA.hold) return false;
+  toast('Generate All is writing it already', 'info');
+  return true;
 }
 async function _fdGenAll() {
   var fid = S.currentFinding && S.currentFinding.id;
@@ -39813,6 +40059,7 @@ async function _fdGenAll() {
   _hpgYield(4000);
   if (typeof _workFirst === 'function' && _workFirst(_workAidsOf([f.id]), function () { _fdGenAll(); })) return;
   if (!_fdGenFree()) return;
+  if (_egaTakeBack(f.id)) return;
 
   if (live && live.panel && live.panel.parentNode) live.panel.parentNode.removeChild(live.panel);
   _fdGenFormDrop();
@@ -39828,7 +40075,7 @@ async function _fdGenAll() {
   try { n = ed ? ed.querySelectorAll('img').length : 0; if (n && _aiCanSeeImages()) imgs = _evidenceImagesForAI(); } catch (e) {}
   if (n && !imgs.length) notes.push('did not read the ' + n + ' screenshot' + (n === 1 ? '' : 's') + ', because the model you have configured does not read images');
   else if (imgs.length) notes.push('read ' + imgs.length + ' screenshot' + (imgs.length === 1 ? '' : 's') + (n > imgs.length ? ' of ' + n : ''));
-  var run;
+  var run, root0 = _gldStill() ? null : document.querySelector('main.main > .content'), was0 = root0 ? _gldTake(root0) : null;
   try {
     run = _genRun({
       kind: 'fdpage', page: true, fid: f.id, aid: f.assessment_id, title: 'Generating from the evidence', form: form, formId: 'fdGenForm', aix: 'all',
@@ -39840,6 +40087,7 @@ async function _fdGenAll() {
       goTo: _fdGenGoTo, alive: _fdGenAlive, hold: _fdGenHold, canAgain: _fdGenCanAgain
     });
     _fdGenTop(run.panel);
+    if (was0) { try { _gldGo(was0); } catch (e) {} }
     await run.promise;
   } finally {
     S._aiImages = null;
@@ -49381,7 +49629,7 @@ function _aiImgOpts() {
   try {
     if (S._aiImages && S._aiImages.length) return null;
 
-    if (S._aiImagesRefused && ((_genRuns.finding && !_genRuns.finding.finished) || (_genRuns.fdpage && !_genRuns.fdpage.finished) || (_genRuns.helper && !_genRuns.helper.finished))) return null;
+    if (S._aiImagesRefused && ((_genRuns.finding && !_genRuns.finding.finished) || (_genRuns.fdpage && !_genRuns.fdpage.finished) || (_genRuns.helper && !_genRuns.helper.finished) || (_genRuns.ega && !_genRuns.ega.finished))) return null;
     if (!_aiCanSeeImages()) return null;
     var imgs = _evidenceImagesForAI();
     return imgs.length ? { images: imgs } : null;
@@ -51673,18 +51921,21 @@ function _genStart(run, s) {
         if (run.gone) return;
         if (r && r.kept) { s.state = 'kept'; s.note = String(r.kept); return; }
         s.state = 'done'; s.note = String(note) || 'written';
-      }, function (e) {
+      }, async function (e) {
+        await _ajStaying();
         if (run.gone) return;
         s.state = 'fail'; s.note = 'written, but not saved: ' + _genWhy(e);
       });
     }
     s.state = 'done';
     s.note = String(note) || 'written';
-  }, function (e) {
+  }, async function (e) {
+    await _ajStaying();
     if (run.gone) return;
     var stopped = !!(run.ctl.signal && run.ctl.signal.aborted);
     s.state = stopped ? 'stop' : 'fail';
     s.note = stopped ? 'stopped' : _genWhy(e);
+    s.limit = !stopped && !!(e && e.rateLimited);
   }).then(function () {
     run.active--;
     s.t1 = Date.now(); s.waitUntil = 0;
@@ -51702,6 +51953,7 @@ function _genWhy(e) {
 function _genFinish(run) {
   if (run.finished) return;
   run.finished = true; run.t1 = Date.now();
+  if (run.cfg.fid) { _GLD.fid = run.cfg.fid; _GLD.until = Math.max(_GLD.until, run.t1 + 2500); }
   clearInterval(run.tick); clearInterval(run.watch);
   _genButtons(run, false);
   try { if (run.cfg.end) run.cfg.end(run); } catch (e) {}
@@ -51857,6 +52109,16 @@ function _genPaintSoon(run) {
   run._soon = true;
   setTimeout(function () { run._soon = false; _genPaint(run); }, 30);
 }
+function _genHad(s) { return !!s.was && (s.state === 'wait' || s.state === 'kept'); }
+function _genPartOf(s) { return s.part || s.label; }
+function _genEvPart(ed) { return _evNeedsLayout(ed) ? 'Evidence Captions' : 'Evidence Notes'; }
+var _GEN_NOW = { assets: 'Listing the', cvss: 'Working out the', severity: 'Choosing the', cwe: 'Choosing the', category: 'Choosing the', references: 'Finding the' };
+function _genNow(run) {
+  var on = (run && !run.finished ? run.steps : []).filter(function (s) { return s.state === 'run' && !s.hidden; });
+  if (!on.length) return '';
+  if (on.length === 1) return on[0].now || (_GEN_NOW[on[0].key] || 'Writing the') + ' ' + on[0].label;
+  return 'Writing the ' + _genList(on.map(_genPartOf));
+}
 function _genNoteOf(run, s) {
   if (s.state === 'wait') {
     var on = s.after.filter(function (k) { return !_GEN_SETTLED[run.by[k].state]; }).map(function (k) { return run.by[k].label; });
@@ -51866,19 +52128,29 @@ function _genNoteOf(run, s) {
   if (s.state === 'run' && s.waitUntil > Date.now()) { var _wl = Math.ceil((s.waitUntil - Date.now()) / 1000); return 'waiting out a rate limit: again in ' + (_wl < 90 ? _wl + 's' : _genSecs(_wl * 1000)); }
   return s.note || '';
 }
+function _genBrief(s, note) {
+  note = String(note || '');
+  if (s.key === 'title') return '';
+  var cwe = s.key === 'cwe' && /^CWE-(\d+)/.exec(note);
+  return cwe ? cwe[1] : note.length <= 34 ? note : '';
+}
+function _genTells(run) {
+  return run.finished && !run.undone ? run.steps.filter(function (s) { return !s.back && s.state === 'done' && s.note && s.key !== 'title' && !_genBrief(s, s.note); }) : [];
+}
 function _genPill(run, s) {
   var st = s.back ? 'back' : s.state;
   var note = s.back ? 'put back as it was before the run' : _genNoteOf(run, s);
-  var inline = { run: note, done: note, kept: 'kept', lib: 'Library', fail: 'failed', skip: 'skipped', stop: 'stopped', back: 'put back' }[st] || '';
+
+  var inline = run.finished ? { done: _genBrief(s, note), kept: 'kept', lib: 'Library', fail: 'failed', skip: 'skipped', stop: 'stopped', back: 'put back' }[st] || '' : '';
   var u = (run.finished && !run.undone && !run.gone && !s.back && (s.state === 'done' || s.state === 'lib') && _genStepLeft(run, s) > 0)
     ? '<button type="button" class="gen-pu" data-gen="undo1" data-k="' + esc(s.key) + '"' + (run.undoing ? ' disabled' : '')
       + ' title="' + esc('Undo ' + s.label + (s.key === 'library' ? ': put back every field the Library filled' : ': put it back as it was before the run')) + '"'
       + ' aria-label="' + esc('Undo ' + s.label) + '">' + _GEN_IC.rewind + '</button>'
     : '';
   return '<span class="gen-pw' + (u ? ' has-u' : '') + '" data-gk="' + esc(s.key) + '">'
-    + '<button type="button" class="gen-pill is-' + st + '" data-gen="go" data-k="' + esc(s.key) + '" title="' + esc(s.label + ': ' + note) + '">'
+    + '<button type="button" class="gen-pill is-' + st + '" data-gen="go" data-k="' + esc(s.key) + '" title="' + esc((run.finished ? s.label : _genPartOf(s)) + ': ' + note) + '">'
     + '<span class="gen-ic" aria-hidden="true">' + (_GEN_IC[st === 'back' ? 'rewind' : st] || '') + '</span>'
-    + '<span class="gen-lb">' + esc(s.label) + '</span>'
+    + '<span class="gen-lb">' + esc(run.finished ? s.label : _genPartOf(s)) + '</span>'
     + (inline ? '<span class="gen-nt">' + esc(inline) + '</span>' : '')
     + '</button>' + u + '</span>';
 }
@@ -51886,6 +52158,7 @@ function _genCounts(run) {
   var c = { n: 0, settled: 0, wrote: 0, lib: 0, kept: 0, fails: [], stopped: 0, back: 0 };
   run.steps.forEach(function (s) {
     if (s.hidden && s.state !== 'done') return;
+    if (!run.finished && _genHad(s)) return;
     c.n++;
     if (_GEN_SETTLED[s.state]) c.settled++;
 
@@ -51927,6 +52200,7 @@ function _genPaint(run) {
   if (p.className !== cls) p.className = cls;
   var mode = !run.finished ? (run.stopping ? 'stopping' : 'running')
     : run.undone ? 'undone' : ('done' + (c.fails.length ? '-fail' : '') + (any ? '-wrote' : '') + (any && !left ? '-back' : '') + (run.undoing ? '-undoing' : ''));
+  var _h0 = body.getAttribute('data-mode') && body.getAttribute('data-mode') !== mode ? p.offsetHeight : 0;
   if (body.getAttribute('data-mode') !== mode) {
     var x = '<button type="button" class="btn btn-ghost btn-sm gen-x" data-gen="close" aria-label="Close" title="Close">&times;</button>';
     var h = '<div class="gen-hd">';
@@ -51948,11 +52222,11 @@ function _genPaint(run) {
         + (left ? '<button type="button" class="btn btn-ghost btn-sm" data-gen="undo"' + (run.undoing ? ' disabled' : '') + ' title="Put back every field it wrote that nobody has changed since">' + _GEN_IC.rewind + ' Undo</button>' : '')
         + x + '</span>';
     }
-    h += '</div><div class="gen-bar" aria-hidden="true"><i></i></div><div class="gen-pills"></div><div class="gen-errs"></div>';
+    h += '</div><div class="gen-bar" aria-hidden="true"><i></i></div><div class="gen-pills"></div><div class="gen-tells"></div><div class="gen-errs"></div>';
     var f = document.activeElement, had = !!(f && p.contains(f));
     body.innerHTML = h;
     body.setAttribute('data-mode', mode);
-    run._pills = {}; run._errs = null;
+    run._pills = {}; run._errs = null; run._tells = null;
     if (had) {
       var back = body.querySelector('[data-gen="stop"], [data-gen="again"], [data-gen="undo"], [data-gen="close"]');
       try { (back || p).focus({ preventScroll: true }); } catch (e) {}
@@ -51960,7 +52234,9 @@ function _genPaint(run) {
   }
   var put = function (sel, text) { var e = body.querySelector(sel); if (e && e.textContent !== text) e.textContent = text; };
   if (!run.finished) {
-    put('.gen-ttl', run.cfg.title + (run.asked ? ', with your instructions' : ''));
+
+    var _wt = run.steps.filter(function (s) { return s.state === 'run'; }).map(function (s) { return s.waitUntil || 0; }), _wl = _wt.length ? Math.min.apply(null, _wt) - Date.now() : 0;
+    put('.gen-ttl', _wl > 0 ? 'Waiting ' + (_wl < 90000 ? Math.ceil(_wl / 1000) + 's' : _genSecs(_wl)) + ' for the AI provider\u2019s limit' : (_genNow(run) || run.cfg.title) + (run.asked ? ', with your instructions' : ''));
     put('.gen-count', c.settled + ' of ' + c.n);
     put('.gen-time', _genSecs(Date.now() - run.t0));
   } else if (run.undone) {
@@ -51975,7 +52251,7 @@ function _genPaint(run) {
 
   var box = body.querySelector('.gen-pills');
   if (box) {
-    var want = run.steps.filter(function (s) { return !s.hidden || s.state === 'done'; });
+    var want = run.steps.filter(function (s) { return (!s.hidden || s.state === 'done') && (run.finished || !_genHad(s)); });
     want.forEach(function (s, i) {
       var html = _genPill(run, s);
       var cur = box.children[i];
@@ -51988,6 +52264,8 @@ function _genPaint(run) {
     });
     while (box.children.length > want.length) box.removeChild(box.lastChild);
   }
+  var tells = body.querySelector('.gen-tells'), th = _genTells(run).map(function (s) { return '<p class="gen-tell"><b>' + esc(s.label) + '</b> ' + esc(s.note) + '</p>'; }).join('');
+  if (tells && run._tells !== th) { tells.innerHTML = th; tells.hidden = !th; run._tells = th; }
   var errs = body.querySelector('.gen-errs');
   if (errs) {
     var eh = (c.fails.length && !run.undone) ? c.fails.map(function (s) {
@@ -51995,6 +52273,13 @@ function _genPaint(run) {
         + (run.finished ? '<button type="button" class="btn btn-ghost btn-sm" data-gen="again" data-k="' + esc(s.key) + '">Ask Again</button>' : '') + '</div>';
     }).join('') : '';
     if (run._errs !== eh) { errs.innerHTML = eh; errs.hidden = !eh; run._errs = eh; }
+  }
+
+  var _h1 = _h0 ? p.offsetHeight : 0;
+  if (_h1 && Math.abs(_h1 - _h0) > 2 && p.animate && !_gldStill()) {
+    p.style.overflow = 'hidden';
+    var _ha = p.animate([{ height: _h0 + 'px' }, { height: _h1 + 'px' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    _ha.onfinish = _ha.oncancel = function () { p.style.overflow = ''; };
   }
 }
 function _genLibMatch() {
@@ -52021,7 +52306,9 @@ function _genFindingSteps(ed, imgs) {
 
   var _notes0 = ed ? _evNotes(ed).length : 0;
   var evStep = null;
+  var _capt0 = !!ed && _evNeedsLayout(ed);
   if (ed && ((imgs && imgs.length) || _blocks0 || _notes0 || _evBoxLoose(ed, true).lines)) L.push(evStep = { key: 'evidence', label: 'Evidence', el: 'evidenceEditor', lock: false,
+    part: _genEvPart(ed), now: _capt0 ? 'Captioning the evidence' : 'Tidying the notes in the evidence',
     doing: 'explaining the evidence',
 
     nothing: function () { return S._aiImagesRefused ? 'the provider would not take the pictures' : (evStep && evStep.notesSaid ? evStep.notesSaid : 'nothing new to explain'); },
@@ -52081,7 +52368,8 @@ function _genFindingSteps(ed, imgs) {
   var cv0 = v('mCv');
   if (on('mCv')) L.push({ key: 'cvss', label: _ffLabel('cvss'), el: 'mCv', locks: ['mCv', 'cvssPickBtn'], writes: ['mCv', 'mCvVec', 'cvssPickBtn', 'mSv'],
     after: ['description'], needs: ['title'], doing: 'scoring',
-    filled: function () { var cv = v('mCv'); return parseFloat(cv) > 0 && (!on('mCvVec') || !!v('mCvVec') || cv !== cv0); },
+
+    filled: function () { var cv = v('mCv'); return (parseFloat(cv) > 0 && (!on('mCvVec') || !!v('mCvVec') || cv !== cv0)) || (on('mCvVec') && _cvssNought(v('mCvVec'))); },
     run: function (o) { return calculateCVSS(o); } });
 
   if (!on('mCv') && on('mSv')) L.push({ key: 'severity', label: _ffLabel('severity'), el: 'mSv', locks: ['mSv'], writes: ['mSv'],
@@ -52145,8 +52433,6 @@ function _genFindingSaid(run) {
   var c = _genCounts(run), secs = _genSecs(run.t1 - run.t0);
   var undo = run.wrote.length ? function () { _genUndoSaid(run); } : undefined;
   var n = c.wrote + c.lib;
-
-  if (_egaQuiet() && !run.cfg.page) { _egaNote('finding', { n: n, fails: c.fails.map(function (s) { return s.label; }), details: _genDetails(notes, c.fails), stopped: !!run.stopping }); return; }
 
   var saved = run.cfg.page ? ' and saved' : '';
 
@@ -52394,6 +52680,7 @@ function _cvssScoreOf(vec) {
 }
 window._cvss4Score = _cvss4Score;
 window._cvssScoreOf = _cvssScoreOf;
+function _cvssNought(vec) { try { return !!String(vec == null ? '' : vec).trim() && _cvssScoreOf(vec) === 0; } catch (e) { return false; } }
 var _CVSS_METRICS = [
   ['AV', 'Attack Vector', [['N', 'Network', 0.85], ['A', 'Adjacent', 0.62], ['L', 'Local', 0.55], ['P', 'Physical', 0.2]]],
   ['AC', 'Attack Complexity', [['L', 'Low', 0.77], ['H', 'High', 0.44]]],
@@ -54682,7 +54969,6 @@ function renderSettings__portal() {
   var _hasReviewLink = !!(s.google_review_url && String(s.google_review_url).trim());
 
   var _fbModeNow = s.feedback_mode || 'internal';
-  var _linkUnused = _hasReviewLink && _fbModeNow === 'internal';
   var _hasGoogleApi = !!S._hasGoogleApiKey;
 
   h += '<div style="padding:0.75rem;background:var(--bg);border-radius:8px;border:1px solid var(--border);margin-bottom:1rem">';
@@ -54693,15 +54979,8 @@ function renderSettings__portal() {
   else h += '<span class="badge badge-info" style="font-size:0.6rem;padding:0.1rem 0.35rem">Not Configured</span>';
   h += '</div>';
   h += '<p class="sub-text" style="margin-bottom:0.75rem">The review link is all you need to send customers to Google. The API key is optional and only pulls those reviews back into this portal.</p>';
-  if (_linkUnused) {
-    h += '<div class="alert alert-warn" style="margin-bottom:0.75rem"><div class="alert-body">';
-    h += '<strong>This link is saved but never shown</strong><br>';
-    h += 'Feedback mode is set to <b>Internal feedback</b> below, so clients see your own form rather than Google. '
-      + 'Choose <b>Google review</b> or <b>Google first</b> to use the link.';
-    h += '</div></div>';
-  }
-  h += '<div class="form-group" style="margin-bottom:0.75rem"><label style="font-size:0.8rem;font-weight:600">Google Review Link' + (_hasReviewLink ? ' <span style="color:#22c55e;font-weight:400;font-size:0.7rem">✓ Set</span>' : ' <span style="color:var(--gray);font-weight:400;font-size:0.7rem">required for Google modes</span>') + '</label>';
-  h += '<input type="url" class="form-input" id="set_google_review_url" value="' + esc(s.google_review_url || '') + '" placeholder="https://g.page/r/YOUR-ID/review" style="font-size:0.85rem">';
+  h += '<div class="form-group" style="margin-bottom:0.75rem"><label style="font-size:0.8rem;font-weight:600">Google Review Link' + (_hasReviewLink ? ' <span style="color:#22c55e;font-weight:400;font-size:0.7rem">✓ Set</span>' : ' <span style="color:var(--gray);font-weight:400;font-size:0.7rem">needed to ask for Google reviews</span>') + '</label>';
+  h += '<input type="url" class="form-input" id="set_google_review_url" value="' + esc(s.google_review_url || '') + '" placeholder="https://g.page/r/YOUR-ID/review" oninput="_rvSync()" style="font-size:0.85rem">';
 
   h += '<div style="margin-top:0.4rem;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">';
   h += '<button type="button" class="btn btn-ghost btn-sm" style="font-size:0.72rem" onclick="_testReviewLink()">Test This Link</button>';
@@ -54728,27 +55007,22 @@ function renderSettings__portal() {
     h += '<p class="sub-text" style="margin:0">Link only. Customers can leave Google reviews and those reviews stay on Google. Add a key above if you want them listed here too.</p>';
   }
   h += '</div>';
+  h += _rvSettingsHtml();
 
   h += '<p style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem">Feedback Collection Mode</p>';
   h += '<div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1rem">';
 
-  h += '<label style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.75rem;background:var(--bg);border:1px solid ' + (_fbMode === 'internal' ? 'var(--accent)' : 'var(--border)') + ';border-radius:8px;cursor:pointer">';
-  h += '<input type="radio" name="feedback_mode" id="set_feedback_mode_internal" value="internal"' + (_fbMode === 'internal' ? ' checked' : '') + ' style="margin-top:2px;accent-color:var(--accent)">';
-  h += '<div><div style="font-size:0.85rem;font-weight:600;color:var(--text)">Built-in Feedback Only</div><div style="font-size:0.78rem;color:var(--gray)">All assessments use the portal star rating, communication, and testimonial form.</div></div></label>';
-
-  if (_hasReviewLink) {
-    h += '<label style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.75rem;background:var(--bg);border:1px solid ' + (_fbMode === 'google_first' ? 'var(--accent)' : 'var(--border)') + ';border-radius:8px;cursor:pointer">';
-    h += '<input type="radio" name="feedback_mode" id="set_feedback_mode_google_first" value="google_first"' + (_fbMode === 'google_first' ? ' checked' : '') + ' style="margin-top:2px;accent-color:var(--accent)">';
-    h += '<div><div style="font-size:0.85rem;font-weight:600;color:var(--text)">Google Review First, Then Built-in</div><div style="font-size:0.78rem;color:var(--gray)">Each client\'s first delivered assessment prompts a Google review. All subsequent assessments use built-in feedback.</div></div></label>';
-  }
-
-  if (_hasReviewLink) {
-    h += '<label style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.75rem;background:var(--bg);border:1px solid ' + (_fbMode === 'google_review' ? 'var(--accent)' : 'var(--border)') + ';border-radius:8px;cursor:pointer">';
-    h += '<input type="radio" name="feedback_mode" id="set_feedback_mode_google" value="google_review"' + (_fbMode === 'google_review' ? ' checked' : '') + ' style="margin-top:2px;accent-color:var(--accent)">';
-    h += '<div><div style="font-size:0.85rem;font-weight:600;color:var(--text)">Google Review Always</div><div style="font-size:0.78rem;color:var(--gray)">Every delivered assessment redirects the client to your Google review page.</div></div></label>';
-  }
-
-  if (!_hasReviewLink) h += '<p class="sub-text" style="margin-top:0.25rem;color:var(--notif-ink)">Add your Google review link above to unlock the Google review modes. No API key needed.</p>';
+  var _rvAny = _rvOn().length > 0;
+  [['internal', '', 'Built-in Feedback Only', 'All assessments use the portal star rating, communication, and testimonial form.'],
+    ['google_first', '_google_first', 'Public Review First, Then Built-in', 'Each client\'s first delivered assessment asks for a review on the sites above. All subsequent assessments use built-in feedback.'],
+    ['google_review', '_google', 'Public Review Always', 'Every delivered assessment asks the client for a review on the sites above.']].forEach(function (m, n) {
+    var on = _fbMode === m[0] || (n === 0 && _fbMode !== 'google_first' && _fbMode !== 'google_review'), off = n > 0 && !_rvAny;
+    h += '<label class="fb-mode' + (on ? ' is-on' : '') + (off ? ' is-off' : '') + '"><input type="radio" name="feedback_mode" id="set_feedback_mode' + (m[1] || '_internal') + '" value="' + m[0] + '"' + (on ? ' checked' : '') + (off && !on ? ' disabled' : '') + ' onchange="_rvSync()">'
+      + '<span><span class="fb-mode-t">' + m[2] + '</span><span class="fb-mode-s">' + m[3] + '</span></span></label>';
+  });
+  h += '<p class="sub-text" id="rvNeed" style="margin-top:0.25rem;color:var(--notif-ink)"' + (_rvAny ? ' hidden' : '') + '>Add your Google review link or switch on another site above to ask for public reviews. No API key needed.</p>';
+  h += '<div class="alert alert-warn" id="rvUnused"' + (_rvAny && _fbModeNow !== 'google_first' && _fbModeNow !== 'google_review' ? '' : ' hidden') + '><div class="alert-body"><strong>Your Review Links Are Never Shown</strong><br>'
+    + 'With <b>Built-in Feedback Only</b>, clients see your own form. Choose one of the other two to use the links.</div></div>';
   h += '</div>';
 
   h += '<div style="font-size:0.68rem;color:var(--gray);margin-top:0.75rem;margin-bottom:0.35rem">Saves the feedback settings above.</div>';
@@ -57610,7 +57884,7 @@ async function saveAISettings() {
         if (_u.protocol === 'https:' || _u.protocol === 'http:') _ollamaOk = true;
       } catch (e) {}
       if (!_ollamaOk) {
-        toast('Ollama URL must be a valid http:// or https:// URL', 'error');
+        toast(_forPeople('Ollama URL must be a valid http:// or https:// URL'), 'error');
         return;
       }
       updateData.ai_custom_url = _ollamaUrl;
@@ -57787,7 +58061,7 @@ async function testAIConnection() {
         if (_u2.protocol === 'https:' || _u2.protocol === 'http:') _ollamaOk2 = true;
       } catch (e) {}
       if (!_ollamaOk2) {
-        toast('Ollama URL must be a valid http:// or https:// URL', 'error');
+        toast(_forPeople('Ollama URL must be a valid http:// or https:// URL'), 'error');
         return;
       }
       updateData.ai_custom_url = _ollamaUrl2;
@@ -58515,12 +58789,11 @@ function _aiResetNext(r, from) {
 }
 function _aiWhen(ms, dayOnly, bare) {
   var d = new Date(ms), now = new Date(), loc = _localePref(), same = function (a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); };
-  var date = { day: 'numeric', month: 'long' };
-  if (dayOnly) { date.timeZone = 'UTC'; return (bare ? '' : 'on ') + d.toLocaleDateString(loc, date); }
+  if (dayOnly) return (bare ? '' : 'on ') + fmtDate(_utcDay(d));
   var t = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
   if (same(d, now)) return (bare ? '' : 'at ') + t;
   if (same(d, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow at ' + t;
-  return (bare ? '' : 'on ') + d.toLocaleDateString(loc, date) + ' at ' + t;
+  return (bare ? '' : 'on ') + fmtDate(d) + ' at ' + t;
 }
 function _aiLimitAt(e) {
   if (e && e.resetAt) return { ms: e.resetAt, dayOnly: !!e.resetDay, hand: false };
@@ -58580,8 +58853,10 @@ function _aiOutCapFrom(err) {
   (m.match(/\d{3,6}/g) || []).forEach(function (x) { var n = +x; if (n >= 256 && (!best || n < best)) best = n; });
   return best;
 }
+function _callAIHere(um, sys, most, opts) { return _callAIOnce(um, sys, most, opts).catch(function (e) { return _ajStaying().then(function () { throw e; }); }); }
 async function callAI(userMessage, systemPrompt, maxTokens, opts) {
   opts = opts || {};
+  if (opts.log) return _ajfAsk(opts.log, userMessage, systemPrompt, maxTokens, opts);
 
   var _unq = !!(opts.extra && opts.current && opts.current.text);
   if (opts.extra || opts.current) {
@@ -58602,7 +58877,7 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
       if (_sig && _sig.aborted) throw new Error('Cancelled');
       opts = Object.assign({}, opts, { _sentImages: _aiCallImages(opts).length });
       try {
-        return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq));
+        return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIHere(userMessage, systemPrompt, maxTokens, opts), _unq));
       } catch (err) {
 
         if (err && err.truncated && err.byAsk && !opts._grown && !(_sig && _sig.aborted) && _aiAskedOut(_s, maxTokens) < _AI_MOST_OUT) {
@@ -58621,7 +58896,7 @@ async function callAI(userMessage, systemPrompt, maxTokens, opts) {
     if (_sig && _sig.aborted) throw new Error('Cancelled');
     opts = Object.assign({}, opts, { _sentImages: _aiCallImages(opts).length });
     try {
-      return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIOnce(userMessage, systemPrompt, maxTokens, opts), _unq));
+      return _aiCountHere(opts, userMessage, systemPrompt, _aixUnquote(await _callAIHere(userMessage, systemPrompt, maxTokens, opts), _unq));
     } catch (err) {
 
       var _ir2 = _aiImageRetry(err, opts);
@@ -63144,6 +63419,7 @@ function renderModal() {
     case 'conpay': content = renderConPayModal(); break;
     case 'assigntester': content = renderAssignTesterModal(); break;
     case 'assignteam': content = renderAssignTeamModal(); break;
+    case 'ega': content = renderEgaModal(); break;
     case 'docctl': content = renderDocCtlModal(); break;
     case 'myaccount': content = renderMyAccountModal(); break;
     case 'myquick': content = renderMyQuickModal(); break;
@@ -63164,6 +63440,7 @@ function renderModal() {
     case 'qa-suggest-edit': return '<div class="modal-overlay"><div class="modal-content modal-lg">' + renderQASuggestEditModal() + '</div></div>';
     case 'appendix': content = renderAppendixModal(); break;
     case 'feedback': content = renderFeedbackModal(); break;
+    case 'reviewsites': content = renderReviewSitesModal(); break;
     case 'credentials': content = renderCredentialsModal(); break;
     case 'addPhase': content = renderAddPhaseModal(); break;
     case 'meeting': return '<div class="modal-overlay"><div class="modal-content modal-lg">' + renderMeetingModal() + '</div></div>';
@@ -63178,7 +63455,7 @@ function renderModal() {
     assessment: ' modal-lg',
     editscope: ' modal-lg', editphasescope: ' modal-lg', loaeditor: ' modal-lg', proposal: ' modal-lg', proposalview: ' modal-lg', invoice: ' modal-lg',
 
-    renameassessment: ' modal-sm', useremail: ' modal-sm', userrole: ' modal-sm', assigntester: ' modal-sm', addartifact: ' modal-sm', qacomment: ' modal-sm', feedback: ' modal-sm' })[m.type] || '';
+    renameassessment: ' modal-sm', useremail: ' modal-sm', userrole: ' modal-sm', assigntester: ' modal-sm', addartifact: ' modal-sm', qacomment: ' modal-sm', feedback: ' modal-sm', reviewsites: ' modal-sm', ega: ' modal-sm' })[m.type] || '';
   return '<div class="modal-overlay"><div class="modal-content' + _mCls + '">' + content + '</div></div>';
 }
 function renderKBModal() {
@@ -64913,7 +65190,7 @@ function _pfPickFilter(inp) {
     if (el.classList.contains('pf-pick-group')) {
       if (head) head.hidden = !headAny;
       head = el; headAny = false;
-    } else if (el.classList.contains('pf-pick')) {
+    } else if (el.classList.contains('pf-pick') || el.classList.contains('pf-pick-with')) {
       var on = !q || String(el.getAttribute('data-q') || '').indexOf(q) >= 0;
       el.hidden = !on;
       if (on) { any = true; headAny = true; }
@@ -65944,7 +66221,7 @@ function _teamChipHtml(a) {
   }
   return h;
 }
-function _pfPickManyHtml(name, groups, chosen) {
+function _pfPickManyHtml(name, groups, chosen, beside) {
   var shown = groups.filter(function (g) { return g.people.length; });
   var all = 0;
   shown.forEach(function (g) { all += g.people.length; });
@@ -65954,10 +66231,11 @@ function _pfPickManyHtml(name, groups, chosen) {
   shown.forEach(function (g) {
     if (shown.length > 1) h += '<div class="pf-pick-group">' + esc(g.label) + '</div>';
     g.people.forEach(function (u) {
-      h += '<label class="pf-pick" data-q="' + esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase()) + '">'
+      var q = ' data-q="' + esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase()) + '"';
+      h += (beside ? '<div class="pf-pick-with"' + q + '><label class="pf-pick">' : '<label class="pf-pick"' + q + '>')
         + '<input type="checkbox" name="' + name + '" value="' + esc(u.id) + '"' + ((chosen || []).indexOf(u.id) >= 0 ? ' checked' : '') + '>'
         + '<span class="pf-pick-row">' + _plPersonHtml(u) + _roleBadge(u.role)
-        + '<span class="pf-pick-tick" aria-hidden="true">' + IC.check + '</span></span></label>';
+        + '<span class="pf-pick-tick" aria-hidden="true">' + IC.check + '</span></span></label>' + (beside ? beside(u) + '</div>' : '');
     });
   });
   return h + '<div class="pf-pick-none" hidden>Nobody matches that.</div></div>';
@@ -66979,20 +67257,12 @@ function _aiEngagementLines(a, client, o) {
   return out;
 }
 window._aiEngagementLines = _aiEngagementLines;
-async function generateRetestSummary(assessmentId) {
-  if (typeof _workReady === 'function' && _workAnyLight([assessmentId]) && !(await _workReady([assessmentId]))) return;
-
-  var _rsSolo = _genSolo(document.getElementById('genRetestBtn'), [document.getElementById('retestSummaryEditor')], 'Writing');
-  try {
-  var a = (S.data.assessments || []).find(function(x) { return x.id === assessmentId; });
-  if (!a) return;
-  var findings = _sumFindings(assessmentId);
+function _rsAsk(a) {
+  var findings = _sumFindings(a.id);
   var client = (S.data.clients || []).find(function(c) { return c.id === a.client_id; });
   var settings = S.data.settings || {};
   var companyName = settings.company_name || 'The consultancy';
   var clientName = client ? client.name : 'the organisation';
-
-  var genBtn = document.getElementById('genRetestBtn');
   var remediated = 0, partRemediated = 0, open = 0;
   findings.forEach(function(f) {
     if (f.status === 'remediated') remediated++;
@@ -67012,6 +67282,16 @@ async function generateRetestSummary(assessmentId) {
   if (_statParts.length) userMsg += ' (' + _statParts.join(', ') + ')';
   userMsg += '\n\nFindings:\n' + _aiFindingLines(findings, 40000, { status: true, fields: ['retest_results', 'description'], hosts: false });
   userMsg += _rsFrom;
+  return [userMsg, systemPrompt];
+}
+async function generateRetestSummary(assessmentId) {
+  if (typeof _workReady === 'function' && _workAnyLight([assessmentId]) && !(await _workReady([assessmentId]))) return;
+
+  var _rsSolo = _genSolo(document.getElementById('genRetestBtn'), [document.getElementById('retestSummaryEditor')], 'Writing');
+  try {
+  var a = (S.data.assessments || []).find(function(x) { return x.id === assessmentId; });
+  if (!a) return;
+  var _rsQ = _rsAsk(a), userMsg = _rsQ[0], systemPrompt = _rsQ[1];
 
   var ed0 = document.getElementById('retestSummaryEditor'), mref = S.modal;
   var cur = _aixEditOf(ed0);
@@ -67026,6 +67306,33 @@ async function generateRetestSummary(assessmentId) {
   _genSoloDone(_rsSolo);
 } finally { _genSoloDone(_rsSolo); }
 }
+function _secAsk(a, key, cs, plain, current) {
+  var label = cs ? cs.label : _smLabel(key);
+
+  var _csFrom = cs ? _sumAsContext(a) : '';
+  var sp = (cs ? _afResolveSectionPrompt(cs) : _smPromptFor(key)) + (_csFrom ? '\n\n' + _AREA_FROM_SUM : '') + '\n\n' + (plain ? _fsAiFormat(cs) : _AI_REPLY_CONTRACTS.html);
+  var client = (S.data.clients || []).find(function (c) { return c.id === a.client_id; });
+  var settings = S.data.settings || {};
+  var findings = _sumFindings(a.id);
+  var um = 'Section to write: ' + label + '\n';
+  um += 'Consultancy: ' + (settings.company_name || 'the consultancy') + '\nClient: ' + (client ? client.name : 'the client')
+    + '\nAssessment: ' + (a.name || 'Security assessment') + '\nType: ' + (_displayType(a) || 'Penetration test')
+    + '\nPeriod: ' + fmtDate(a.start_date) + ' to ' + fmtDate(a.end_date) + '\n';
+  var phases = (typeof _getPhases === 'function' ? _getPhases(a) : []) || [];
+  if (phases.length) um += 'Phases: ' + phases.map(function (ph) {
+    return (ph.type || 'Assessment') + (ph.test_days ? ' (' + ph.test_days + ' days)' : '') + (ph.scope ? ', scope: ' + String(ph.scope).slice(0, 400) : '');
+  }).join('; ') + '\n';
+
+  var _eng = _aiEngagementLines(a, client, { scopeMax: 1000 });
+  if (_eng) um += _eng.replace(/^\n+/, '') + '\n';
+  if (key !== 'notes' && a.notes) um += '\nBackground notes (internal, for context only):\n' + _aiEditorText(a.notes, '').slice(0, 1500) + '\n';
+  if (findings.length) um += '\nFindings, most severe first:\n' + _aiFindingLines(findings, key === 'notes' || key === 'caveats' ? 4000 : 12000,
+    { fields: (key === 'notes' || key === 'caveats') ? [] : ['description'], hosts: false, custom: key !== 'notes' && key !== 'caveats', cap: 1600 });
+  if (current) um += '\nWhat the section says now, to keep and build on:\n' + String(current).slice(0, 4000) + '\n';
+  um += plain ? '\nAnswer the ' + label + ' section.' : '\nWrite the ' + label + ' section.';
+  um += _csFrom;
+  return [um, sp, plain ? 600 : 3000];
+}
 async function generateSectionAI(assessmentId, key, editorId, btnId) {
   if (typeof _workReady === 'function' && _workAnyLight([assessmentId]) && !(await _workReady([assessmentId]))) return;
   var a = (S.data.assessments || []).find(function (x) { return x.id === assessmentId; }) || S.currentAssessment;
@@ -67037,30 +67344,10 @@ async function generateSectionAI(assessmentId, key, editorId, btnId) {
   var label = cs ? cs.label : _smLabel(key);
 
   var _csPlain = !!(cs && _cffType(cs) !== 'html' && ed.getAttribute('contenteditable') == null);
-
-  var _csFrom = cs ? _sumAsContext(a) : '';
-  var sp = (cs ? _afResolveSectionPrompt(cs) : _smPromptFor(key)) + (_csFrom ? '\n\n' + _AREA_FROM_SUM : '') + '\n\n' + (_csPlain ? _fsAiFormat(cs) : _AI_REPLY_CONTRACTS.html);
   var btn = btnId ? document.getElementById(btnId) : null;
 
   var solo = _genSolo(btn, [ed], 'Writing');
   try {
-    var client = (S.data.clients || []).find(function (c) { return c.id === a.client_id; });
-    var settings = S.data.settings || {};
-    var findings = _sumFindings(a.id);
-    var um = 'Section to write: ' + label + '\n';
-    um += 'Consultancy: ' + (settings.company_name || 'the consultancy') + '\nClient: ' + (client ? client.name : 'the client')
-      + '\nAssessment: ' + (a.name || 'Security assessment') + '\nType: ' + (_displayType(a) || 'Penetration test')
-      + '\nPeriod: ' + fmtDate(a.start_date) + ' to ' + fmtDate(a.end_date) + '\n';
-    var phases = (typeof _getPhases === 'function' ? _getPhases(a) : []) || [];
-    if (phases.length) um += 'Phases: ' + phases.map(function (ph) {
-      return (ph.type || 'Assessment') + (ph.test_days ? ' (' + ph.test_days + ' days)' : '') + (ph.scope ? ', scope: ' + String(ph.scope).slice(0, 400) : '');
-    }).join('; ') + '\n';
-
-    var _eng = _aiEngagementLines(a, client, { scopeMax: 1000 });
-    if (_eng) um += _eng.replace(/^\n+/, '') + '\n';
-    if (key !== 'notes' && a.notes) um += '\nBackground notes (internal, for context only):\n' + _aiEditorText(a.notes, '').slice(0, 1500) + '\n';
-    if (findings.length) um += '\nFindings, most severe first:\n' + _aiFindingLines(findings, key === 'notes' || key === 'caveats' ? 4000 : 12000,
-      { fields: (key === 'notes' || key === 'caveats') ? [] : ['description'], hosts: false, custom: key !== 'notes' && key !== 'caveats', cap: 1600 });
     var current = _csPlain ? _fsText(cs, _fsRead(ed)) : _aiEditorText(ed, '');
 
     var _csTy = cs ? _cffType(cs) : 'html';
@@ -67068,10 +67355,8 @@ async function generateSectionAI(assessmentId, key, editorId, btnId) {
     var mref = S.modal;
     var xo = _aixOpts(key === 'notes' || key === 'caveats' ? key : 'section:' + key, S.modal, null, cur);
     var _csEdit = !!(cur && cur.used);
-    if (current && !_csEdit) um += '\nWhat the section says now, to keep and build on:\n' + current.slice(0, 4000) + '\n';
-    um += _csPlain ? '\nAnswer the ' + label + ' section.' : '\nWrite the ' + label + ' section.';
-    um += _csFrom;
-    var out = await callAI(um, sp, _csPlain ? 600 : 3000, xo);
+    var _csQ = _secAsk(a, key, cs, _csPlain, _csEdit ? '' : current);
+    var out = await callAI(_csQ[0], _csQ[1], _csQ[2], xo);
 
     var edNow = _genTarget(ed, mref);
     if (!edNow) return;
@@ -67491,7 +67776,8 @@ function _sumDrafts(list) {
 }
 function _sumOthersSaid(a, kind, notKey) {
   var parts = [];
-  var inDlg = function (sel, test) { return Array.prototype.slice.call(document.querySelectorAll('.modal-overlay ' + sel)).filter(test)[0] || null; };
+
+  var inDlg = function (sel, test) { return S.modal && S.modal.id === a.id ? Array.prototype.slice.call(document.querySelectorAll('.modal-overlay ' + sel)).filter(test)[0] || null : null; };
   if (notKey !== 'whole') {
     var wid = kind === 'rs' ? 'retestSummaryEditor' : 'execSummaryEditor';
     var wEd = inDlg('#' + wid, function () { return true; });
@@ -68098,16 +68384,161 @@ async function deleteAppendix(aid, idx) {
     } finally { _hideLoading(); }
   });
 }
-function _testReviewLink() {
-  var el = document.getElementById('set_google_review_url');
+var _RV_SITES = [
+  { id: 'g2', name: 'G2', how: 'Your listing\u2019s address on g2.com. Your client presses Leave a Review there.' },
+  { id: 'clutch', name: 'Clutch', how: 'In your Clutch dashboard, open Projects, then Share your review link.' },
+  { id: 'trustpilot', name: 'Trustpilot', how: 'trustpilot.com/evaluate/ with your website\u2019s address after it.', ph: 'https://www.trustpilot.com/evaluate/your-website.com' },
+  { id: 'gartner', name: 'Gartner Peer Insights', how: 'A review sourcing link, made in the Gartner Peer Insights Vendor Portal.' },
+  { id: 'capterra', name: 'Capterra', how: 'Your review link, under Reviews in your Gartner Digital Markets account. It covers GetApp and Software Advice too.' },
+  { id: 'trustradius', name: 'TrustRadius', how: 'Your page\u2019s address on trustradius.com.' },
+  { id: 'goodfirms', name: 'GoodFirms', how: 'Your profile\u2019s address on goodfirms.co.' },
+  { id: 'reviewsio', name: 'Reviews.io', how: 'Your page\u2019s address on reviews.io.' },
+  { id: 'feefo', name: 'Feefo', how: 'The link you send customers to leave you a review with.' },
+  { id: 'facebook', name: 'Facebook', how: 'Your page\u2019s address on facebook.com, with /reviews after it.' }
+];
+var _RV_OWN_MAX = 5;
+var _RV_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>';
+function _rvHttp(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '').trim()); }
+function _rvParse(v) {
+  try { if (typeof v === 'string') v = JSON.parse(v); } catch (e) { v = null; }
+  var got = v && Array.isArray(v.sites) ? v.sites : [], out = [];
+  _RV_SITES.forEach(function (k) {
+    var x = got.filter(function (y) { return y && y.id === k.id; })[0];
+    out.push({ id: k.id, name: k.name, how: k.how, ph: k.ph || '', url: x ? String(x.url || '').trim() : '', on: !!(x && x.on === true) });
+  });
+  got.forEach(function (x) {
+    if (x && /^own_[a-z0-9]{1,16}$/.test(String(x.id || '')) && String(x.name || '').trim() && out.length < _RV_SITES.length + _RV_OWN_MAX)
+      out.push({ id: x.id, name: String(x.name).trim().slice(0, 40), url: String(x.url || '').trim(), on: x.on === true, own: true });
+  });
+  return out;
+}
+function _rvOn() {
+  var s = S.data.settings || {};
+  return (_rvHttp(s.google_review_url) ? [{ id: 'google', name: 'Google', url: String(s.google_review_url).trim() }] : [])
+    .concat(_rvParse(s.review_sites).filter(function (x) { return x.on && _rvHttp(x.url); }));
+}
+var _RV_SENT = '__review_redirect__:';
+function _testReviewLink(box) {
+  var el = box || document.getElementById('set_google_review_url');
   var u = el ? String(el.value || '').trim() : '';
   if (!u) { toast('Enter a link first', 'error'); return; }
-  if (!/^https?:\/\//i.test(u)) { toast('The link must start with http:// or https://', 'error'); return; }
+  if (!/^https?:\/\//i.test(u)) { toast(_forPeople('The link must start with http:// or https://'), 'error'); return; }
   var w = window.open(u, '_blank');
   if (w) { try { w.opener = null; } catch (e) {} }
   else toast('Your browser blocked the new tab. Allow pop-ups for this site and try again.', 'error');
 }
 window._testReviewLink = _testReviewLink;
+function _rvGo(assessmentId, id) {
+  var x = _rvOn().filter(function (y) { return y.id === id; })[0];
+  if (!x) return false;
+  var w = window.open(x.url, '_blank');
+  if (!w) { toast('Your browser blocked the new tab. Allow pop-ups for this site and try again.', 'error'); return false; }
+  try { w.opener = null; } catch (e) {  }
+  toast('Thank you. ' + x.name + ' is open in a new tab.', 'success');
+  var mark = x.id === 'google' ? '__google_review_redirect__' : _RV_SENT + x.name;
+
+  if (!(S.data.feedback || []).some(function (fb) { return fb.assessment_id === assessmentId && fb.testimonial === mark; }) && !_rvGo[assessmentId + mark]) {
+    _rvGo[assessmentId + mark] = 1;
+    supabaseClient.from('feedback').insert({ assessment_id: assessmentId, client_id: S.profile.client_id, submitted_by: S.profile.id, rating: 1, testimonial: mark }).select('*')
+      .then(function (r) {
+        if (!r || r.error) { delete _rvGo[assessmentId + mark]; return; }
+        var row = (r.data || [])[0];
+        if (row && !(S.data.feedback || []).some(function (fb) { return fb.id === row.id; })) S.data.feedback = [row].concat(S.data.feedback || []);
+        if (!S.modal) render();
+      }).catch(function () { delete _rvGo[assessmentId + mark]; });
+  }
+  return true;
+}
+window._rvGo = _rvGo;
+function renderReviewSitesModal() {
+  var aid = S.modal.id, a = (S.data.assessments || []).find(function (x) { return x.id === aid; }), sites = _rvOn();
+  return '<div class="modal-header"><div class="pf-head"><h2 class="modal-title">Leave a Review</h2><div class="pf-sub">' + (a ? 'How did ' + esc(a.name) + ' go?' : 'How did it go?') + '</div></div>'
+    + '<button class="btn-close" onclick="closeM()" title="Close">&times;</button></div>'
+    + '<div class="modal-body"><p class="rv-says">A review helps others choose who tests them. Pick where to leave yours; it opens in a new tab.</p><div class="rv-list">'
+    + sites.map(function (x) { return '<button type="button" class="rv-pick" onclick="_rvPick(this,' + jsArg(aid) + ',' + jsArg(x.id) + ')"><span>' + esc(x.name) + '</span><span class="rv-go" aria-hidden="true">' + _RV_OPEN + '</span></button>'; }).join('')
+    + '</div></div>';
+}
+function _rvPick(b, aid, id) {
+  if (!_rvGo(aid, id)) return;
+  b.classList.add('is-done');
+  var g = b.querySelector('.rv-go'); if (g) g.innerHTML = IC.check;
+}
+window._rvPick = _rvPick;
+function _rvHasDb() { return Object.prototype.hasOwnProperty.call(S.data.settings || {}, 'review_sites'); }
+function _rvList() { return S._rvDraft || _rvParse((S.data.settings || {}).review_sites); }
+function _rvTake() {
+  var box = document.getElementById('rvSites');
+  if (!box) return;
+  var known = _rvParse(null);
+  S._rvDraft = Array.prototype.slice.call(box.querySelectorAll('.rv-site')).sort(function (a, b) { return a.getAttribute('data-n') - b.getAttribute('data-n'); }).map(function (r) {
+    var id = r.getAttribute('data-rv'), k = known.filter(function (x) { return x.id === id; })[0], nm = r.querySelector('.rv-name');
+    return Object.assign({}, k || { id: id, own: true, name: nm ? nm.value.slice(0, 40) : '' }, { url: r.querySelector('.rv-url').value.trim(), on: r.querySelector('.rv-sw').checked });
+  });
+}
+function _rvRowHtml(x, n) {
+  var nm = x.own ? 'the site' : x.name, id = esc(x.id);
+  return '<div class="rv-site' + (x.on ? ' is-on' : '') + '" data-rv="' + id + '" data-n="' + n + '" style="--n:' + n + '"><div class="rv-top"><label class="tpl-toggle"><input type="checkbox" class="rv-sw" id="rv_on_' + id + '"' + (x.on ? ' checked' : '') + ' onchange="_rvTog(this)"' + (x.own ? ' aria-label="On"' : '') + '>'
+    + '<span class="tpl-toggle-track"></span>' + (x.own ? '' : '<span>' + esc(x.name) + '</span>') + '</label>'
+    + (x.own ? '<input type="text" class="form-input rv-name" id="rv_nm_' + id + '" maxlength="40" aria-label="Name of the Site" placeholder="Name of the site" value="' + esc(x.name || '') + '" oninput="_rvSync()">'
+      + '<button type="button" class="btn btn-ghost btn-sm" onclick="this.closest(\'.rv-site\').remove();_rvSync()" title="Remove" aria-label="Remove" style="color:var(--red-text)">' + IC.trash + '</button>' : '') + '</div>'
+    + '<div class="rv-more"><div class="rv-link"><input type="url" class="form-input rv-url" id="rv_url_' + id + '" aria-label="' + esc(x.own ? 'Review Link' : x.name + ' Review Link') + '" placeholder="' + esc(x.ph || (x.own ? 'The link your clients leave a review at' : 'Your ' + nm + ' review link')) + '" value="' + esc(x.url) + '" oninput="_rvSync()">'
+    + '<button type="button" class="btn btn-ghost btn-sm" onclick="_testReviewLink(this.parentNode.querySelector(\'.rv-url\'))">Test</button></div>' + (x.how ? '<p class="sub-text">' + esc(x.how) + '</p>' : '') + '</div></div>';
+}
+function _rvSettingsHtml() {
+  var h = '<div class="rv-box"><strong>Other Review Sites</strong><p class="sub-text">Each is off until you switch it on. With more than one on, Google among them, your client chooses where to leave their review.</p>';
+  if (!_rvHasDb()) return h + '<p class="hint">These need your database\u2019s latest update first.</p></div>';
+  var cols = ['', ''];
+  _rvList().forEach(function (x, n) { cols[n % 2] += _rvRowHtml(x, n); });
+  return h + '<div class="rv-sites" id="rvSites"><div class="rv-col">' + cols[0] + '</div><div class="rv-col">' + cols[1] + '</div></div>'
+    + '<button type="button" class="btn btn-ghost btn-sm" id="rvAdd" onclick="_rvAdd()">' + IC.plus + ' Add Another Site</button></div>';
+}
+function _rvTog(cb) {
+  var r = cb.closest('.rv-site'), u = r.querySelector('.rv-url');
+  r.classList.toggle('is-on', cb.checked);
+  if (cb.checked && u && !u.value) u.focus();
+  _rvSync();
+}
+window._rvTog = _rvTog;
+function _rvAdd() {
+  var box = document.getElementById('rvSites');
+  if (!box) return;
+  if (box.querySelectorAll('[data-rv^="own_"]').length >= _RV_OWN_MAX) { toast('There is room for ' + _RV_OWN_MAX + ' sites of your own', 'info'); return; }
+  var n = Array.prototype.reduce.call(box.querySelectorAll('.rv-site'), function (m, r) { return Math.max(m, +r.getAttribute('data-n') + 1); }, 0);
+
+  var c = box.children, to = c[0].children.length <= c[1].children.length ? c[0] : c[1];
+  to.insertAdjacentHTML('beforeend', _rvRowHtml({ id: 'own_' + Math.random().toString(36).slice(2, 10), name: '', url: '', on: true, own: true }, n));
+  var e = to.lastElementChild.querySelector('.rv-name'); if (e) e.focus();
+  _rvSync();
+}
+window._rvAdd = _rvAdd;
+function _rvSync() {
+  _rvTake();
+  var g = document.getElementById('set_google_review_url'), any = !!(g && g.value.trim()) || !!document.querySelector('#rvSites .rv-sw:checked');
+  ['set_feedback_mode_google_first', 'set_feedback_mode_google'].forEach(function (id) {
+    var r = document.getElementById(id);
+    if (!r) return;
+    r.disabled = !any && !r.checked;
+    r.closest('.fb-mode').classList.toggle('is-off', !any);
+  });
+  document.querySelectorAll('.fb-mode').forEach(function (l) { l.classList.toggle('is-on', l.querySelector('input').checked); });
+  var need = document.getElementById('rvNeed'), un = document.getElementById('rvUnused'), int = document.getElementById('set_feedback_mode_internal');
+  if (need) need.hidden = any;
+  if (un) un.hidden = !(any && int && int.checked);
+}
+window._rvSync = _rvSync;
+function _rvRead() {
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#rvSites .rv-site')).sort(function (a, b) { return a.getAttribute('data-n') - b.getAttribute('data-n'); }), out = [], bad = null;
+  rows.forEach(function (r) {
+    if (bad) return;
+    var id = r.getAttribute('data-rv'), own = id.indexOf('own_') === 0, on = r.querySelector('.rv-sw').checked, u = r.querySelector('.rv-url'), url = u.value.trim();
+    var nEl = r.querySelector('.rv-name'), name = own ? nEl.value.trim() : (_RV_SITES.filter(function (k) { return k.id === id; })[0] || {}).name;
+    if (own && !name) { if (url || on) bad = { el: nEl, say: 'Give the other site its name, or remove it' }; return; }
+    if (on && !url) bad = { el: u, say: 'Add your ' + name + ' review link, or switch ' + name + ' off' };
+    else if (url && !_rvHttp(url)) bad = { el: u, say: 'The ' + name + ' review link must start with http:// or https://' };
+    else if (on || url || own) out.push(own ? { id: id, name: name, url: url, on: on } : { id: id, url: url, on: on });
+  });
+  return bad ? { bad: bad } : { v: 1, sites: out };
+}
 async function syncGoogleReviews() {
   _showLoading();
   try {
@@ -71192,9 +71623,11 @@ function _rtUsedBy(kind, key) {
   return out;
 }
 function _rtUsedByHtml(kind, key) {
-  var n = _rtUsedBy(kind, key);
+  var n = _rtUsedBy(kind, key), all = 1 + (_rtSettingsOn() && _rtHasDb() ? _rtList().length : 0);
+
+  var say = !n.length ? 'No report' : n.length < 3 ? n.join(', ') : n.length === all ? 'Every report' : n.length + ' of ' + all + ' reports';
   return '<span class="g-c g-used' + (n.length ? '' : ' g-na') + '" data-lb="Used by: " title="' + esc(n.length ? 'On for ' + _genList(n) : 'On for no report: open one above to switch it on') + '">'
-    + esc(n.length ? n.join(', ') : 'No report') + '</span>';
+    + esc(say) + '</span>';
 }
 function _ffReqAlertHtml() {
   var req = 1, tot = 1;
@@ -73299,7 +73732,7 @@ function _phSumPartsHtml(a, kind, isClient) {
     if (isClient && !_partShown(a, ks)) return;
     var hd = team ? '<span class="phs-part-n">' + esc(x.name) + '</span>' + _secDraftBadge(a, ks[0]) + _partSwHtml(a, kind, ks, _phSumLabel(kind) + ': ' + x.name) : esc(x.name) + _secDraftBadge(a, ks[0]);
     h += '<div class="phs-part"><div class="phs-part-h' + (team ? ' phs-sw-h' : '') + '">' + hd + '</div>' + _apxSecNoteFor(a, x.key)
-      + (has ? '<div class="exec-summary rich-content">' + _phSumView(t) + '</div>' : '<p class="text-muted phs-empty">Nothing written for this phase yet.</p>') + '</div>';
+      + (has ? '<div class="exec-summary rich-content">' + _phSumView(t) + '</div>' : _egaEmpty(a.id, x.key, '<p class="text-muted phs-empty">Nothing written for this phase yet.</p>')) + '</div>';
   });
   return h ? '<div class="phs-parts">' + h + '</div>' : '';
 }
@@ -73320,7 +73753,7 @@ function _phSumWithHtml(a, kind, phIdx, isClient) {
   var h = '<div class="phs-with" data-phs="' + esc(x.key) + '"><div class="phs-with-head"><span class="phs-with-t">' + _smIconHtml(sec) + ' ' + esc(lab) + '</span>' + (_secDraftBadge(a, sec) || _secDraftBadge(a, ks[0]));
   if (team) h += _partSwHtml(a, kind, ks, lab + ': ' + x.name) + '<button class="btn btn-ghost btn-sm" onclick="openM(\'phasesum\',\'' + esc(a.id) + '\',' + jsArg(x.key) + ')">' + IC.ai + ' Generate / Edit</button>';
   h += '</div>' + _apxSecNoteFor(a, x.key) + (has ? '<div class="exec-summary rich-content">' + _phSumView(t) + '</div>'
-    : '<p class="text-muted phs-empty">No ' + esc(lab.toLowerCase()) + ' for this phase yet. Click "Generate / Edit" to write one.</p>');
+    : _egaEmpty(a.id, x.key, '<p class="text-muted phs-empty">No ' + esc(lab.toLowerCase()) + ' for this phase yet. Click "Generate / Edit" to write one.</p>'));
   return h + '</div>';
 }
 var _PART_WHOLE = {
@@ -74805,7 +75238,7 @@ async function saveFinding(id, aid, _opts) {
         left: (!id && savedData && savedData.id && canDeleteFinding()) ? _findingDeleteBtn(savedData.id, aid) : '' })) {
       _mm._mDraftForced = !!_stayWhy && !(_stayKeep || _newDraftDefault);
 
-      if (_stayWhy && !_mm._mDraftSaid) { _mm._mDraftSaid = true; if (_egaQuiet()) _egaNote('draft', _stayWhy); else toast('Saved as a draft. ' + _stayWhy + '.', 'warning'); }
+      if (_stayWhy && !_mm._mDraftSaid) { _mm._mDraftSaid = true; toast('Saved as a draft. ' + _stayWhy + '.', 'warning'); }
       if (id && data && data.status === 'remediated') _ticketsAfterRemediation(id);
 
       if (_rtRound && id && _rtSaid.length) {
@@ -90682,9 +91115,15 @@ async function saveFeatureSettings() {
     var _gRaw = _gEl ? String(_gEl.value || '').trim() : null;
     if (_gRaw !== null) data.google_review_url = _gRaw;
     if (data.google_review_url && !/^https?:\/\//i.test(data.google_review_url)) {
-      toast('The Google review link must start with http:// or https://', 'error');
+      toast(_forPeople('The Google review link must start with http:// or https://'), 'error');
       return;
     }
+  }
+
+  if (document.getElementById('rvSites') && _rvHasDb()) {
+    var _rv = _rvRead();
+    if (_rv.bad) { toast(_forPeople(_rv.bad.say), 'error'); try { _rv.bad.el.focus(); } catch (e) {} return; }
+    data.review_sites = _rv.sites.length ? _rv : null;
   }
 
   {
@@ -90740,6 +91179,7 @@ async function saveFeatureSettings() {
     Object.keys(_modEls).forEach(function (k) { if (k in data) S.data.settings[k] = data[k]; });
     S.data.settings.feedback_mode = data.feedback_mode;
     S.data.settings.google_review_url = data.google_review_url;
+    if ('review_sites' in data) { S.data.settings.review_sites = data.review_sites; S._rvDraft = null; }
 
     toast('Settings saved', 'success');
     await refreshAndStay();
@@ -92403,6 +92843,7 @@ function _setForget() {
   S._ffPromptDraft = null; S._ffCatDraft = null; S._ffPend = null;
   S._smPromptDraft = null; S._smPend = null;
   S._dsDraft = null;
+  S._rvDraft = null;
   S._dsLinkSaid = null; S._dsLinkText = '';
   _setBarSync();
 }
@@ -96865,6 +97306,62 @@ function _esReportSections(a) {
   });
   return out;
 }
+function _esAsk(a) {
+  var settings = S.data.settings || {}, client = (S.data.clients || []).find(function (c) { return c.id === a.client_id; });
+  var companyName = settings.company_name || 'The consultancy', clientName = client ? client.name : 'the organisation';
+  var findings = _sumFindings(a.id).sort(_findingCmp), total = findings.length;
+  var _esPhases = _getPhases(a);
+
+  var _esMulti = !!(_esPhases && _esPhases.length > 1);
+
+  var fd = _aiFindingLines(findings, 48000, { cap: 4000, phase: _esMulti, retest: true, fields: ['description', 'impact', 'retest_results', 'remediation'] });
+  var _all = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, _fixed = 0;
+  findings.forEach(function (f) {
+    var sv = String(f.severity || 'info').toLowerCase();
+    if (_all[sv] !== undefined) _all[sv]++;
+    if (String(f.status || '').toLowerCase() === 'remediated') _fixed++;
+  });
+  var sevStr = ['critical', 'high', 'medium', 'low', 'info'].filter(function (k) { return _all[k]; })
+    .map(function (k) { return _all[k] + ' ' + (k === 'info' ? 'informational' : k); }).join(', ') || 'none';
+
+  var sp = _smPromptFor('executive_summary');
+
+  sp += '\n\n' + _AI_SUMMARY_GROUNDING + '\n\n' + _AI_REPLY_CONTRACTS.summary;
+
+  var um = 'Consultancy: ' + companyName + '\nClient: ' + clientName + '\nAssessment: ' + (a.name || 'Security Assessment')
+    + '\nType: ' + (_displayType(a) || 'Penetration Test') + '\nPeriod: ' + fmtDate(a.start_date) + ' to ' + fmtDate(a.end_date)
+    + '\nFindings: ' + total + ' (' + sevStr + ')' + (_fixed ? ', of which ' + _fixed + ' already remediated' : '');
+
+  var _esRt = _esRetestLine(_esRetestTally(findings), total);
+  if (_esRt) um += '\nRetest: ' + _esRt;
+  if (_esMulti) {
+    um += '\nPhases: ' + _esPhases.map(function(ph, i) { return 'Phase ' + (i+1) + ': ' + (ph.type || 'Assessment') + ' (' + (ph.test_days || 0) + ' days)'; }).join('; ');
+
+    um += _esPhaseTally(_esPhases, findings);
+  }
+
+  var _esPhScoped = _esMulti && _esPhases.some(function (ph) { return ph.scope; });
+  um += _aiEngagementLines(a, client, { noScope: _esPhScoped });
+  if (_esPhScoped) _esPhases.forEach(function (ph, i) {
+    var psc = ph.scope ? _aiEditorText(String(ph.scope), '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : '';
+    if (psc) um += '\n\nScope of phase ' + (i + 1) + ', ' + (ph.type || 'Assessment') + ':\n' + _aiCut(psc, 600);
+  });
+  var _esNotes = a.notes || '';
+  if (!_esNotes) { var _esProp = (S.data.proposals || []).find(function(p) { return p.id === a.proposal_id || p.assessment_id === a.id; }); if (_esProp) _esNotes = _esProp.notes || ''; }
+
+  if (_esNotes) um += '\n\nBackground notes (internal, for context only):\n' + _aiEditorText(_esNotes, '').substring(0, 2000);
+
+  um += _esReportSections(a);
+
+  var _esOwn = _aiFindingCustomFields().map(function (cf) { return String(cf.label).slice(0, 60); });
+  if (_esOwn.length) um += '\n\nThe firm\'s own finding fields, given with each finding below where it has a value: ' + _esOwn.join(', ')
+    + '. They are the tester\'s own account of each finding\'s context and risk.';
+  um += '\n\nFindings, most severe first:\n' + fd;
+
+  var _esOthers = _sumOthersSaid(a, 'es', 'whole');
+  if (_esOthers) { um += _esOthers; sp += _SUM_NO_REUSE; }
+  return [um, sp];
+}
 async function generateExecSummary(assessmentId) {
   if (typeof _workReady === 'function' && _workAnyLight([assessmentId]) && !(await _workReady([assessmentId]))) return;
 
@@ -96901,59 +97398,10 @@ async function generateExecSummary(assessmentId) {
     return (categoryMaxSev[a] || 4) - (categoryMaxSev[b] || 4);
   });
 
-  var _esPhases = _getPhases(a);
-
-  var _esMulti = !!(_esPhases && _esPhases.length > 1);
-
   if (_aiEnabled()) {
     var genBtn = document.getElementById('genBtn');
 
-    var fd = _aiFindingLines(findings, 48000, { cap: 4000, phase: _esMulti, retest: true, fields: ['description', 'impact', 'retest_results', 'remediation'] });
-    var _all = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, _fixed = 0;
-    findings.forEach(function (f) {
-      var sv = String(f.severity || 'info').toLowerCase();
-      if (_all[sv] !== undefined) _all[sv]++;
-      if (String(f.status || '').toLowerCase() === 'remediated') _fixed++;
-    });
-    var sevStr = ['critical', 'high', 'medium', 'low', 'info'].filter(function (k) { return _all[k]; })
-      .map(function (k) { return _all[k] + ' ' + (k === 'info' ? 'informational' : k); }).join(', ') || 'none';
-
-    var sp = _smPromptFor('executive_summary');
-
-    sp += '\n\n' + _AI_SUMMARY_GROUNDING + '\n\n' + _AI_REPLY_CONTRACTS.summary;
-
-    var um = 'Consultancy: ' + companyName + '\nClient: ' + clientName + '\nAssessment: ' + (a.name || 'Security Assessment')
-      + '\nType: ' + (_displayType(a) || 'Penetration Test') + '\nPeriod: ' + fmtDate(a.start_date) + ' to ' + fmtDate(a.end_date)
-      + '\nFindings: ' + total + ' (' + sevStr + ')' + (_fixed ? ', of which ' + _fixed + ' already remediated' : '');
-
-    var _esRt = _esRetestLine(_esRetestTally(findings), total);
-    if (_esRt) um += '\nRetest: ' + _esRt;
-    if (_esMulti) {
-      um += '\nPhases: ' + _esPhases.map(function(ph, i) { return 'Phase ' + (i+1) + ': ' + (ph.type || 'Assessment') + ' (' + (ph.test_days || 0) + ' days)'; }).join('; ');
-
-      um += _esPhaseTally(_esPhases, findings);
-    }
-
-    var _esPhScoped = _esMulti && _esPhases.some(function (ph) { return ph.scope; });
-    um += _aiEngagementLines(a, client, { noScope: _esPhScoped });
-    if (_esPhScoped) _esPhases.forEach(function (ph, i) {
-      var psc = ph.scope ? _aiEditorText(String(ph.scope), '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : '';
-      if (psc) um += '\n\nScope of phase ' + (i + 1) + ', ' + (ph.type || 'Assessment') + ':\n' + _aiCut(psc, 600);
-    });
-    var _esNotes = a.notes || '';
-    if (!_esNotes) { var _esProp = (S.data.proposals || []).find(function(p) { return p.id === a.proposal_id || p.assessment_id === a.id; }); if (_esProp) _esNotes = _esProp.notes || ''; }
-
-    if (_esNotes) um += '\n\nBackground notes (internal, for context only):\n' + _aiEditorText(_esNotes, '').substring(0, 2000);
-
-    um += _esReportSections(a);
-
-    var _esOwn = _aiFindingCustomFields().map(function (cf) { return String(cf.label).slice(0, 60); });
-    if (_esOwn.length) um += '\n\nThe firm\'s own finding fields, given with each finding below where it has a value: ' + _esOwn.join(', ')
-      + '. They are the tester\'s own account of each finding\'s context and risk.';
-    um += '\n\nFindings, most severe first:\n' + fd;
-
-    var _esOthers = _sumOthersSaid(a, 'es', 'whole');
-    if (_esOthers) { um += _esOthers; sp += _SUM_NO_REUSE; }
+    var _esQ = _esAsk(a), um = _esQ[0], sp = _esQ[1];
 
     var ed0 = document.getElementById('execSummaryEditor'), mref = S.modal;
     var cur = _aixEditOf(ed0);
@@ -96966,7 +97414,7 @@ async function generateExecSummary(assessmentId) {
         if (!el) { _esReset(); return; }
 
         if (el && cur && cur.used) { cur.el = el; el.innerHTML = _aixPutBack(sanitizeHtml(_aiSummaryHtml(aiR)), cur); _genEditSaid(null, cur, 'The summary'); }
-        else if (el) { el.innerHTML = sanitizeHtml(_aiSummaryHtml(aiR)); if (!_egaQuiet()) toast('Summary generated with AI','success'); }
+        else if (el) { el.innerHTML = sanitizeHtml(_aiSummaryHtml(aiR)); toast('Summary generated with AI','success'); }
         _genSoloDone(_esSolo);
         return;
       }
@@ -97084,7 +97532,7 @@ async function saveExecSummary(assessmentId) {
 
     if (_mStayDone()) return;
     var _sd = await _secMark(assessmentId, 'executive_summary');
-    if (!_egaQuiet()) toast('Executive summary saved' + _sd, 'success');
+    toast('Executive summary saved' + _sd, 'success');
 
     _qaResumeFailureModal();
     closeM();
@@ -98342,6 +98790,7 @@ async function setTestPerspective(assessmentId, perspective) {
   }
  finally { _hideLoading(); }
 }
+function _pmHash(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
 function _pmArgon2Lib() {
   if (window.hashwasm && typeof window.hashwasm.argon2id === 'function') return Promise.resolve(window.hashwasm);
   if (_pmArgon2Lib._p) return _pmArgon2Lib._p;
@@ -107624,10 +108073,10 @@ async function _loxPdfForm(u) {
     var dict = function (p) {
       var out = {};
       p = skip(p);
-      if (s.substr(p, 2) !== '<<') bad('a dictionary');
+      if (!s.startsWith('<<', p)) bad('a dictionary');
       for (p += 2; ;) {
         p = skip(p);
-        if (s.substr(p, 2) === '>>') return out;
+        if (s.startsWith('>>', p)) return out;
         TOK.lastIndex = p;
         var t = TOK.exec(s);
         if (!t || t[0].charAt(0) !== '/') bad('a key');
@@ -107641,15 +108090,15 @@ async function _loxPdfForm(u) {
       seen[at] = 1;
       m = /^\s*xref\s*/.exec(s.slice(at, at + 40));
       if (!m) bad('its index');
-      for (var p = at + m[0].length; (m = /^(\d+)\s+(\d+)\s*?\r?\n?\s*/.exec(s.slice(p, p + 40))) && s.substr(p, 7) !== 'trailer';) {
+      for (var p = at + m[0].length; (m = /^(\d+)\s+(\d+)\s*?\r?\n?\s*/.exec(s.slice(p, p + 40))) && !s.startsWith('trailer', p);) {
         p += m[0].length;
         for (var i = 0; i < +m[2]; i++, p += 20) {
-          var row = /^(\d{10}) \d{5} ([nf])/.exec(s.substr(p, 18));
+          var row = /^(\d{10}) \d{5} ([nf])/.exec(s.slice(p, p + 18));
           if (!row) bad('its index');
           if (offs[+m[1] + i] === undefined) offs[+m[1] + i] = row[2] === 'n' ? +row[1] : 0;
         }
       }
-      if (s.substr(p, 7) !== 'trailer') bad('its index');
+      if (!s.startsWith('trailer', p)) bad('its index');
       var tr = dict(p + 7), num0 = function (v) { return v ? parseInt(s.slice(v[0], v[1]), 10) : 0; };
       if (tr['/Encrypt'] || tr['/XRefStm']) bad('locked, or its index packed');
       root = root || num0(tr['/Root']);
@@ -107663,7 +108112,7 @@ async function _loxPdfForm(u) {
       if (!h || +h[1] !== n) bad('object ' + n);
       var o = { n: n, from: skip(offs[n] + h[0].length), refs: [], data: 0 };
       o.to = o.end = value(o.from, o.refs);
-      var st = s.substr(o.from, 2) === '<<' && /^[\s\0]*stream\r?\n/.exec(s.slice(o.to, o.to + 40));
+      var st = s.startsWith('<<', o.from) && /^[\s\0]*stream\r?\n/.exec(s.slice(o.to, o.to + 40));
       memo[n] = o;
       if (st) {
         o.dict = dict(o.from);
@@ -119576,7 +120025,7 @@ function _fsiAiContext(f, g, desc) {
 }
 async function _fsiAiWrite(f, g, o) {
   var failed = [];
-  var base = { signal: o.signal, onRateLimit: o.onRateLimit, maxWaitMs: 5 * 60 * 1000, purpose: 'scans' };
+  var base = { signal: o.signal, onRateLimit: o.onRateLimit, maxWaitMs: 5 * 60 * 1000, purpose: 'scans', log: o.log };
   if (o.extra) base.extra = o.extra;
   var html = function (r) { return sanitizeHtml(_aiNoFigNums(_stripAiHeadings(_aiHtmlFromReply(r)), 0)); };
   var ask = async function (label, um, sp, take, more) {
@@ -122228,6 +122677,7 @@ document.addEventListener('keydown', function (e) {
   e.stopPropagation();
   if (which === 'helper') _hpToggle(); else if (which === 'both') _ntToggleBoth(); else _ntToggleNotes();
 }, true);
+var _coNote = { id: '', v: 0, w: false };
 var _HPF = { max: 25 * 1024 * 1024, n: 10, pasteChars: 4000, pasteLines: 40, textMax: 400000 };
 function _hpfKind(name, type) {
   var n = String(name || '').toLowerCase(), t = String(type || '').toLowerCase();
@@ -122352,15 +122802,275 @@ async function _hpfZipText(kind, file) {
   }
   return out.join('\n\n');
 }
+var _AJ_KEY = 'pental_ai_going', _AJ_FOR = 12 * 3600000, _AJ_BEAT = 4000;
+var _AJ = { me: Math.random().toString(36).slice(2), now: {}, held: {}, begin: {}, went: '', leaveAt: 0, gone: false };
+function _ajAll() {
+  var j = null;
+  try { j = JSON.parse(localStorage.getItem(_AJ_KEY) || 'null'); } catch (e) { j = null; }
+  return j && typeof j === 'object' && S.user && j.u === S.user.id && j.j && typeof j.j === 'object' ? j.j : {};
+}
+function _ajWrite(all) {
+  try {
+    if (Object.keys(all).length) localStorage.setItem(_AJ_KEY, JSON.stringify({ u: S.user.id, j: all }));
+    else localStorage.removeItem(_AJ_KEY);
+  } catch (e) {}
+}
+function _ajPut(name, d) {
+  if (!name || !S.user || !S.user.id) return;
+  if (d) { if (!_AJ.now[name]) _ajHold(name); _AJ.now[name] = d; } else if (_AJ.now[name]) { _AJ.now[name] = null; _ajFree(name); }
+  _ajSync(name);
+}
+function _ajSync(name) {
+  var d = _AJ.now[name], all = _ajAll();
+
+  if (!d && _ajLeaving()) { setTimeout(function () { _ajSync(name); }, 3200); return; }
+  if (!d && !(name in all)) return;
+  if (d) all[name] = Object.assign({}, d, { at: Date.now() }); else delete all[name];
+  _ajWrite(all);
+}
+function _ajLock(name) { return 'pental-ai:' + ((S.user && S.user.id) || '') + ':' + name; }
+function _ajBeatKey(name) { return 'pental_ai_beat:' + name; }
+function _ajHold(name, wait) {
+  var h = _AJ.held[name];
+  if (h) return h.got;
+  h = _AJ.held[name] = { free: null, off: false };
+  var lost = function (res) { if (_AJ.held[name] === h) delete _AJ.held[name]; res(false); };
+  h.got = new Promise(function (res) {
+    if (navigator.locks && typeof navigator.locks.request === 'function') {
+      navigator.locks.request(_ajLock(name), wait ? {} : { ifAvailable: true }, function (lock) {
+        if (!lock || h.off) { lost(res); return; }
+        return new Promise(function (r) { h.free = r; res(true); });
+      }).catch(function () { lost(res); });
+      return;
+    }
+    var k = _ajBeatKey(name), look = function () {
+      if (h.off) { lost(res); return; }
+      var b = null;
+      try { b = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { b = null; }
+      if (b && b.id !== _AJ.me && Date.now() - b.at < 3 * _AJ_BEAT) { if (wait) setTimeout(look, _AJ_BEAT); else lost(res); return; }
+      var beat = function () { try { localStorage.setItem(k, JSON.stringify({ id: _AJ.me, at: Date.now() })); } catch (e) {} };
+      beat();
+      h.tick = setInterval(beat, _AJ_BEAT);
+      h.free = function () { clearInterval(h.tick); try { localStorage.removeItem(k); } catch (e) {} };
+      res(true);
+    };
+    look();
+  });
+  return h.got;
+}
+function _ajFree(name) {
+  var h = _AJ.held[name];
+  if (!h) return;
+  delete _AJ.held[name];
+  h.off = true;
+  if (h.free) h.free();
+}
+function _ajLeaving() { return _AJ.gone || Date.now() - _AJ.leaveAt < 12000; }
+function _ajStaying() { return _ajLeaving() ? new Promise(function (r) { setTimeout(r, 3000); }) : Promise.resolve(); }
+window.addEventListener('beforeunload', function () { _AJ.leaveAt = Date.now(); });
+window.addEventListener('pagehide', function () {
+  _AJ.gone = true;
+  Object.keys(_AJ.held).forEach(function (n) { var h = _AJ.held[n]; if (h && h.tick) { clearInterval(h.tick); try { localStorage.removeItem(_ajBeatKey(n)); } catch (e) {} } });
+});
+window.addEventListener('pageshow', function (e) { _AJ.gone = false; if (e && e.persisted) _AJ.leaveAt = 0; });
+function _ajOut() {
+  var all = _ajAll();
+  Object.keys(all).forEach(function (n) { delete all[n].q; delete all[n].extra; });
+  if (S.user && S.user.id) _ajWrite(all);
+}
+function _ajGoOn() {
+  if (!S.user || !S.profile || !S._bootReady || _AJ.went === S.user.id || S.wizard || window._portalBlocked || !document.querySelector('.main')) return;
+  if (typeof _isMfaValid === 'function' && !_isMfaValid()) return;
+  if (_hpcIs() && !_HP.meAt) return;
+  _AJ.went = S.user.id;
+  var all = _ajAll(), old = false;
+  Object.keys(all).forEach(function (n) {
+    var d = all[n];
+
+    if (!d || !(Date.now() - (d.at || 0) < _AJ_FOR) || (d.n || 0) > 5) { delete all[n]; old = true; }
+  });
+  if (old) _ajWrite(all);
+  Object.keys(all).forEach(function (n) {
+    if (_AJ.now[n]) return;
+
+    if (/^[ib]:/.test(n)) { if (_ajfMine(all[n])) { if (n.charAt(0) === 'i') _ajfGoOn(n); else if (all[n].run) _rbBack(n); } return; }
+    _ajHold(n, true).then(function (mine) {
+      if (!mine) return;
+      var d = _ajAll()[n];
+
+      if (!d || _AJ.now[n]) { if (!_AJ.now[n]) _ajFree(n); return; }
+      d.n = (d.n || 0) + 1;
+      _AJ.now[n] = d;
+      _ajSync(n);
+      var go = n.charAt(0) === 'h' ? _hpGoOn(n.slice(2), d) : n.charAt(0) === 'q' ? _qaAiGoOn(n.slice(2), d) : _egaGoOn(n.slice(2), d);
+      Promise.resolve(go).then(function (on) { if (on === false) _ajPut(n, null); }, function (e) { console.warn('[carry on]', e); _ajPut(n, null); });
+    });
+  });
+}
+async function _ajfTab() { var t = await _mkTab(); return t && t.id ? { id: t.id + '~', tab: t.id } : null; }
+async function _ajfPut(name, part, text) {
+  if (!_mkCanSeal()) return false;
+  try {
+    var t = await _ajfTab(), key = t && await _mkSealKey(true);
+    if (!key) return false;
+    var box = await _mkSeal(key, text), at = Date.now();
+    return !!(await _mkTx('readwrite', function (tabs, items) { tabs.put({ at: at }, t.id); items.put({ at: at, iv: box.iv, ct: box.ct }, t.id + '|' + name + '|' + part); }));
+  } catch (e) { return false; }
+}
+async function _ajfGet(name, part, all) {
+  try {
+    var t = await _ajfTab(), key = t && await _mkSealKey(false), db = key && await _mkDb();
+    if (!db) return all ? [] : null;
+    var at = t.id + '|' + name + '|' + part, got = await new Promise(function (res) {
+      try {
+        var s = db.transaction(['items'], 'readonly').objectStore('items'), q = all ? s.getAll(IDBKeyRange.bound(at, at + '\uffff')) : s.get(at);
+        q.onsuccess = function () { res(q.result || null); };
+        q.onerror = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+    if (!all) return got ? await _mkUnseal(key, got) : null;
+    var out = [];
+    for (var i = 0; i < (got || []).length; i++) { try { out.push(await _mkUnseal(key, got[i])); } catch (e) {  } }
+    return out;
+  } catch (e) { return all ? [] : null; }
+}
+function _ajfDrop(name) {
+  if (!name || !_mkCanSeal()) return;
+  if (_ajLeaving()) { setTimeout(function () { _ajfDrop(name); }, 3200); return; }
+  _ajfTab().then(function (t) { if (t) return _mkTx('readwrite', function (tabs, items) { items.delete(IDBKeyRange.bound(t.id + '|' + name + '|', t.id + '|' + name + '|\uffff')); }); }).catch(function () {});
+}
+function _ajfMine(d) { var id = null; try { id = sessionStorage.getItem(_MK_TAB); } catch (e) { id = null; } return !!(d && d.tab && d.tab === id); }
+async function _ajfGoOn(n) {
+  var t = await _mkTab(), d = _ajAll()[n];
+  if (!t || !t.mine || !d || d.tab !== t.id || _AJ.now[n]) return false;
+  d.n = (d.n || 0) + 1;
+  _ajPut(n, d);
+  var on = false;
+  try { on = await (n.charAt(0) === 'i' ? _fsiGoOn(n.slice(2), d) : _rbGoOn(n.slice(2), d)); } catch (e) { console.warn('[carry on]', e); }
+  if (on === false) { _ajPut(n, null); _ajfDrop(n); }
+  return on;
+}
+function _ajfLog(n, run, had) {
+  var L = { n: n, run: run, k: 0, had: null, off: false };
+  if (had && had.length) {
+    had.sort(function (a, b) { return a.k - b.k; });
+    L.had = {};
+    had.forEach(function (x) { (L.had[x.h] = L.had[x.h] || []).push(x.v); L.k = Math.max(L.k, x.k + 1); });
+  }
+  return L;
+}
+async function _ajfHad(n, run) { return (await _ajfGet(n, 'r:' + run + ':', true)).map(function (x) { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean); }
+async function _ajfAsk(log, um, sys, most, opts) {
+  var o = Object.assign({}, opts), h = '';
+  delete o.log;
+  try { h = _mkB64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([um, sys, o.extra || ''].join('\u0000'))))); } catch (e) { h = ''; }
+  if (o.signal && o.signal.aborted) throw new Error('Cancelled');
+  var was = h && log.had && log.had[h];
+  if (was && was.length) return was.shift();
+  var r = await callAI(um, sys, most, o), k = log.k++, d = _AJ.now[log.n];
+  if (h && !log.off) _ajfPut(log.n, 'r:' + log.run + ':' + k, JSON.stringify({ h: h, k: k, v: r, at: Date.now() })).then(function () { if (log.off) _ajfDrop(log.n); });
+  if (d && d.n) { d.n = 0; _ajSync(log.n); }
+  return r;
+}
+var _RB_BACK = { p: null, over: false, t: 0 };
+function _rbKeeps() { return _mkCanSeal() && !(S.rb && S.rb._kept === -1); }
+var _RB_KEPT = ['placements', 'loops', 'sections', 'drops', 'sectionAdds', 'texts', 'strips', 'shape', 'keepRow', 'breaks', 'inserts', 'strippedLinks', 'aiAbsent', 'aiSecSeen',
+  'did', 'built', 'aiNote', 'aiExtra', 'prepared', 'foreign', 'barGone', 'previewed', 'docType', 'runN'];
+function _rbStateNow(x) { var o = {}; _RB_KEPT.forEach(function (k) { if (x[k] !== undefined) o[k] = x[k]; }); return o; }
+function _rbKeepSoon() {
+  var x = S.rb;
+  if (!x || x._gone || x._kept === -1 || !_mkCanSeal()) return;
+  if (_RB_BACK.t) clearTimeout(_RB_BACK.t);
+  _RB_BACK.t = setTimeout(function () { _RB_BACK.t = 0; if (S.rb === x) _rbKeep(x); }, _ajLeaving() ? 3000 : 400);
+}
+function _rbKeep(x) { return (x._keepP = (x._keepP || Promise.resolve()).then(function () { return _rbKeepOnce(x); }).catch(function (e) { console.warn('[carry on] the report is not kept:', e && e.message); })); }
+async function _rbKeepOnce(x) {
+  if (x._gone || x._kept === -1 || !x.b64) return;
+  if (!x.jid) x.jid = _mkNewId();
+  var n = 'b:' + x.jid, b64 = x.b64, t = await _ajfTab(), busy = function () { return x._gone || !!(x.aiRun && !x.aiRun.done); };
+
+  if (x._keptB64 !== b64) {
+    if (!t || !(await _ajfPut(n, 'file', JSON.stringify({ name: x.name, b64: b64, docType: x.docType, rt: typeof S._rbForRt === 'string' ? S._rbForRt : null })))) { x._kept = -1; if (x._log) x._log.off = true; return; }
+    x._keptB64 = b64;
+    x._kept = 1;
+  }
+  if (busy()) return;
+  var st = JSON.stringify(_rbStateNow(x));
+  if (st !== x._last) { if (!(await _ajfPut(n, 'state', st))) return; x._last = st; }
+  if (!busy() && (!_AJ.now[n] || _AJ.now[n].run)) _ajPut(n, { tab: t.tab, run: 0 });
+}
+function _rbKeepRun(x, had) {
+  if (!x || x._gone || x._kept === -1 || !_mkCanSeal()) return;
+  if (!x.jid) x.jid = _mkNewId();
+  var n = 'b:' + x.jid;
+  if (!had) x.runN = (x.runN || 0) + 1;
+  x._log = _ajfLog(n, x.runN, had);
+  if (had) return;
+  var first = JSON.stringify({ run: x.runN, at: Date.now(), extra: x.aiExtra || '', s: _rbStateNow(x) });
+  _rbKeep(x);
+  x._keepP = x._keepP.then(async function () {
+    var ok = x._kept > 0 && !x._gone && await _ajfPut(n, 'start', first), t = ok && await _ajfTab();
+    if (t && !x._gone && x.aiRun && !x.aiRun.done) _ajPut(n, { tab: t.tab, run: 1 });
+  }).catch(function () {});
+}
+function _rbKeepDrop(x) {
+  if (!x || x._gone) return;
+  x._gone = true;
+  if (x._log) x._log.off = true;
+  if (!x.jid) return;
+  _ajPut('b:' + x.jid, null);
+  (x._keepP || Promise.resolve()).then(function () { _ajfDrop('b:' + x.jid); });
+}
+function _rbComing() {
+  if (_RB_BACK.p) return !_RB_BACK.over;
+  var all = S.user && S.profile ? _ajAll() : {}, n = Object.keys(all).filter(function (k) { return k.slice(0, 2) === 'b:' && _ajfMine(all[k]); })[0];
+  if (!n || _AJ.now[n]) return false;
+  _rbBack(n);
+  return true;
+}
+function _rbBack(n) {
+  if (_RB_BACK.p || (S.rb && S.rb.digest)) return;
+  var here = S.page === 'report-builder';
+  if (here) _showLoading('Opening your report...');
+
+  var open = function () { return S._bootReady ? _ajfGoOn(n) : new Promise(function (r) { setTimeout(r, 100); }).then(open); };
+  _RB_BACK.p = open().then(function () { _RB_BACK.over = true; if (S.page === 'report-builder') render(); }).then(function () { if (here) _hideLoading(); }, function () { _RB_BACK.over = true; if (here) _hideLoading(); });
+}
+async function _rbGoOn(id, d) {
+  var n = 'b:' + id, f = await _ajfGet(n, 'file'), first = d.run ? await _ajfGet(n, 'start') : null, st = first ? null : await _ajfGet(n, 'state');
+  if (!f || (S.rb && S.rb.digest) || !canAccessPage('report-builder')) return false;
+  f = JSON.parse(f);
+  first = first ? JSON.parse(first) : null;
+  st = first ? first.s : st ? JSON.parse(st) : {};
+  if (f.rt && _rtById(f.rt)) S._rbForRt = f.rt;
+  await _rbLoad(new File([_mkUnB64(f.b64)], f.name), { jid: id, docType: f.docType, st: st, runN: first ? first.run : 0 });
+  if (!S.rb || S.rb.jid !== id) return false;
+  if (!first) { d.n = 0; _ajSync(n); return true; }
+  var had = await _ajfHad(n, first.run), last = had.reduce(function (y, r) { return Math.max(y, r.at || 0); }, 0);
+  _rbAiBuild({ extra: first.extra, ms: Math.max(0, last - first.at), had: had });
+  return true;
+}
 var _HPG = { q: [], run: null, form: null, going: false, timer: 0, tick: 0, until: 0, saving: null, asking: false };
 function _hpgFinding(j) { return (S.data.findings || []).find(function (f) { return f && f.id === j.fid; }) || null; }
-function _hpgOwns(ed) { var f = _HPG.form; return f && ed && f.contains(ed) && _HPG.q[0] ? _hpgFinding(_HPG.q[0]) : null; }
+function _hpgIn(f, fn) { var was = _HPG.asking; _HPG.asking = true; try { return _rtIn(f, fn); } finally { _HPG.asking = was; } }
+function _hpgOwns(ed) { var f = _HPG.form; return f && ed && f.contains(ed) ? (_EGA && _EGA.fid && !_HPG.going ? _egaF(_EGA.fid) : _HPG.q[0] ? _hpgFinding(_HPG.q[0]) : null) : null; }
+function _hpgTaken() {
+  var m = S.modal, c = _coConflict;
+  return Date.now() < _HPG.until || !!(m && m.type === 'finding') || !!(c && c.prev && c.prev.type === 'finding') || !!_fdAiRun || _fdGenBusy()
+    || !!(S._fdEdit && S._fdEdit.kind === 'facts');
+}
 function _hpgYield(ms) {
   if (ms) _HPG.until = Math.max(_HPG.until, Date.now() + ms);
   var r = _HPG.run;
   if (r && !r.finished) _genGone(r);
   else if (_HPG.form) { _HPG.form = null; _fdGenFormDrop(); }
 }
+async function _hpgKeys(rec, on) { while (on && Date.now() - on < 30000 && rec() && _e2eHasLocked(rec())) await new Promise(function (r) { setTimeout(r, 500); }); }
+function _hpFdBox(f, key) { var d = document.implementation.createHTMLDocument('').createElement('div'); d.innerHTML = _fdEditorFill(f, key, 'html'); return d; }
+var _HPU = { map: [], told: [], run: null, used: 0, at: 0, where: '' };
+['pointerdown', 'keydown'].forEach(function (t) {
+  document.addEventListener(t, function (e) { if (e.isTrusted && !(e.target && e.target.closest && e.target.closest('#ntDrawer, .nt-dock, .hp-fab'))) _HPU.used = Date.now(); }, true);
+});
 function _aiUseOn(fn) { try { return typeof window[fn] !== 'function' || !!window[fn](); } catch (e) { return false; } }
 function _aiUseRows() { return _AI_PURPOSES.concat(_aiUseOn('aiPhishingEnabled') ? ['phishing'] : [], _aiUseOn('aiSocEnabled') ? ['soc'] : [], _aiUseOn('aiGrcEnabled') ? ['grc'] : [], _aiUseOn('aiPurpleEnabled') ? ['purple'] : [], _aiUseOn('aiPentestEnabled') ? ['pentest'] : []); }
 function _aiUseLive(p) { var c = _aiModelsCache[_aiModelsWhere(p, true).key]; return (c && c.models) || null; }
@@ -122377,13 +123087,17 @@ function _aiUseApply(p) {
   });
 }
 var _EGA = null;
+var _EGD = null;
+var _egaDrawing = false;
 function _egaMay() {
   return !!(S.profile && typeof canEdit === 'function' && canEdit() && _aiEnabled()
     && (typeof assessmentsEnabled !== 'function' || assessmentsEnabled()));
 }
+function _egaA(aid) { return (S.data.assessments || []).find(function (x) { return x && x.id === aid; }) || null; }
+function _egaF(fid) { return (S.data.findings || []).find(function (x) { return x && x.id === fid; }) || null; }
 function _egaList(aid, phase) {
   return (S.data.findings || []).filter(function (f) {
-    if (!f || f.assessment_id !== aid || (typeof _isArchived === 'function' && _isArchived(f))) return false;
+    if (!f || f.assessment_id !== aid || (typeof _isArchived === 'function' && _isArchived(f)) || (typeof _isScanFinding === 'function' && _isScanFinding(f))) return false;
     return !phase || f.phase === phase;
   }).slice().sort(typeof _findingCmp === 'function' ? _findingCmp : function () { return 0; });
 }
@@ -122392,169 +123106,602 @@ function _egaHas(f) {
   var ev = typeof f.evidence === 'string' ? f.evidence : (f.evidence ? JSON.stringify(f.evidence) : '');
   return /<img\b/i.test(ev) || !!String(ev).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\[\]$/, '');
 }
-function _egaPhaseKey(a, phase) {
-  if (!phase || typeof _phSumPhases !== 'function') return '';
-  var x = _phSumPhases(a, 'es').filter(function (y) { return y.name === phase || (y.ph && y.ph.type === phase); })[0];
-  return x ? x.key : '';
+function _egaNeeds(f) { return _egaLacks(f, true).length > 0; }
+function _egaLacks(f, any) {
+  return _rtIn(f, function () {
+    var said = function (v) { return !!String(v == null ? '' : v).trim(); }, vals = _ffParseCustomVals(f) || {}, out = [];
+    var has = [['title', function () { return said(f.title); }],
+      ['description', function () { return !_ffEnabled('description') || _cfHasContent(f.description); }],
+      ['remediation', function () { return !_ffEnabled('remediation') || _cfHasContent(f.remediation); }],
+      ['assets', function () { return !_ffEnabled('affected_assets') || said(_fdEditorFill(f, 'affected_assets', 'lines')); }],
+      ['references', function () { return !_ffEnabled('references') || said(_fdEditorFill(f, 'references', 'refs')); }],
+      _ffEnabled('cvss') ? ['cvss', function () { return (Number(f.cvss) > 0 && said(f.cvss_vector)) || _cvssNought(f.cvss_vector); }] : ['severity', function () { return said(f.severity); }],
+      ['cwe', function () { return !_ffEnabled('cwe') || (said(f.cwe) && !/^cwe-0?$/i.test(String(f.cwe).trim())); }],
+      ['category', function () { return !_ffEnabled('category') || said(f.category); }]]
+      .concat((_ffCustomEnabled() || []).filter(function (cf) { return cf && cf.id; }).map(function (cf) { return ['cf:' + cf.id, function () { return _cfHasContent(vals[cf.id]); }]; }));
+    for (var i = 0; i < has.length; i++) if (!has[i][1]()) { out.push(has[i][0]); if (any) return out; }
+    if (!_ffEnabled('evidence')) return out;
+
+    try { var ed = _hpFdBox(f, 'evidence'); if (_evNeedsLayout(ed) || (out.length && (_evNotes(ed).length || _evBoxLoose(ed, true).lines))) out.push('evidence'); } catch (e) {}
+    return out;
+  });
 }
-function _egaButton(aid, phase, list) {
-  if (!_egaMay() || !list || !list.length) return '';
-  var busy = !!_EGA;
-  return '<button class="btn btn-secondary btn-sm ega-btn" onclick="_egaStart(' + jsArg(aid) + ',' + jsArg(phase || '') + ')"' + (busy ? ' disabled' : '')
-    + ' title="' + esc(phase ? 'Writes the empty fields of this phase’s findings from their evidence, then its executive summary if it is empty'
-      : 'Writes the empty fields of every finding from its evidence, then the executive summary if it is empty') + '">' + IC.ai + ' Generate All</button>';
+function _egaWhat(x) {
+  x = String(x == null ? '' : x);
+  return { whole: x === '*', phase: x.indexOf('f:') === 0 ? x.slice(2) : '' };
 }
-async function _egaStart(aid, phase) {
-  phase = phase || '';
+function _egaName(aid, w) { return w && w.one ? 'f:' + w.one : 'g:' + aid; }
+function _egaNote(R) {
+  _ajPut(_egaName(R.aid, R.w), { aid: R.aid, w: R.w, picks: R.picks, extra: R.extra || '', ms: Date.now() - R.t0,
+    done: R.units.filter(function (u) { return /^(done|part|fail|kept|gone)$/.test(u.state); }).map(function (u) { return { kind: u.kind, area: u.area, key: u.key, state: u.state, wrote: u.wrote }; }) });
+}
+async function _egaGoOn(id, d) {
+  if (!d.aid || !d.w || !_egaMay()) return false;
+  if (_workAnyLight([d.aid])) { try { await _workEnsure([d.aid], { retry: true }); } catch (e) {} }
+  await _hpgKeys(function () { return d.w.one ? _egaF(d.w.one) : _egaList(d.aid, d.w.phase).filter(_e2eHasLocked)[0] || _egaA(d.aid); }, Date.now());
+  return _egaNext(d);
+}
+var _egaLater = [];
+function _egaNext(d) {
+  if (!_egaA(d.aid)) return false;
+  if (_EGA) { _egaLater.push(d); return true; }
+  return _egaBegin(d.aid, d.w, d.picks, d.extra, d);
+}
+function _egaBtnHtml(aid, what, label, title) {
+  return '<button type="button" class="btn btn-secondary btn-sm ega-btn" onclick="_egaStart(' + jsArg(aid) + ',' + jsArg(what) + ')"' + (_EGA ? ' disabled' : '')
+    + ' title="' + esc(title) + '">' + IC.ai + ' ' + esc(label) + '</button>';
+}
+function _egaButton(aid, phase, list, label) {
+  if (!_egaMay() || !(list || []).some(function (f) { return !(typeof _isScanFinding === 'function' && _isScanFinding(f)); })) return '';
+  return _egaBtnHtml(aid, phase ? 'f:' + phase : 'f', label || 'Generate All', phase ? 'Writes what is still empty in this phase’s findings, from their evidence' : 'Writes what is still empty in every finding, from its evidence');
+}
+function _egaWholeButton(a) {
+  if (!a || !_egaMay() || !_egaList(a.id, '').length) return '';
+  return _egaBtnHtml(a.id, '*', 'Generate All', 'Writes what is still empty on the whole assessment: its findings, its summaries and its sections');
+}
+function _egaAreas(a) {
+  return _rtIn(a, function () {
+    var out = [], kept = _egaPicks(), can = _egaList(a.id, '').filter(_egaHas), left = can.filter(_egaNeeds).length;
+    if (can.length) out.push({ k: 'findings', label: _smLabel('findings'), parts: [], left: left, on: true,
+      say: !left ? 'Written' : left === can.length ? left + ' to write' : left + ' of ' + can.length + ' to write' });
+    var add = function (k, label, parts, on, say) {
+      var n = parts.filter(function (p) { return !p.has; }).length;
+      out.push({ k: k, label: label, parts: parts, left: n, on: k !== 'rs' && typeof kept[k] === 'boolean' ? kept[k] : on,
+        say: !n ? 'Written' : say || (parts.length > 1 ? n + ' of ' + parts.length + ' parts to write' : 'Empty') });
+    };
+    var rt = _esRetestTally(_sumFindings(a.id));
+    ['es', 'rs'].forEach(function (kind) {
+      var name = _phSumLabel(kind);
+      if (!_smEnabled(_phSumSec(kind)) || (kind === 'rs' && !rt.n)) return;
+      var parts = [{ key: kind, label: name, has: _phSumHas(kind === 'es' ? a.exec_summary : a.retest_summary) }];
+      if (_phSumMode(a, kind) !== 'one') _phSumPhases(a, kind).forEach(function (x) { parts.push({ key: x.key, label: name + ', ' + x.name, has: _phSumHas(_phSumText(a, x)) }); });
+
+      add(kind, name, parts, kind === 'es', kind === 'rs' && rt.asked ? rt.asked + ' retest' + (rt.asked === 1 ? '' : 's') + ' still without a result' : '');
+    });
+    if (_smEnabled('caveats')) add('caveats', _smLabel('caveats'), [{ key: 'caveats', label: _smLabel('caveats'), has: _cfHasContent(a.caveats) }], false);
+    var vals = _smParseVals(a), by = {};
+    (_smCustomEnabled() || []).forEach(function (cs) { by[cs.id] = cs; });
+    _smOrder().forEach(function (id) {
+      var cs = by[id];
+      if (!cs || id === 'source_ip') return;
+      var ps = !!_smPresetOf(id), own = !!_rtOwnPrompt('cs', id) || !_afSectionPromptIsShipped(cs);
+      add(id, cs.label.trim(), [{ key: id, label: cs.label.trim(), has: _cfHasContent(vals[id] || '') }], own || !(ps || /^(number|date|url)$/.test(_cffType(cs))),
+        ps && _smPresetOwnWords(a, id) ? 'The report’s own words' : '');
+    });
+    return out;
+  });
+}
+function _egaPicks() { try { return JSON.parse(localStorage.getItem('pental_ega_areas') || '{}') || {}; } catch (e) { return {}; } }
+async function _egaStart(aid, what) {
+  what = what || 'f';
   if (_EGA) { toast('Generate All is already writing. Stop it first, or let it finish.', 'info'); return; }
   if (!_aiEnabled()) { toast('Set up an AI provider in Settings, AI first', 'error'); return; }
   if (!_egaMay()) return;
   if (typeof _workReady === 'function' && typeof _workAnyLight === 'function' && _workAnyLight([aid]) && !(await _workReady([aid]))) return;
-  var a = (S.data.assessments || []).find(function (x) { return x.id === aid; });
+  var a = _egaA(aid), w = _egaWhat(what);
   if (!a) return;
-  var all = _egaList(aid, phase), list = all.filter(_egaHas), none = all.length - list.length;
+  var all = _egaList(aid, w.phase), list = all.filter(_egaHas);
   if (!list.length) { toast(all.length ? 'None of these findings has evidence or a title to write from yet' : 'There are no findings to write yet', 'info'); return; }
-  var many = list.length !== 1;
-  var key = _egaPhaseKey(a, phase);
-  var msg = 'Writes every empty field of ' + (many ? 'the ' + list.length + ' findings' : 'the finding') + ' ' + (phase ? 'in ' + esc(phase) : 'on this engagement')
-    + ' from ' + (many ? 'their' : 'its') + ' evidence, one at a time, then ' + (key ? 'the phase’s' : 'the') + ' executive summary if it is still empty. Anything already written is kept, and each finding is saved as it is finished (a draft stays a draft).'
-    + (none ? ' ' + (none === 1 ? 'One finding has' : none + ' findings have') + ' no evidence or title yet, and ' + (none === 1 ? 'is' : 'are') + ' left as ' + (none === 1 ? 'it is' : 'they are') + '.' : '');
-  if (!(await confirmAsync(msg, { title: 'Generate All', confirmText: 'Generate All' }))) return;
-  _EGA = { aid: aid, phase: phase, ids: list.map(function (f) { return f.id; }), at: 0, done: 0, failed: [], stopped: false, halted: '', step: 'findings', title: '', summary: '', none: none,
-    t0: Date.now(), notes: [] };
-  _egaBar();
-  try {
-    for (var i = 0; i < _EGA.ids.length; i++) {
-      if (_EGA.stopped) break;
-      var f = (S.data.findings || []).find(function (x) { return x.id === _EGA.ids[i]; });
-      if (!f) continue;
-      _EGA.at = i + 1; _EGA.title = String(f.title || '').trim() || 'Untitled';
-      _egaBar();
-      if ((await _egaOne(aid, f)) === 'halt') break;
-    }
-    if (!_EGA.halted && !_EGA.stopped) {
-      _EGA.step = 'summary'; _EGA.title = '';
-      _egaBar();
-      await _egaSummary(a, phase, key);
-    }
-  } finally {
-    var r = _EGA;
-    _EGA = null;
-    _egaBar();
-    _egaSaid(r);
-    try { render(); } catch (e) {}
-  }
-}
-window._egaStart = _egaStart;
-async function _egaOne(aid, f) {
-  var name = String(f.title || '').trim() || 'Untitled';
-
-  var here = function () {
-    var ti = document.getElementById('mTi'), mc = ti && ti.closest ? ti.closest('.modal-content') : null;
-    return !!(S.modal && S.modal.type === 'finding' && S.modal.id === f.id && ti && !(mc && mc.__mkDone));
-  };
-  try {
-    await openM('finding', f.id, aid);
-    await _mReady(here);
-    if (!here()) { _EGA.failed.push(name + ': its dialog did not open'); return S.modal ? 'halt' : 'next'; }
-    await generateAllFindingFields();
-
-    if (!here()) { _EGA.halted = name; return 'halt'; }
-    var t0 = Date.now();
-    await saveFinding(f.id, aid, { stay: true });
-    var sv = S._findingSavedAt;
-    if (!(sv && sv.id === f.id && sv.at >= t0)) { _EGA.halted = name; return 'halt'; }
-    if (here()) closeM();
-    _EGA.done++;
-    return 'next';
-  } catch (e) {
-    _EGA.failed.push(name + ': ' + (_errMsg(e) || 'it could not be written'));
-    if (here() && !_mIsDirty()) { closeM(); return 'next'; }
-    _EGA.halted = name;
-    return 'halt';
-  }
-}
-async function _egaSummary(a, phase, key) {
-  await openM('execsummary', a.id);
-  await _mReady(function () { return S.modal && S.modal.type === 'execsummary' && document.querySelector('.modal-overlay #execSummaryEditor, .modal-overlay .phs-ed[data-phs-key]'); });
-  if (!S.modal || S.modal.type !== 'execsummary') { _EGA.summary = 'unopened'; return; }
-  var has = function (el) { return !!el && (typeof _phSumHas === 'function' ? _phSumHas(el.innerHTML) : !!String(el.textContent || '').trim()); };
-  var eds = function () { return Array.prototype.slice.call(document.querySelectorAll('.modal-overlay .phs-ed[data-phs-key]')).filter(function (e) { return String(e.getAttribute('data-phs-key')).slice(0, 2) === 'es'; }); };
-  var main = document.getElementById('execSummaryEditor');
-  var wrote = false;
-  try {
-    if (phase && key) {
-      var el = eds().filter(function (e) { return e.getAttribute('data-phs-key') === key; })[0];
-      if (el && !has(el)) {
-        await generatePhaseSummary(a.id, key);
-        el = eds().filter(function (e) { return e.getAttribute('data-phs-key') === key; })[0];
-        wrote = has(el);
-      }
-    } else if ((main && !has(main)) || eds().some(function (e) { return !has(e); })) {
-      await generateEveryPhaseSummary(a.id, 'es', true);
-      wrote = true;
-    }
-  } catch (e) { _EGA.failed.push('The executive summary: ' + (_errMsg(e) || 'it could not be written')); }
-  if (!S.modal || S.modal.type !== 'execsummary') { _EGA.summary = wrote ? 'unsaved' : 'kept'; return; }
-  if (wrote) { await saveExecSummary(a.id); _EGA.summary = 'written'; }
-  else { closeM(); _EGA.summary = 'kept'; }
-}
-function _egaQuiet() { return !!_EGA && !_EGA.halted; }
-function _egaNote(kind, what) { if (_EGA) _EGA.notes.push({ kind: kind, what: what, title: _EGA.step === 'summary' ? '' : _EGA.title }); }
-function _egaSaid(r) {
-  if (!r) return;
-  var n = r.ids.length, where = r.phase ? ' in ' + r.phase : '';
-  if (r.halted) {
-    toast('Generate All stopped at “' + r.halted + '”: it was not saved, and is open for you as it is. ' + r.done + ' of ' + n + ' written before it.', 'warning');
+  if (w.whole ? !_egaAreas(a).some(function (r) { return r.left; }) : !list.some(_egaNeeds)) {
+    toast(w.whole ? 'Everything on this assessment is already written' : list.length === 1 ? 'Every part of this finding is already written' : 'Every part of these findings is already written', 'info');
     return;
   }
-  var secs = typeof _genSecs === 'function' ? _genSecs(Date.now() - (r.t0 || Date.now())) : '';
-  var took = secs ? ' (' + secs + ')' : '';
-  var count = (r.done === n ? String(n) : r.done + ' of ' + n) + ' finding' + (n === 1 ? '' : 's') + where;
-  var msg;
-  if (r.stopped) msg = 'Stopped: ' + count + ' written' + took + '.';
-  else if (r.summary === 'written') msg = count + ' and ' + (r.phase ? 'its' : 'the') + ' executive summary written' + took + '.';
-  else msg = count + ' written' + took + '.' + (r.summary === 'kept' ? ' The executive summary already had words, so it was kept.' : '');
+  if (_EGD) _egaPut();
+  return openM('ega', aid, what);
+}
+window._egaStart = _egaStart;
+function renderEgaModal() {
+  var m = S.modal, a = _egaA(m.id), w = _egaWhat(m.extra);
+  var h = '<div class="modal-header"><h2 class="modal-title">Generate All</h2><button class="btn-close" onclick="closeM()" title="Close">&times;</button></div><div class="modal-body ega-dlg">';
+  if (!a) return h + '<p class="text-muted">That engagement is not there any more.</p></div>';
+  var any = true;
+  if (w.whole) {
+    var areas = _egaAreas(a);
+    any = areas.some(function (r) { return r.left && r.on; });
+    h += '<p class="ega-says">Writes what is still empty, an area at a time. Anything already written stays as it is.</p><div class="ega-areas" role="group" aria-label="What to write" data-nodirty>';
+    areas.forEach(function (r) {
+      h += r.left ? '<label class="ega-area"><input type="checkbox" value="' + esc(r.k) + '"' + (r.on ? ' checked' : '') + ' onchange="_egaTick(this)"><span class="ega-an">' + esc(r.label) + '</span><span class="ega-as">' + esc(r.say) + '</span></label>'
+        : '<div class="ega-area is-kept"><span class="ega-ok" aria-hidden="true">' + _GEN_IC.done + '</span><span class="ega-an">' + esc(r.label) + '</span><span class="ega-as">' + esc(r.say) + '</span></div>';
+    });
+    h += '</div>';
+  } else {
+    var all = _egaList(a.id, w.phase), list = all.filter(_egaHas), n = list.filter(_egaNeeds).length, none = all.length - list.length, whole = list.length - n;
+    h += '<p class="ega-says">Writes what is still empty in ' + (n === 1 ? 'one finding' : n + ' findings') + (w.phase ? ' in ' + esc(w.phase) : '') + ', from ' + (n === 1 ? 'its' : 'their') + ' evidence, one at a time. Anything already written stays as it is, and a draft stays a draft.</p>'
+      + (whole ? '<p class="ega-says">' + (whole === 1 ? 'One more is' : whole + ' more are') + ' already written.</p>' : '')
+      + (none ? '<p class="ega-says">' + (none === 1 ? 'One has' : none + ' have') + ' no evidence or title yet, and ' + (none === 1 ? 'is' : 'are') + ' left as ' + (none === 1 ? 'it is' : 'they are') + '.</p>' : '');
+  }
+  return h + '</div><div class="modal-footer"><button class="btn btn-ghost" onclick="closeM()">Cancel</button>'
+    + _aixWrap('<button type="button" class="btn btn-primary" id="egaGo" onclick="_egaGo()"' + (any ? '' : ' disabled') + '>' + IC.ai + ' Generate All</button>', 'all', 'egaGo', 'Generate All', { cls: 'btn btn-primary', verb: 'Generate All' })
+    + '</div>';
+}
+function _egaTicked() {
+  return Array.prototype.slice.call(document.querySelectorAll('.modal-overlay .ega-area input')).filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+}
+function _egaTick(x) {
+  if (x.value !== 'findings' && x.value !== 'rs') { var k = _egaPicks(); k[x.value] = !!x.checked; try { localStorage.setItem('pental_ega_areas', JSON.stringify(k)); } catch (e) {} }
+  var b = document.getElementById('egaGo');
+  if (b) b.disabled = !_egaTicked().length;
+}
+window._egaTick = _egaTick;
+function _egaGo() {
+  var m = S.modal;
+  if (!m || m.type !== 'ega' || _EGA) return;
+  var w = _egaWhat(m.extra), extra = _aixGet('all', m), picks = w.whole ? _egaTicked() : null;
+  if (picks && !picks.length) return;
+  if (extra) _aixKeepNow('all', extra, m, true);
+  closeM();
 
-  var left = {}, order = [];
-  r.notes.forEach(function (x) {
-    if (x.kind !== 'finding') return;
-    x.what.fails.forEach(function (l) { if (!left[l]) { left[l] = 0; order.push(l); } left[l]++; });
+  _ajHold(_egaName(m.id, w)).then(function (mine) {
+    if (!mine) { toast('Generate All is writing this in another tab', 'info'); return; }
+    _egaBegin(m.id, w, picks, extra);
+  });
+}
+window._egaGo = _egaGo;
+function _egaPlan(a, w, picks) {
+  var out = [], has = function (k) { return !picks || picks.indexOf(k) >= 0; };
+  if (has('findings')) _egaList(a.id, w.phase).filter(function (f) { return (!w.one || f.id === w.one) && _egaHas(f) && _egaNeeds(f); })
+    .forEach(function (f) { out.push({ kind: 'finding', key: f.id, label: String(f.title || '').trim() || 'Untitled', state: 'wait', wrote: [], fails: [], notes: [] }); });
+  if (w.whole) _egaAreas(a).forEach(function (r) {
+    if (r.k !== 'findings' && has(r.k)) r.parts.forEach(function (p) { if (!p.has) out.push({ kind: 'text', area: r.k, key: p.key, label: p.label, state: 'wait', wrote: [], fails: [], notes: [] }); });
+  });
+  return out;
+}
+function _egaParts(a) {
+  return _rtIn(a, function () {
+    var out = [], add = function (k, label) { out.push({ key: k, label: label }); };
+    if (_ffEnabled('evidence')) add('evidence', _ffLabel('evidence'));
+    add('title', _ffLabel('title'));
+    [['description', 'description'], ['affected_assets', 'assets'], ['remediation', 'remediation'], ['cvss', 'cvss']].forEach(function (p) { if (_ffEnabled(p[0])) add(p[1], _ffLabel(p[0])); });
+    if (!_ffEnabled('cvss')) add('severity', _ffLabel('severity'));
+    ['cwe', 'category'].forEach(function (k) { if (_ffEnabled(k)) add(k, _ffLabel(k)); });
+    (_ffCustomEnabled() || []).forEach(function (cf) { if (cf && cf.id) add('cf:' + cf.id, cf.label || 'Field'); });
+    if (_ffEnabled('references')) add('references', _ffLabel('references'));
+    return out;
+  });
+}
+function _egaBegin(aid, w, picks, extra, was) {
+  var a = _egaA(aid), units = a ? _egaPlan(a, w, picks) : [], old = (was && was.done) || [];
+  if (!a || _EGA) return false;
+  if (was) {
+    old = old.map(function (u) {
+      var f = u.kind === 'finding' ? _egaF(u.key) : null, left = units.filter(function (y) { return y.kind === u.kind && y.key === u.key; })[0];
+      if (left && !/^(part|fail)$/.test(u.state)) return null;
+      if (left) units.splice(units.indexOf(left), 1);
+      var label = f ? String(f.title || '').trim() || 'Untitled' : _egaLabel(a, u);
+      return label ? { kind: u.kind, area: u.area, key: u.key, label: label, state: u.state, wrote: u.wrote || [], fails: [], notes: [] } : null;
+    }).filter(Boolean);
+    if (!units.length) return false;
+  }
+  if (!units.length) { toast('Nothing is left to write', 'info'); return false; }
+  units = old.concat(units);
+  _egaPut(true);
+  var R = _EGA = _EGD = { aid: aid, w: w, picks: picks, extra: extra || '', units: units, parts: _egaParts(a), place: {}, fid: '', run: null, hold: '', bad: 0,
+    t0: Date.now(), t1: 0, stopping: false, over: false, why: '', ctl: typeof AbortController === 'function' ? new AbortController() : { signal: { aborted: false }, abort: function () { this.signal.aborted = true; } } };
+  if (was && was.ms) R.t0 -= was.ms;
+  _egaList(aid, '').forEach(function (f, i) { R.place[f.id] = i; });
+  _egaNote(R);
+  R.tick = setInterval(_egaDock, 1000);
+  _egaBtns();
+  _egaDock();
+  _egaDraw();
+  _egaRun(R);
+  return true;
+}
+function _egaLabel(a, u) {
+  var hit = '';
+  _egaAreas(a).forEach(function (r) { r.parts.forEach(function (p) { if (r.k === u.area && p.key === u.key) hit = p.label; }); });
+  return hit;
+}
+async function _egaRun(R) {
+  try {
+    if (R.units.some(function (u) { return u.kind === 'text'; })) await _ensurePdfTemplates();
+    for (var i = 0; i < R.units.length && !R.stopping; i++) {
+      var u = R.units[i];
+      if (u.state !== 'wait') continue;
+      if (u.kind === 'finding') { await _egaFinding(R, u); _egaJudge(R, u); }
+
+      else if (u.area === 'es' || u.area === 'rs') { await _egaText(R, u); _egaJudge(R, u); }
+      else await _egaMany(R, R.units.slice(i).filter(function (y) { return y.state === 'wait'; }));
+    }
+  } catch (e) { console.warn('[generate all]', e); R.why = _errMsg(e) || 'it could not go on'; }
+  _egaEnd(R);
+}
+function _egaJudge(R, u) {
+  if (R.stopping) return;
+  _egaNote(R);
+  var none = u.fails.length > 0 && !u.wrote.length;
+  R.bad = none ? R.bad + 1 : 0;
+  if (!u.limit && R.bad < 2) return;
+  R.why = u.limit || u.fails[0].why || 'the AI did not answer';
+  R.stopping = true;
+}
+async function _egaMany(R, list) {
+  var next = 0, lane = async function () { while (next < list.length && !R.stopping) { var u = list[next++]; await _egaText(R, u); _egaJudge(R, u); } }, lanes = [];
+  for (var i = 0; i < Math.max(1, Math.min(_genLanes(), list.length)); i++) lanes.push(lane());
+  await Promise.all(lanes);
+}
+async function _egaWait(R, why) {
+  var w;
+  while (!R.stopping && (w = why())) { if (R.hold !== w) { R.hold = w; _egaDock(); } await new Promise(function (r) { setTimeout(r, 300); }); }
+  if (R.hold) { R.hold = ''; _egaDock(); }
+}
+function _egaAway() { return !S.user || !S.profile || (typeof _isMfaValid === 'function' && !_isMfaValid()) ? 'Paused until you are signed in' : ''; }
+async function _egaFinding(R, u) {
+  u.state = 'run'; R.fid = u.key;
+  _egaLight(); _egaDock();
+  for (;;) {
+    await _egaWait(R, function () { return _egaAway() || (_hpgTaken() ? 'Paused while a finding is being edited' : _HPG.going || _HPG.form ? 'After the finding the AI helper is writing' : ''); });
+    if (R.stopping) break;
+    var f = _egaF(u.key);
+    if (!f || _isArchived(f)) { u.state = 'gone'; break; }
+    if (_e2eHasLocked(f)) { u.fails = [{ label: 'It', why: _HP_LOCKED }]; break; }
+    u.label = String(f.title || '').trim() || 'Untitled';
+    if (!(await _egaWrite(R, u, f))) break;
+  }
+  if (u.state === 'run') u.state = R.halted ? 'stop' : u.fails.length ? (u.wrote.length ? 'part' : 'fail') : R.stopping ? 'stop' : u.wrote.length ? 'done' : 'kept';
+  R.fid = ''; R.run = null;
+  _egaLight(); _egaDraw(); _egaDock();
+}
+async function _egaWrite(R, u, f) {
+  var form = _HPG.form = _hpgIn(f, function () { return _fdGenFormMake(f); });
+  try { await resolveStorageImages(form); } catch (e) {}
+  if (_HPG.form !== form) return true;
+  if (!form.isConnected || _hpgTaken() || R.stopping) { _hpgYield(); return true; }
+  var ed = document.getElementById('evidenceEditor'), shots = [];
+  try { if (ed && _aiCanSeeImages()) shots = _evidenceImagesForAI(); } catch (e) {}
+  var steps = _hpgIn(f, function () { return _genFindingSteps(ed, shots); });
+  steps.forEach(function (s) {
+    var go = s.run;
+    s.run = function (o) {
+
+      var was = [window._scopeByPhase, window._scopeFlat, pendingEvidence];
+      try {
+        if (s.key === 'assets') { var sc = _findingScopeLists(f.assessment_id); window._scopeByPhase = sc.byPhase; window._scopeFlat = sc.flat; }
+        return _hpgIn(f, function () { return go(o); });
+      } finally { window._scopeByPhase = was[0]; window._scopeFlat = was[1]; pendingEvidence = was[2]; }
+    };
+  });
+  var on = function () { return S.page === 'finding-detail' && !!S.currentFinding && S.currentFinding.id === u.key; };
+  var run = _genRun({
+    kind: 'ega', fid: u.key, aid: f.assessment_id, title: 'Generating from the evidence', form: form, formId: 'fdGenForm', mref: { ega: u.key }, host: null,
+    steps: steps, groups: [['mCv', 'mCvVec', 'cvssPickBtn', 'mSv']], notes: [], left: _fdGenLeft,
+    alive: function (r) { return _genLive(r.cfg.form); },
+    begin: function (r) { r.extra = R.extra; r.cur = _hpgIn(f, function () { return _fdGenCurOf(_fdGenRec(r) || {}); }); S._aiImagesRefused = ''; },
+    end: function () { _HPG.run = null; _HPG.form = null; _fdGenFormDrop(); },
+    commit: function (r, s) { return (_HPG.saving = _fdGenCommit(r, s)); },
+    hold: function (r, s, lit) { if (on()) _fdGenHold(r, s, lit); _egaDockSoon(); },
+    draw: function () { if (on()) _egaDraw(); }
+  });
+  if (!run.finished) { _HPG.run = R.run = run; _egaDock(); }
+  try { await run.promise; } finally { if (_HPG.run === run) _HPG.run = null; }
+  var over = run.steps.filter(function (s) { return !s.hidden; });
+  over.forEach(function (s) { if (((s.state === 'done' && s.cols && Object.keys(s.cols).length) || s.state === 'lib') && u.wrote.indexOf(s.label) < 0) u.wrote.push(s.label); });
+  u.notes = run.notes.slice();
+  if (run.gone) { R.run = null; R.first = ''; if (!R.stopping) return true; }
+  u.fails = over.filter(function (s) { return s.state === 'fail'; }).map(function (s) { return { label: s.label, why: String(s.note || '').slice(0, 200) }; });
+  over.forEach(function (s) { if (s.state === 'fail' && s.limit) u.limit = String(s.note || ''); });
+  return false;
+}
+function _egaPhase(a, key) { var k = /^(es|rs):/.exec(key); return k ? _phSumPhases(a, k[1]).filter(function (x) { return x.key === key; })[0] || null : null; }
+function _egaAsk(a, u) {
+  if (u.key === 'es') return _esAsk(a).concat(4096);
+  if (u.key === 'rs') return _rsAsk(a).concat(4096);
+  if (u.area === 'es' || u.area === 'rs') { var x = _egaPhase(a, u.key); return x ? _phSumAsk(a, u.area, x).concat(4096) : null; }
+  if (u.area === 'caveats') return _secAsk(a, 'caveats', null, false, '');
+  var cs = _smCustomById(u.key);
+  return cs ? _secAsk(a, u.key, cs, _cffType(cs) !== 'html', '') : null;
+}
+function _egaTake(u, out) {
+  if (u.area === 'es' || u.area === 'rs') return sanitizeHtml(_aiSummaryHtml(out));
+  var cs = u.area === 'caveats' ? null : _smCustomById(u.key);
+  if (!cs || _cffType(cs) === 'html') return sanitizeHtml(_aiHtmlFromReply(out));
+  var got = _fsAiAccept(cs, out);
+  if (got.why) throw new Error(got.why);
+  return _smStore(cs, got.value);
+}
+function _egaSays(row, u) {
+  var vals = _smParseVals(row), x = _egaPhase(row, u.key);
+  return u.key === 'es' ? row.exec_summary : u.key === 'rs' ? row.retest_summary : u.key === 'caveats' ? row.caveats : x ? _phSumText(row, x) : vals[u.key];
+}
+function _egaOpen(R, u) {
+  var m = S.modal, t = m && m.id === R.aid ? m.type : '';
+  return u.area === 'es' ? /^(exec|execsummary)$/.test(t) || (t === 'phasesum' && m.extra === u.key) : u.area === 'rs' ? t === 'retestsummary' || (t === 'phasesum' && m.extra === u.key)
+    : u.area === 'caveats' ? t === 'editcaveats' : t === 'customsummary' && m.extra === u.key;
+}
+async function _egaText(R, u) {
+  var hold = function () { return _egaAway() || (_egaOpen(R, u) ? 'Paused while you have it open' : ''); };
+  await _egaWait(R, hold);
+  if (R.stopping) return;
+  u.state = 'run';
+  _egaDraw(); _egaDock();
+  try {
+    var a = _egaA(R.aid);
+    if (!a) { u.state = 'gone'; return; }
+    if (_e2eHasLocked(a)) throw new Error(_HP_LOCKED);
+    if (_cfHasContent(_egaSays(a, u) || '')) { u.state = 'kept'; return; }
+    var ask = _hpgIn(a, function () { return _egaAsk(a, u); });
+    if (!ask) { u.state = 'gone'; return; }
+    var out = await callAI(ask[0], ask[1], ask[2], { signal: R.ctl.signal, extra: R.extra || undefined, _noImages: true, onRateLimit: function (s) { u.until = Date.now() + Math.max(1, s || 1) * 1000; _egaDock(); } });
+    u.until = 0;
+    var html = _hpgIn(a, function () { return _egaTake(u, String(out == null ? '' : out)); });
+    if (!_cfHasContent(html || '')) { if (String(out || '').trim()) { u.state = 'kept'; return; } throw new Error('the model sent back nothing'); }
+    await _egaWait(R, hold);
+    if (R.stopping) { u.state = 'stop'; return; }
+    var save = function () { return _egaKeep(R, u, html); };
+    u.state = await (R.saving = (R.saving || Promise.resolve()).then(save, save));
+    if (u.state === 'done') u.wrote = [u.label];
+  } catch (e) {
+    if (R.stopping || R.ctl.signal.aborted) u.state = 'stop';
+    else { u.state = 'fail'; u.fails = [{ label: u.label, why: _genWhy(e) }]; if (e && e.rateLimited) u.limit = _genWhy(e); }
+  } finally { u.until = 0; _egaDraw(); _egaDock(); }
+}
+async function _egaKeep(R, u, html) {
+  var a = _egaA(R.aid), x = a && _egaPhase(a, u.key);
+  if (x && x.alt) {
+
+    _phsMoves = [[x.alt, x.key]];
+    if (!(await _phPartMoveChoices(R.aid))) throw new Error('the phase’s switches could not be moved with its words');
+  }
+  var r = await _coUpdate('assessments', R.aid, function (row) {
+    if (_cfHasContent(_egaSays(row, u) || '')) return { refuse: 'kept', already: true };
+    if (u.key === 'es') return { patch: { exec_summary: html } };
+    if (u.key === 'rs') return { patch: { retest_summary: html } };
+    if (u.key === 'caveats') return { patch: { caveats: html } };
+    var v = {};
+    if (x && x.alt) v[x.alt] = '';
+    v[u.key] = html;
+    return { patch: { summary_sections: _phSumMerged(row, v) } };
+  }, { verWhy: 'ai' });
+  if (r.ok) return 'done';
+  if (r.refused === 'kept') return 'kept';
+  throw new Error('written, but not saved: ' + (r.deleted ? 'the engagement has been deleted' : r.busy ? 'it kept being changed while it was saved' : r.refused === '' ? 'your account cannot change it' : 'it could not be saved'));
+}
+function _egaStop() {
+  var R = _EGA;
+  if (!R || R.stopping) return;
+  R.stopping = R.halted = true;
+  try { R.ctl.abort(); } catch (e) {}
+  if (R.run) _genStop(R.run);
+  _egaDock();
+}
+window._egaStop = _egaStop;
+function _egaDid(R) {
+  var got = R.units.filter(function (u) { return u.wrote.length && u.state !== 'stop'; });
+  return { f: got.filter(function (u) { return u.kind === 'finding'; }).length, t: got.filter(function (u) { return u.kind === 'text'; }).map(function (u) { return u.label; }) };
+}
+function _egaEnd(R) {
+  clearInterval(R.tick);
+  R.units.forEach(function (u) { if (u.state === 'wait' || u.state === 'run') u.state = 'stop'; });
+  R.over = true; R.t1 = Date.now(); R.fid = ''; R.run = null; R.hold = '';
+  if (_EGA === R) _EGA = null;
+  _ajPut(_egaName(R.aid, R.w), null);
+  if (_egaLater.length) setTimeout(function () { var d = _egaLater.shift(); if (d && _egaNext(d) === false) _ajPut(_egaName(d.aid, d.w), null); }, 1200);
+  var d = _egaDid(R), did = (d.f ? [d.f + ' finding' + (d.f === 1 ? '' : 's')] : []).concat(d.t);
+  if (did.length && S.profile) { try { addTimelineEvent(R.aid, 'Generate All wrote ' + _genList(did)); } catch (e) {} }
+  _GLD.aid = R.aid; _GLD.until = Date.now() + 5000;
+  _egaBtns();
+  _egaDraw();
+  _egaDock();
+  _hpgSoon(300);
+  setTimeout(function () { try { generateMissingJobCodes(); } catch (e) {} }, 1500);
+}
+function _egaAgain() {
+  var R = _EGD;
+  if (!R || !R.over || _EGA || !_egaMay()) return;
+  _egaBegin(R.aid, R.w, R.picks, R.extra);
+}
+function _egaDraw() { _rtDueTheirs = true; _rtRender(); }
+function _egaBtns() { Array.prototype.forEach.call(document.querySelectorAll('.ega-btn'), function (b) { b.disabled = !!_EGA; }); }
+function _egaCmp(aid) {
+  var R = _EGA;
+  if (!R || R.aid !== aid) return _findingCmp;
+  return function (x, y) {
+    var p = R.place[x.id], q = R.place[y.id];
+    return p == null && q == null ? _findingCmp(x, y) : p == null ? 1 : q == null ? -1 : p - q;
+  };
+}
+function _egaCols(aid, c) {
+  if (_EGA && _EGA.aid === aid && _EGA.units.some(function (u) { return u.kind === 'finding'; })) ['category', 'cvss', 'cwe'].forEach(function (k) { if (!c[k] && _ffEnabled(k)) c[k] = true; });
+  return c;
+}
+function _egaOn(fid) { return !!_EGA && !!fid && _EGA.fid === fid; }
+function _egaLight() {
+  Array.prototype.forEach.call(document.querySelectorAll('.ega-on'), function (el) { if (!_egaOn(el.getAttribute('data-fr'))) el.classList.remove('ega-on'); });
+  if (!_EGA || !_EGA.fid) return;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fr="' + _EGA.fid + '"]'), function (el) {
+    el.classList.add('ega-on');
+
+    try { el.getAnimations().forEach(function (x) { if (x.animationName) x.startTime = 0; }); } catch (e) {}
+  });
+}
+function _egaEmpty(aid, key, html) {
+  var on = _EGA && _EGA.aid === aid && _EGA.units.some(function (u) { return u.state === 'run' && u.key === key; });
+  return on ? '<div class="ega-skel" role="img" aria-label="Being written"><i></i><i></i><i></i><i></i></div>' : html;
+}
+var _egaSoon = 0;
+function _egaDockSoon() { if (!_egaSoon) _egaSoon = setTimeout(function () { _egaSoon = 0; _egaDock(); }, 40); }
+function _egaClock(ms) { var s = Math.max(0, Math.round((ms || 0) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; }
+function _egaSaid(R) {
+  var d = _egaDid(R), of = R.units.filter(function (u) { return u.kind === 'finding'; }).length, names = d.t.length > 2 ? [d.t.length + ' sections'] : d.t;
+  var stopped = R.stopping || !!R.why, count = d.f ? [(stopped && d.f < of ? d.f + ' of ' + of : d.f) + ' finding' + ((stopped ? of : d.f) === 1 ? '' : 's')] : [];
+  var did = count.concat(names), took = _egaClock(R.t1 - R.t0), left = {}, order = [], none = [];
+  R.units.forEach(function (u) {
+    if (u.kind === 'text') { if (u.state === 'fail') none.push(u.label); return; }
+    u.fails.forEach(function (x) { if (!left[x.label]) { left[x.label] = 0; order.push(x.label); } left[x.label]++; });
   });
   var bits = order.map(function (l) { return (l === 'Evidence' ? 'Evidence kept as it was on ' : l + ' left empty on ') + left[l]; });
-  if (bits.length) msg += ' ' + _genCap(bits.join('; ')) + '.';
-  if (r.failed.length) msg += ' Not written: ' + r.failed.slice(0, 3).join('; ') + (r.failed.length > 3 ? '; and ' + (r.failed.length - 3) + ' more' : '') + '.';
-
-  var lines = [], byTitle = {};
-  r.notes.forEach(function (x) {
-    var key = x.title || '';
-    if (!byTitle[key]) { byTitle[key] = []; lines.push(key); }
-    if (x.kind === 'finding' && x.what.details) byTitle[key].push(x.what.details.replace(/\n/g, ' '));
-    if (x.kind === 'draft') byTitle[key].push('Saved as a draft. ' + x.what + '.');
-  });
-  var details = lines.filter(function (k) { return k && byTitle[k].length; }).map(function (k) { return k + ': ' + byTitle[k].join(' '); }).join('\n');
-  toast(msg, r.failed.length || r.stopped ? 'warning' : 'success', 10000, undefined, details ? { details: details } : undefined);
+  if (none.length) bits.push(_genList(none) + ' not written');
+  var again = R.units.some(function (u) { return u.state === 'fail' || u.state === 'part' || u.state === 'stop'; });
+  var why = R.why ? _genCap(R.why).replace(/\.$/, '') + '.' : '';
+  var half = R.units.filter(function (u) { return u.state === 'stop' && u.wrote.length; })[0];
+  if (stopped) return { tone: R.why ? 'warn' : 'stop', title: did.length ? 'Stopped, with ' + _genList(did) + ' written' : half ? 'Stopped part way through ' + half.label : 'Stopped: nothing was written', sub: why || (did.length || half ? 'What was written is saved.' : ''), again: again && (R.why ? 'Try Again' : 'Write the Rest') };
+  return { tone: bits.length ? 'warn' : 'ok', title: did.length ? _genList(did) + ' written in ' + took : 'Nothing was written', sub: bits.length ? _genCap(bits.join('; ')) + '.' : did.length ? '' : 'Somebody had already filled in what was empty.', again: again && 'Try Again' };
 }
-function _egaBar() {
+function _egaMoreHtml(R) {
+
+  var never = R.units.filter(function (u) { return u.state === 'stop' && !u.wrote.length && !u.fails.length; }), few = never.length < 4;
+  return (few ? R.units : R.units.filter(function (u) { return never.indexOf(u) < 0; })).map(function (u) {
+    var s = u.kind === 'text' ? (u.state === 'done' ? 'Written.' : '') : u.wrote.length ? _genList(u.wrote) + ' written.' : '';
+    if (u.state === 'kept') s = u.kind === 'text' ? 'Kept as it is.' : 'Nothing was left to write.';
+    else if (u.state === 'gone') s = 'Not there any more.';
+    else if (u.state === 'stop') s = s ? s.replace(/\.$/, '') + ', and stopped there.' : 'Not reached.';
+    var why = u.fails.map(function (x) { return (u.kind === 'text' ? 'Not written' : x.label + ' was not written') + (x.why ? ': ' + String(x.why).replace(/\.$/, '') : '') + '.'; });
+    return '<div class="ega-line is-' + (u.state === 'part' ? 'fail' : u.state) + '"><span class="gen-ic" aria-hidden="true">' + (_GEN_IC[u.state === 'part' ? 'fail' : u.state === 'gone' ? 'skip' : u.state] || '') + '</span><b>' + esc(u.label) + '</b><span>' + esc([s].concat(why).filter(Boolean).join(' ')) + '</span></div>';
+  }).join('') + (few ? '' : '<div class="ega-line is-stop"><span class="gen-ic" aria-hidden="true">' + (_GEN_IC.stop || '') + '</span><b>' + never.length + ' Not Reached</b><span>' + esc(_genList(never.slice(0, 3).map(function (u) { return u.label; }).concat(never.length > 3 ? [(never.length - 3) + ' more'] : []))) + '.</span></div>');
+}
+function _egaPut(now) {
   var el = document.getElementById('egaBar');
-  if (!_EGA) { if (el) el.remove(); return; }
-  if (!el) {
+  if (_EGD) clearTimeout(_EGD.away);
+  _EGD = null;
+  if (!el) return;
+  el.id = '';
+  if (now) { el.remove(); return; }
+  el.classList.add('is-out');
+  setTimeout(function () { el.remove(); }, 260);
+}
+function _egaAwaySoon(R) {
+  R.away = setTimeout(function () {
+    var el = document.getElementById('egaBar');
+    if (_EGD !== R) return;
+    if (el && (el.matches(':hover') || el.contains(document.activeElement) || R.more || document.hidden)) { _egaAwaySoon(R); return; }
+    _egaPut();
+  }, 7000);
+}
+function _egaTo() {
+  var R = _EGD, u = R && R.units.filter(function (x) { return x.state === 'run'; })[0];
+  if (!R || S.modal) return;
+  if (u && u.kind === 'finding' && _egaF(u.key)) { viewFinding(u.key, R.aid); return; }
+  if (!(S.page === 'assessment-detail' && S.currentAssessment && S.currentAssessment.id === R.aid) && _egaA(R.aid)) viewAssessment(R.aid);
+}
+function _egaDock() {
+  var R = _EGD, el = document.getElementById('egaBar');
+  if (!R || window._portalBlocked || _egaAway()) { if (el) el.hidden = true; return; }
+  var fresh = !el;
+  if (fresh) {
     el = document.createElement('div');
     el.id = 'egaBar';
     el.className = 'ega-bar';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', 'Generate All');
+    el.innerHTML = '<div class="ega-top"><span class="gen-mark" aria-hidden="true"></span><button type="button" class="ega-txt" data-ega="go"><strong></strong><span></span></button><span class="ega-time"></span><span class="ega-acts"></span></div>'
+      + '<div class="ega-segs" aria-hidden="true"></div><div class="ega-fold"><div class="gen-pills"></div></div><div class="ega-more" hidden></div><span class="gen-say" role="status" aria-live="polite"></span>';
+    el.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-ega]') : null, act = b && b.getAttribute('data-ega');
+      if (act === 'stop') _egaStop();
+      else if (act === 'again') _egaAgain();
+      else if (act === 'x') _egaPut();
+      else if (act === 'go') _egaTo();
+      else if (act === 'more') { _EGD.more = !_EGD.more; _egaDock(); }
+    });
     document.body.appendChild(el);
   }
-  var n = _EGA.ids.length;
-  var pct = _EGA.step === 'summary' ? 100 : Math.round(100 * Math.max(0, _EGA.at - 1) / Math.max(1, n));
-  var what = _EGA.step === 'summary' ? 'The executive summary' : 'Finding ' + _EGA.at + ' of ' + n + (_EGA.title ? ': ' + _EGA.title : '');
-  el.innerHTML = '<span class="ega-ic" aria-hidden="true">' + IC.ai + '</span>'
-    + '<span class="ega-txt"><strong>Generate All' + (_EGA.phase ? ', ' + esc(_EGA.phase) : '') + '</strong><span>' + esc(what) + '</span></span>'
-    + '<span class="ega-meter" aria-hidden="true"><span style="width:' + pct + '%"></span></span>'
-    + (_EGA.stopped ? '<span class="ega-said">Stopping after this one</span>' : '<button type="button" class="btn btn-secondary btn-sm" onclick="_egaStop()">Stop</button>');
+  var q = function (s) { return el.querySelector(s); }, put = function (n, t, fade) { if (n.textContent === t) return; var had = !!n.textContent; n.textContent = t; if (fade && had && n.animate && !_gldStill()) n.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); };
+  var html = function (n, t) { if (n._was !== t) { n.innerHTML = t; n._was = t; } }, cls = function (n, c) { if (n.className !== c) n.className = c; };
+  el.hidden = false;
+  var on = R.units.filter(function (u) { return u.state === 'run'; }), u = on[0] || null, end = R.over ? _egaSaid(R) : null;
+  cls(el, 'ega-bar' + (end ? ' is-over is-' + end.tone : ' is-run') + (S.modal || S.wizard ? ' is-small' : ''));
+  html(q('.gen-mark'), end ? (end.tone === 'ok' ? _GEN_IC.done : end.tone === 'stop' ? _GEN_IC.stop : _GEN_IC.fail) : IC.ai || '');
+
+  var title, sub, say, next = u || R.units.filter(function (x) { return x.state === 'wait'; })[0] || R.units[R.units.length - 1], kind = next.kind;
+  if (end) { title = end.title; sub = end.sub; say = (title + '. ' + sub).trim(); }
+  else {
+    var mates = R.units.filter(function (x) { return x.kind === kind; }), at = mates.indexOf(next) + 1;
+    var until = kind === 'finding' && R.run ? Math.min.apply(null, R.run.steps.filter(function (s) { return s.state === 'run'; }).map(function (s) { return s.waitUntil || 0; }).concat(Infinity)) : u ? u.until || 0 : 0;
+    var wait = isFinite(until) && until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+    title = on.length > 1 ? _genList(on.map(function (x) { return x.label; })) : next.label;
+    say = (kind === 'finding' ? 'Finding ' + at + ' of ' + mates.length + ': ' : 'Writing ') + title;
+    sub = R.stopping ? 'Stopping' : R.hold || (wait ? 'Waiting ' + (wait < 90 ? wait + 's' : _egaClock(wait * 1000)) + ' for the AI provider’s limit'
+
+      : kind === 'finding' ? (_genNow(R.run) || (R.run ? 'Saving it' : 'Reading it')) + (mates.length > 1 ? '. Finding ' + at + ' of ' + mates.length : '') + (R.w.phase ? (mates.length > 1 ? ', ' : '. ') + R.w.phase : '') : 'Writing it from the findings');
+  }
+  put(q('.ega-txt strong'), title, true);
+  put(q('.ega-txt span'), sub, !!end);
+  q('.ega-txt').disabled = !!end;
+  q('.ega-txt').title = end ? '' : 'Open it';
+  put(q('.ega-time'), end ? '' : _egaClock(Date.now() - R.t0));
+  html(q('.ega-acts'), end ? (end.again ? '<button type="button" class="btn btn-ghost btn-sm" data-ega="again">' + (IC.refresh || '') + ' ' + end.again + '</button>' : '') + '<button type="button" class="btn btn-ghost btn-sm" data-ega="more" aria-expanded="' + !!R.more + '">Details</button>'
+      + '<button type="button" class="btn btn-ghost btn-sm gen-x" data-ega="x" aria-label="Close" title="Close">&times;</button>'
+    : '<button type="button" class="btn btn-ghost btn-sm" data-ega="stop" title="Stop: what is written stays, nothing more is asked">' + _GEN_IC.stop + ' Stop</button>');
+
+  var part = function (x) {
+    if (x.state === 'stop') return x.wrote.length ? x.at || 0 : 0;
+    if (x.state !== 'run') return x.state === 'wait' ? 0 : 1;
+    if (x.kind !== 'finding' || !R.run) return x.at || 0;
+    var st = R.run.steps.filter(function (s) { return !s.hidden && !_genHad(s); });
+    return (x.at = st.length ? st.filter(function (s) { return _GEN_SETTLED[s.state]; }).length / st.length : 0);
+  };
+  var segs = q('.ega-segs'), many = R.units.length > 60, n = many ? 1 : R.units.length;
+  while (segs.children.length < n) { var i0 = document.createElement('i'); i0.appendChild(document.createElement('b')); segs.appendChild(i0); }
+  if (many) { cls(segs.firstChild, end ? 'is-done' : 'is-run is-one'); segs.firstChild.firstChild.style.width = Math.round(100 * R.units.reduce(function (t, x) { return t + part(x); }, 0) / R.units.length) + '%'; }
+  else R.units.forEach(function (x, i) {
+    cls(segs.children[i], 'is-' + (x.state === 'part' ? 'fail' : x.state === 'gone' ? 'kept' : x.state) + (x.kind === 'text' && x.state === 'run' ? ' is-sheen' : ''));
+    var w = Math.round(100 * part(x)) + '%', b = segs.children[i].firstChild;
+    if (b.style.width !== w) b.style.width = w;
+  });
+
+  var fold = q('.ega-fold'), box = q('.gen-pills'), texts = R.units.filter(function (x) { return x.kind === 'text'; }), have = 0, list = texts.length > 1 ? texts : [];
+  if (kind === 'finding') {
+    if (R.run) { list = R.run.steps.filter(function (s) { if (s.hidden) return false; if (_genHad(s)) have++; return !_genHad(s); }); }
+    else {
+
+      if (R.first !== next.key) {
+        R.first = next.key;
+        var ff = _egaF(next.key), em = ff ? _egaLacks(ff) : [];
+        R.firstL = R.parts.filter(function (p) { return em.indexOf(p.key) >= 0; }).map(function (p) { return { key: p.key, label: p.label, part: p.key === 'evidence' ? _rtIn(ff, function () { return _genEvPart(_hpFdBox(ff, 'evidence')); }) : '', state: 'wait' }; });
+      }
+      list = R.firstL; have = R.parts.length - list.length;
+      if (!u && next.state !== 'wait') list = [];
+    }
+  }
+  if (!end && list.length) {
+
+    var set = kind + '|' + list.map(function (p) { return p.key; }).join('|') + '|' + have;
+    if (box._set !== set) {
+      var h0 = fresh ? 0 : fold.offsetHeight;
+      box._set = set;
+      box.innerHTML = list.map(function (p) { return '<span class="gen-pill"><span class="gen-ic" aria-hidden="true"></span><span class="gen-lb">' + esc(_genPartOf(p)) + '</span></span>'; }).join('')
+        + (have ? '<span class="ega-have">' + have + ' already there</span>' : '');
+      if (!fresh && box.animate && !_gldStill()) {
+        box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+        var h1 = fold.offsetHeight;
+        if (h0 && Math.abs(h1 - h0) > 2 && fold.animate) fold.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+    list.forEach(function (p, i) {
+      var st = p.state, ic = box.children[i].firstChild;
+      cls(box.children[i], 'gen-pill is-' + (st === 'part' ? 'fail' : st === 'gone' ? 'skip' : st));
+      put(ic.nextSibling, _genPartOf(p));
+      box.children[i].title = _genPartOf(p) + (kind === 'finding' && R.run ? ': ' + _genNoteOf(R.run, p) : '');
+      html(ic, _GEN_IC[st === 'part' ? 'fail' : st === 'gone' ? 'skip' : st] || '');
+    });
+  }
+  cls(fold, 'ega-fold' + (end || !(list.length || (kind === 'finding' && box._set)) ? ' is-shut' : ''));
+  var more = q('.ega-more');
+  if (end && R.more && more.hidden) { more.innerHTML = _egaMoreHtml(R); }
+  more.hidden = !(end && R.more);
+  put(q('.gen-say'), say);
+  if (end && !R.said) { R.said = true; if (end.tone === 'ok') _egaAwaySoon(R); }
   _footUp();
 }
-function _egaStop() { if (_EGA) { _EGA.stopped = true; _egaBar(); } }
-window._egaStop = _egaStop;
+window._egaDock = _egaDock;
 if (window.__PENTAL_DPV) { try { _dpvFrameBoot(); } catch (e) {} }
